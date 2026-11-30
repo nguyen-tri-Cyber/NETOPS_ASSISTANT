@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NetOps Assistant — Model Context Protocol Network Diagnostic Platform</title>
+  <title>NetOps Assistant — Trợ lý AI Chẩn đoán & Vận hành Mạng</title>
   
-  <!-- Mintlify / Inter Typography: Identical to modelcontextprotocol.io -->
+  <!-- Modern Clean Typography: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
   <style>
-    /* CSS Variables for Light Mode & Dark Mode (Mintlify / MCP Docs Style) */
+    /* CSS Variables for Light Mode & Dark Mode */
     :root[data-theme="light"] {
       --bg: #ffffff;
       --bg-subtle: #f9fafb;
@@ -31,8 +31,8 @@
       --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05);
       --shadow-float: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
       --pulse-wire: #2563eb;
-      --mcp-pill: #0284c7;
-      --mcp-pill-bg: #e0f2fe;
+      --pill: #0284c7;
+      --pill-bg: #e0f2fe;
     }
 
     :root[data-theme="dark"] {
@@ -54,8 +54,8 @@
       --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.4);
       --shadow-float: 0 12px 30px rgba(0, 0, 0, 0.6);
       --pulse-wire: #38bdf8;
-      --mcp-pill: #38bdf8;
-      --mcp-pill-bg: rgba(56, 189, 248, 0.12);
+      --pill: #38bdf8;
+      --pill-bg: rgba(56, 189, 248, 0.12);
     }
 
     * { box-sizing: border-box; }
@@ -73,7 +73,7 @@
       transition: background 0.2s, color 0.2s;
     }
 
-    /* 1. TOP NAVBAR: Identical to modelcontextprotocol.io */
+    /* 1. TOP NAVBAR: Clean, Elegant & Modern */
     header {
       height: 58px;
       border-bottom: 1px solid var(--border);
@@ -98,11 +98,15 @@
       text-decoration: none;
       color: inherit;
     }
-    /* Official MCP Ribbon Icon */
-    .mcp-icon {
-      width: 22px;
-      height: 22px;
-      color: var(--ink-heading);
+    .brand-icon-box {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--ink-heading);
+      color: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     .brand-text {
       font-size: 15px;
@@ -168,7 +172,7 @@
       border-color: var(--ink-muted);
     }
 
-    /* 2. SUBHEADER: Tab Navigation (Architecture, Tools, Diagnostics) */
+    /* 2. SUBHEADER: Tabs */
     .subnav {
       height: 42px;
       border-bottom: 1px solid var(--border);
@@ -182,7 +186,6 @@
     }
     .nav-tab {
       color: var(--ink-muted);
-      text-decoration: none;
       padding: 10px 0;
       border-bottom: 2px solid transparent;
       cursor: pointer;
@@ -218,28 +221,28 @@
       gap: 32px;
     }
 
-    /* Section Headings (Exact MCP Docs Styling) */
+    /* Section Headings */
     .section-title {
-      font-size: 26px;
+      font-size: 24px;
       font-weight: 700;
       letter-spacing: -0.03em;
       color: var(--ink-heading);
-      margin: 0 0 16px;
+      margin: 0 0 8px;
     }
     .section-subtitle {
-      font-size: 15px;
+      font-size: 14.5px;
       color: var(--ink-muted);
-      margin: -8px 0 20px;
-      line-height: 1.6;
+      margin: 0 0 20px;
+      line-height: 1.55;
     }
 
-    /* Card Grid (Exact MCP Docs "Learn more" & "Community" Cards) */
+    /* Card Grid */
     .cards-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 16px;
     }
-    .mcp-card {
+    .scenario-card {
       background: var(--surface-card);
       border: 1px solid var(--border-card);
       border-radius: 16px;
@@ -249,32 +252,32 @@
       box-shadow: var(--shadow-card);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
-    .mcp-card:hover {
+    .scenario-card:hover {
       background: var(--surface-card-hover);
       border-color: #94a3b8;
       transform: translateY(-2px);
     }
-    .mcp-card-icon {
+    .scenario-icon {
       width: 22px;
       height: 22px;
       color: var(--ink-heading);
       margin-bottom: 4px;
     }
-    .mcp-card-title {
+    .scenario-title {
       font-size: 16px;
       font-weight: 700;
       letter-spacing: -0.02em;
       color: var(--ink-heading);
     }
-    .mcp-card-desc {
+    .scenario-desc {
       font-size: 13.5px;
       color: var(--ink-muted);
       line-height: 1.5;
     }
 
-    /* COMPLEX FEATURE 1: System Architecture Visualizer (Host Client -> MCP Gateway -> Target) */
+    /* Architecture Visualizer */
     .architecture-box {
       background: var(--surface-card);
       border: 1px solid var(--border-card);
@@ -302,8 +305,8 @@
       font-family: 'JetBrains Mono', monospace;
       padding: 2px 7px;
       border-radius: 4px;
-      background: var(--mcp-pill-bg);
-      color: var(--mcp-pill);
+      background: var(--pill-bg);
+      color: var(--pill);
       font-weight: 600;
     }
     .arch-svg-container {
@@ -312,7 +315,6 @@
       justify-content: center;
     }
 
-    /* Wire animation */
     @keyframes wireFlow {
       0% { stroke-dashoffset: 40; }
       100% { stroke-dashoffset: 0; }
@@ -322,7 +324,7 @@
       animation: wireFlow 1.2s linear infinite;
     }
 
-    /* COMPLEX FEATURE 2: Telemetry Trace & Diagnostic Probes */
+    /* Telemetry Trace Table */
     .trace-container {
       background: var(--surface-card);
       border: 1px solid var(--border-card);
@@ -419,7 +421,7 @@
     }
     @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 
-    /* 4. BOTTOM FLOATING ASK BAR: Exact match to MCP doc screenshot */
+    /* 4. BOTTOM FLOATING ASK BAR */
     .ask-dock {
       position: fixed;
       bottom: 0;
@@ -516,21 +518,19 @@
 </head>
 <body>
 
-  <!-- Top Navigation Header (Exact MCP Docs Styling) -->
+  <!-- Top Navigation Header -->
   <header>
     <div class="header-left">
       <a class="brand-logo" onclick="resetChat()">
-        <!-- Official Model Context Protocol Ribbon Mark -->
-        <svg class="mcp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 12a8 8 0 0 1 16 0"></path>
-          <path d="M8 12a4 4 0 0 1 8 0"></path>
-          <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
-          <path d="M4 12v4a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-4"></path>
-        </svg>
-        <span class="brand-text">Model Context Protocol</span>
+        <div class="brand-icon-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+        </div>
+        <span class="brand-text">NetOps Assistant</span>
       </a>
       <span class="breadcrumb-sep">&rsaquo;</span>
-      <span class="breadcrumb-text">NetOps Assistant &bull; Diagnostic Engine</span>
+      <span class="breadcrumb-text">Chẩn đoán sự cố mạng &bull; AI Agent</span>
     </div>
 
     <div class="header-right">
@@ -559,15 +559,15 @@
   <div class="subnav">
     <div class="nav-tab active" onclick="switchView('overview')">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-      Diagnostic Overview
+      Tổng quan chẩn đoán
     </div>
     <div class="nav-tab" onclick="switchView('architecture')">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-      MCP Architecture
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="2" x2="12" y2="22"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+      Sơ đồ đường truyền mạng
     </div>
     <div class="nav-tab" onclick="switchView('telemetry')">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-      Live Telemetry Traces
+      Dữ liệu đo đạc (Telemetry)
     </div>
   </div>
 
@@ -575,63 +575,68 @@
   <main id="main-scroll">
     <div class="content-box" id="content-box">
 
-      <!-- MCP Docs Hero: "Learn more" (Exact Match to User Uploaded Image) -->
+      <!-- Onboarding Cards: Tailored Specifically for NetOps Assistant -->
       <div id="hero-section">
-        <h2 class="section-title">Learn more</h2>
+        <h2 class="section-title">Kịch bản chẩn đoán sự cố mạng</h2>
+        <p class="section-subtitle">Chọn một phân hệ kiểm tra nhanh hoặc nhập mô tả sự cố để kích hoạt các công cụ mạng tự động.</p>
+        
         <div class="cards-grid">
-          <div class="mcp-card" onclick="runAsk('Tại sao máy chủ LMS không truy cập được?')">
-            <svg class="mcp-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          <div class="scenario-card" onclick="runAsk('Tại sao máy chủ LMS không truy cập được?')">
+            <svg class="scenario-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+              <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+              <line x1="6" y1="6" x2="6.01" y2="6"></line>
+              <line x1="6" y1="18" x2="6.01" y2="18"></line>
             </svg>
-            <div class="mcp-card-title">Architecture</div>
-            <div class="mcp-card-desc">Chẩn đoán sự cố máy chủ LMS bằng Ping, tra cứu DNS và quét cổng 443.</div>
+            <div class="scenario-title">Sự cố máy chủ dịch vụ (Application Servers)</div>
+            <div class="scenario-desc">Chẩn đoán lỗi mất kết nối máy chủ LMS nội bộ qua Ping, phân giải DNS và kiểm tra cổng web 443.</div>
           </div>
 
-          <div class="mcp-card" onclick="runAsk('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local')">
-            <svg class="mcp-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <div class="scenario-card" onclick="runAsk('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local')">
+            <svg class="scenario-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
-            <div class="mcp-card-title">Security</div>
-            <div class="mcp-card-desc">Kiểm tra chính sách tường lửa ingress và trạng thái đóng/mở của cổng HTTPS.</div>
+            <div class="scenario-title">Bảo mật & Cổng dịch vụ (Port & Firewall)</div>
+            <div class="scenario-desc">Quét trạng thái cổng dịch vụ HTTPS 443, phát hiện cổng bị đóng hoặc bị tường lửa chặn truy cập.</div>
           </div>
         </div>
 
-        <h2 class="section-title" style="margin-top: 36px;">Community</h2>
+        <h2 class="section-title" style="margin-top: 36px;">Hạ tầng mạng & Nhật ký hệ thống</h2>
+        <p class="section-subtitle">Kiểm tra thông số phân giải tên miền và truy vết các bản ghi lỗi kết nối.</p>
+        
         <div class="cards-grid">
-          <div class="mcp-card" onclick="runAsk('Kiểm tra DNS máy chủ lms.demo.local')">
-            <svg class="mcp-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          <div class="scenario-card" onclick="runAsk('Kiểm tra DNS máy chủ lms.demo.local')">
+            <svg class="scenario-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
             </svg>
-            <div class="mcp-card-title">Contributing</div>
-            <div class="mcp-card-desc">Xác minh bản ghi A và DNS Resolver cho tên miền lms.demo.local.</div>
+            <div class="scenario-title">Hạ tầng phân giải tên miền (DNS & IP)</div>
+            <div class="scenario-desc">Truy vấn bản ghi A, kiểm tra độ trễ phân giải tên miền và độ ổn định của DNS Resolver 8.8.8.8.</div>
           </div>
 
-          <div class="mcp-card" onclick="runAsk('Đọc log mẫu hệ thống')">
-            <svg class="mcp-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <div class="scenario-card" onclick="runAsk('Đọc log mẫu hệ thống')">
+            <svg class="scenario-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="4 17 10 11 4 5"></polyline>
               <line x1="12" y1="19" x2="20" y2="19"></line>
             </svg>
-            <div class="mcp-card-title">System Logs</div>
-            <div class="mcp-card-desc">Phân tích nhật ký lỗi Nginx/Syslog để tìm mã lỗi và thời điểm sập upstream.</div>
+            <div class="scenario-title">Nhật ký sự cố & Log hệ thống (Syslog / Nginx)</div>
+            <div class="scenario-desc">Trích xuất và phân tích nhật ký lỗi Nginx/Syslog để tìm mã lỗi và thời điểm xảy ra sự cố sập kết nối.</div>
           </div>
         </div>
       </div>
 
-      <!-- Messages / Investigation Blocks will append dynamically here -->
+      <!-- Messages will append dynamically here -->
     </div>
   </main>
 
-  <!-- 4. BOTTOM FLOATING ASK BAR: Exact Match to User Screenshot ("Ask a question" capsule with ↑) -->
+  <!-- 4. BOTTOM FLOATING ASK BAR -->
   <div class="ask-dock">
     <form id="form" class="ask-capsule" onsubmit="return handleFormSubmit(event)">
-      <textarea id="question" placeholder="Ask a question..." rows="1" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea>
+      <textarea id="question" placeholder="Mô tả sự cố hoặc nhập yêu cầu kiểm tra mạng tại đây..." rows="1" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea>
       <button type="button" id="cancel">Dừng</button>
-      <button type="submit" id="send" class="btn-send-capsule" title="Submit query">
+      <button type="submit" id="send" class="btn-send-capsule" title="Gửi yêu cầu chẩn đoán">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <line x1="12" y1="19" x2="12" y2="5"></line>
           <polyline points="5 12 12 5 19 12"></polyline>
@@ -651,7 +656,6 @@
 const $ = id => document.getElementById(id);
 let controller;
 
-// Theme Toggle Handler (Light Mode & Dark Mode matching MCP site)
 function toggleTheme() {
   const current = document.documentElement.getAttribute("data-theme") || "light";
   const next = current === "light" ? "dark" : "light";
@@ -719,7 +723,7 @@ function resetChat() {
 function switchView(tabName) {
   const tabs = document.querySelectorAll(".nav-tab");
   tabs.forEach(t => t.classList.remove("active"));
-  event.currentTarget.classList.add("active");
+  if (event && event.currentTarget) event.currentTarget.classList.add("active");
   if (tabName === 'architecture') {
     runAsk('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local');
   } else if (tabName === 'telemetry') {
@@ -744,7 +748,6 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   }
 }
 
-/* --- RENDER MCP ENTERPRISE DIAGNOSTIC BLOCKS --- */
 function createMcpTurn(userText) {
   const hero = $("hero-section");
   if (hero) hero.style.display = "none";
@@ -759,11 +762,11 @@ function createMcpTurn(userText) {
   queryBlock.style.marginTop = "12px";
   queryBlock.innerHTML = `
     <h2 class="section-title" style="font-size:22px; margin-bottom:8px;">${userText}</h2>
-    <div class="section-subtitle">Model Context Protocol &bull; Diagnostic Investigation in progress</div>
+    <div class="section-subtitle">Đang kích hoạt quy trình chẩn đoán mạng & kiểm tra tự động</div>
   `;
   box.appendChild(queryBlock);
 
-  // 2. Complex MCP Architecture & Topology Diagram
+  // 2. Network Topology & Routing Flow
   const archBlock = document.createElement("div");
   archBlock.className = "architecture-box";
   archBlock.id = `${turnId}-arch`;
@@ -771,9 +774,9 @@ function createMcpTurn(userText) {
     <div class="arch-header">
       <div class="arch-title">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
-        MCP Client / Server Architecture Flow
+        Sơ đồ luồng thăm dò & Định tuyến mạng
       </div>
-      <span class="arch-badge" id="${turnId}-arch-state">JSON-RPC Active</span>
+      <span class="arch-badge" id="${turnId}-arch-state">Kết nối Socket Active</span>
     </div>
     <div class="arch-svg-container">
       <svg width="100%" max-width="740" height="84" viewBox="0 0 740 84" fill="none">
@@ -782,13 +785,13 @@ function createMcpTurn(userText) {
         <line id="${turnId}-wire-1" x1="120" y1="42" x2="360" y2="42" stroke="var(--pulse-wire)" stroke-width="2.5" class="wire-flow" />
         <line id="${turnId}-wire-2" x1="360" y1="42" x2="600" y2="42" stroke="var(--pulse-wire)" stroke-width="2.5" class="wire-flow" />
 
-        <!-- Node 1: Host / MCP Client -->
+        <!-- Node 1: Client Host -->
         <rect x="30" y="22" width="130" height="40" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1.5" />
-        <text x="95" y="46" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600" fill="var(--ink-heading)" text-anchor="middle">MCP CLIENT</text>
+        <text x="95" y="46" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600" fill="var(--ink-heading)" text-anchor="middle">CLIENT HOST</text>
 
-        <!-- Node 2: Network Tools Server -->
+        <!-- Node 2: Network Gateway / Resolver -->
         <rect x="280" y="22" width="160" height="40" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1.5" id="${turnId}-srv-node" />
-        <text x="360" y="46" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600" fill="var(--ink-heading)" text-anchor="middle">MCP SERVER (G3)</text>
+        <text x="360" y="46" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600" fill="var(--ink-heading)" text-anchor="middle">DNS / GATEWAY</text>
 
         <!-- Node 3: Target Resource -->
         <rect x="530" y="22" width="140" height="40" rx="8" fill="var(--surface-card)" stroke="var(--border)" stroke-width="1.5" id="${turnId}-tgt-node" />
@@ -804,15 +807,15 @@ function createMcpTurn(userText) {
   traceBlock.id = `${turnId}-trace-box`;
   traceBlock.innerHTML = `
     <div class="trace-head">
-      <span>Diagnostic Probe Verification (Telemetry Traces)</span>
-      <span style="font-size:11px; font-family:'JetBrains Mono', monospace; color:var(--ink-muted);" id="${turnId}-trace-status">Running Probes...</span>
+      <span>Kết quả đo đạc viễn trắc (Network Telemetry Traces)</span>
+      <span style="font-size:11px; font-family:'JetBrains Mono', monospace; color:var(--ink-muted);" id="${turnId}-trace-status">Đang thăm dò...</span>
     </div>
     <table class="trace-table">
       <thead>
         <tr>
-          <th>Tool Operation</th>
-          <th>Telemetry Measurements</th>
-          <th style="text-align:right;">Status</th>
+          <th>Công cụ đo đạc</th>
+          <th>Số đo viễn trắc mạng</th>
+          <th style="text-align:right;">Kết quả xác minh</th>
         </tr>
       </thead>
       <tbody id="${turnId}-trace-tbody"></tbody>
@@ -826,7 +829,7 @@ function createMcpTurn(userText) {
   aiCard.innerHTML = `
     <div class="ai-chat-title">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-      Resolution & Root Cause Analysis
+      Phân tích nguyên nhân gốc rễ (RCA) & Hướng khắc phục
     </div>
     <div class="ai-chat-body" id="${turnId}-ai-text"></div>
     <span class="caret-blink" id="${turnId}-caret"></span>
@@ -869,7 +872,7 @@ async function handleFormSubmit(e) {
   if ($("cancel").style) $("cancel").style.display = "inline-block";
   if ($("tools")) $("tools").textContent = "";
   if ($("answer")) $("answer").textContent = "";
-  $("state").textContent = "Investigating…";
+  $("state").textContent = "Đang xử lý…";
 
   const statusIndicator = $("status-indicator");
   if (statusIndicator) statusIndicator.className = "dot busy";
@@ -891,13 +894,13 @@ async function handleFormSubmit(e) {
     }
 
     if (event === "tool_start") {
-      $("state").textContent = `Probing ${data.name}...`;
+      $("state").textContent = `Đang chạy: ${data.name}...`;
       if (ui && ui.traceTbody) {
         activeRow = document.createElement("tr");
         activeRow.innerHTML = `
-          <td><strong>${data.name}</strong></td>
-          <td style="color:var(--ink-muted);">Arguments: ${JSON.stringify(data.arguments || {})}</td>
-          <td style="text-align:right;"><span class="chip chip-pending">RUNNING</span></td>
+          <td><strong>⚡ ${data.name}</strong></td>
+          <td style="color:var(--ink-muted);">Tham số: ${JSON.stringify(data.arguments || {})}</td>
+          <td style="text-align:right;"><span class="chip chip-pending">ĐANG ĐO...</span></td>
         `;
         ui.traceTbody.appendChild(activeRow);
       }
@@ -914,28 +917,28 @@ async function handleFormSubmit(e) {
         let chipHtml = "";
 
         if (data.name === "ping_host") {
-          metricStr = `Target: <strong>${d.host || "-"}</strong> &bull; RTT: <strong>${d.rtt_min_avg_max || d.rtt_ms + " ms"}</strong> &bull; Loss: <strong>${d.packet_loss || "0%"}</strong>`;
-          chipHtml = '<span class="chip chip-ok">PASS</span>';
+          metricStr = `Đích: <strong>${d.host || "-"}</strong> &bull; RTT: <strong>${d.rtt_min_avg_max || d.rtt_ms + " ms"}</strong> &bull; Mất gói: <strong>${d.packet_loss || "0%"}</strong>`;
+          chipHtml = '<span class="chip chip-ok">✓ PHẢN HỒI</span>';
         } else if (data.name === "dns_lookup") {
-          metricStr = `Host: <strong>${d.host || "-"}</strong> &bull; IP: <strong>${d.resolved_ip || d.ip || "-"}</strong> &bull; Resolver: <strong>${d.dns_server || "8.8.8.8"}</strong>`;
-          chipHtml = '<span class="chip chip-ok">RESOLVED</span>';
+          metricStr = `Tên miền: <strong>${d.host || "-"}</strong> &bull; IP: <strong>${d.resolved_ip || d.ip || "-"}</strong> &bull; DNS: <strong>${d.dns_server || "8.8.8.8"}</strong>`;
+          chipHtml = '<span class="chip chip-ok">✓ PHÂN GIẢI</span>';
         } else if (data.name === "check_port") {
           const isOpen = d.open === true;
-          metricStr = `Port: <strong>${d.port || "443"} (${d.service_name || "HTTPS"})</strong> &bull; State: <strong>${isOpen ? "OPEN" : "CONNECTION REFUSED"}</strong>`;
+          metricStr = `Cổng: <strong>${d.port || "443"} (${d.service_name || "HTTPS"})</strong> &bull; Trạng thái: <strong>${isOpen ? "MỞ" : "ĐÓNG (CONNECTION REFUSED)"}</strong>`;
           chipHtml = isOpen 
-            ? '<span class="chip chip-ok">OPEN</span>'
-            : '<span class="chip chip-err">CLOSED</span>';
+            ? '<span class="chip chip-ok">✓ CỔNG MỞ</span>'
+            : '<span class="chip chip-err">✗ ĐÓNG / TỪ CHỐI</span>';
           if (!isOpen && ui.tgtNode) {
             ui.tgtNode.setAttribute("stroke", "#ef4444");
             if (ui.tgtText) ui.tgtText.textContent = "PORT 443 CLOSED ❌";
           }
         } else {
-          metricStr = `Payload: <strong>${JSON.stringify(d)}</strong>`;
-          chipHtml = isOk ? '<span class="chip chip-ok">OK</span>' : '<span class="chip chip-err">FAIL</span>';
+          metricStr = `Dữ liệu log: <strong>${JSON.stringify(d)}</strong>`;
+          chipHtml = isOk ? '<span class="chip chip-ok">✓ ĐÃ TRÍCH XUẤT</span>' : '<span class="chip chip-err">✗ LỖI</span>';
         }
 
         row.innerHTML = `
-          <td><strong>${data.name}</strong></td>
+          <td><strong>✓ ${data.name}</strong></td>
           <td>${metricStr}</td>
           <td style="text-align:right;">${chipHtml}</td>
         `;
@@ -962,7 +965,7 @@ async function handleFormSubmit(e) {
       $("state").textContent = data.status === "ok" ? "Hoàn tất mô phỏng" : "Có lỗi";
       if (ui) {
         if (ui.caret) ui.caret.style.display = "none";
-        if (ui.traceStatus) ui.traceStatus.textContent = "All Probes Completed";
+        if (ui.traceStatus) ui.traceStatus.textContent = "Hoàn tất thăm dò";
       }
     }
   });
