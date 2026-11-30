@@ -1,4 +1,5 @@
-from typing import Literal, Any
+from __future__ import annotations
+from typing import Literal, Any, Optional
 from pydantic import BaseModel, Field, ConfigDict
 import json
 
