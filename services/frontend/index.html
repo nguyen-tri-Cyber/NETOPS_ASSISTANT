@@ -3,36 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NetOps Assistant — Trợ lý AI Quản trị & Vận hành Mạng</title>
+  <title>NetOps Assistant — Trợ lý Vận hành Mạng</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #090d16;
-      --bg-sidebar: #0f1523;
-      --surface: #141c2e;
-      --surface-hover: #1c263c;
-      --surface-subtle: #1e293b;
-      --surface-glass: rgba(20, 28, 46, 0.85);
-      --border: #233148;
-      --border-focus: #0ea5e9;
-      --ink: #f1f5f9;
-      --ink-muted: #94a3b8;
-      --ink-dim: #64748b;
-      --primary: #06b6d4;
-      --primary-hover: #0891b2;
-      --primary-glow: rgba(6, 182, 212, 0.25);
-      --accent: #3b82f6;
-      --success: #10b981;
-      --success-glow: rgba(16, 185, 129, 0.2);
-      --danger: #ef4444;
-      --danger-glow: rgba(239, 68, 68, 0.2);
-      --warning: #f59e0b;
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 18px;
-      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --border-subtle: #edf2f7;
+      --border-focus: #94a3b8;
+      --ink: #0f172a;
+      --ink-muted: #64748b;
+      --ink-light: #94a3b8;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
     }
 
     * { box-sizing: border-box; }
@@ -42,575 +34,344 @@
       background: var(--bg);
       color: var(--ink);
       line-height: 1.6;
-      display: flex;
       height: 100vh;
+      display: flex;
+      flex-direction: column;
       overflow: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* Sidebar Layout */
-    aside {
-      width: 290px;
-      background: var(--bg-sidebar);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-      z-index: 20;
-    }
-    .sidebar-header {
-      padding: 20px 18px;
+    /* Top Navigation: Ultra clean & minimal */
+    header {
+      height: 52px;
       border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .brand-icon {
-      width: 38px;
-      height: 38px;
-      background: linear-gradient(135deg, #06b6d4, #3b82f6);
-      border-radius: var(--radius-sm);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 0 16px var(--primary-glow);
-    }
-    .brand-title {
-      display: flex;
-      flex-direction: column;
-    }
-    .brand-title h1 {
-      font-size: 17px;
-      font-weight: 800;
-      letter-spacing: -0.4px;
-      margin: 0;
-      background: linear-gradient(90deg, #38bdf8, #818cf8);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    .brand-title span {
-      font-size: 11px;
-      color: var(--ink-dim);
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-    }
-
-    .sidebar-body {
-      padding: 16px;
-      flex: 1;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .new-chat-btn {
-      width: 100%;
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(59, 130, 246, 0.15));
-      border: 1px solid rgba(6, 182, 212, 0.4);
-      color: #38bdf8;
-      border-radius: var(--radius-md);
-      padding: 11px 16px;
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      transition: all 0.2s;
-    }
-    .new-chat-btn:hover {
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(59, 130, 246, 0.25));
-      border-color: #38bdf8;
-      transform: translateY(-1px);
-    }
-
-    .section-label {
-      font-size: 11px;
-      text-transform: uppercase;
-      font-weight: 700;
-      color: var(--ink-dim);
-      letter-spacing: 0.8px;
-      margin-top: 8px;
-    }
-    .scenarios-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .scenario-item {
-      padding: 10px 12px;
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: var(--radius-sm);
-      color: var(--ink-muted);
-      font-size: 13px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      text-align: left;
-      transition: all 0.15s;
-    }
-    .scenario-item:hover {
-      background: var(--surface-hover);
-      color: var(--ink);
-      border-color: var(--border);
-    }
-    .scenario-item.active {
-      background: var(--surface);
-      color: #38bdf8;
-      border-color: rgba(6, 182, 212, 0.3);
-    }
-
-    /* Telemetry Widget in Sidebar */
-    .telemetry-card {
-      margin-top: auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 14px;
-      font-size: 12px;
-    }
-    .telemetry-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      font-weight: 600;
-      color: var(--ink-muted);
-    }
-    .telemetry-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 4px 0;
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-    }
-    .telemetry-row span:last-child {
-      color: var(--success);
-      font-weight: 600;
-    }
-
-    /* Main Content Area */
-    .app-main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      position: relative;
-      height: 100vh;
-      overflow: hidden;
-      background: radial-gradient(circle at top right, rgba(6, 182, 212, 0.05), transparent 40%),
-                  radial-gradient(circle at bottom left, rgba(59, 130, 246, 0.04), transparent 50%),
-                  var(--bg);
-    }
-
-    /* Top Bar */
-    .top-bar {
-      height: 60px;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface-glass);
-      backdrop-filter: blur(12px);
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 24px;
+      flex-shrink: 0;
       z-index: 10;
     }
-    .top-bar-left {
+    .brand-group {
       display: flex;
       align-items: center;
       gap: 12px;
     }
-    .status-pill {
+    .logo-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: white;
       display: flex;
       align-items: center;
-      gap: 7px;
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .brand-name {
+      font-size: 14px;
       font-weight: 600;
-      color: #34d399;
+      color: var(--ink);
+      letter-spacing: -0.2px;
     }
-    .pulse-dot {
-      width: 7px;
-      height: 7px;
-      background: #10b981;
+    .status-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      padding: 2px 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      box-shadow: 0 0 8px #10b981;
-      animation: pulse 2s infinite;
+      background: var(--success);
     }
-    .pulse-dot.busy {
-      background: var(--warning);
-      box-shadow: 0 0 8px var(--warning);
+    .dot.busy {
+      background: #eab308;
+      animation: pulse 1s infinite;
     }
     @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.9); }
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
     }
 
-    .top-bar-right {
+    .top-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
-    .icon-btn {
-      background: var(--surface);
+    .btn-ghost {
+      background: transparent;
       border: 1px solid var(--border);
       color: var(--ink-muted);
-      border-radius: var(--radius-sm);
-      padding: 7px 12px;
+      border-radius: 6px;
+      padding: 5px 10px;
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
       transition: all 0.15s;
     }
-    .icon-btn:hover {
-      background: var(--surface-hover);
+    .btn-ghost:hover {
+      background: var(--bg-subtle);
       color: var(--ink);
-      border-color: var(--ink-dim);
+      border-color: #cbd5e1;
     }
 
-    /* Scrollable Chat Feed */
-    .chat-scroll {
+    /* Main Conversation Canvas */
+    main {
       flex: 1;
       overflow-y: auto;
-      padding: 24px 20px 140px;
+      padding: 32px 20px 140px;
       display: flex;
       flex-direction: column;
       align-items: center;
       scroll-behavior: smooth;
     }
-    .feed-container {
+    .chat-container {
       width: 100%;
-      max-width: 860px;
+      max-width: 740px;
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 32px;
     }
 
-    /* Hero / Empty State */
-    .hero-welcome {
+    /* Clean Hero / Onboarding */
+    .hero-view {
       text-align: center;
-      padding: 40px 16px 20px;
+      padding: 60px 0 20px;
       margin: auto;
-      max-width: 720px;
-    }
-    .hero-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 14px;
-      background: rgba(6, 182, 212, 0.1);
-      border: 1px solid rgba(6, 182, 212, 0.3);
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #38bdf8;
-      margin-bottom: 16px;
+      max-width: 620px;
     }
     .hero-title {
-      font-size: 32px;
-      font-weight: 800;
-      letter-spacing: -0.8px;
-      margin: 0 0 12px;
-      background: linear-gradient(135deg, #ffffff 40%, #94a3b8 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.6px;
+      color: var(--ink);
+      margin: 0 0 10px;
     }
-    .hero-desc {
-      font-size: 15px;
+    .hero-subtitle {
+      font-size: 14.5px;
       color: var(--ink-muted);
       line-height: 1.6;
-      margin: 0 auto 32px;
-      max-width: 580px;
+      margin: 0 0 36px;
     }
 
-    /* Quick Cards Grid */
-    .prompt-cards {
+    .prompt-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
+      gap: 10px;
       text-align: left;
     }
-    .p-card {
+    .prompt-pill {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 16px;
-      cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-      position: relative;
-      overflow: hidden;
-    }
-    .p-card::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0; height: 2px;
-      background: linear-gradient(90deg, transparent, var(--primary), transparent);
-      opacity: 0;
-      transition: opacity 0.2s;
-    }
-    .p-card:hover {
-      background: var(--surface-hover);
-      border-color: rgba(6, 182, 212, 0.4);
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-    }
-    .p-card:hover::before { opacity: 1; }
-    .p-card-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ink);
-      margin-bottom: 4px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .p-card-desc {
-      font-size: 12.5px;
-      color: var(--ink-dim);
-      line-height: 1.5;
-    }
-
-    /* Chat Messages */
-    .message-row {
-      display: flex;
-      gap: 16px;
-      width: 100%;
-      animation: fadeIn 0.25s ease-out;
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .avatar {
-      width: 36px;
-      height: 36px;
       border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      font-size: 14px;
-      font-weight: 700;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.15s ease;
     }
-    .avatar-user {
-      background: #334155;
-      color: #f8fafc;
+    .prompt-pill:hover {
+      border-color: #cbd5e1;
+      background: var(--bg-subtle);
+      transform: translateY(-1px);
     }
-    .avatar-ai {
-      background: linear-gradient(135deg, #06b6d4, #3b82f6);
-      color: white;
-      box-shadow: 0 0 14px var(--primary-glow);
+    .prompt-pill-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+    .prompt-pill-desc {
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.4;
     }
 
-    .message-content {
-      flex: 1;
+    /* Conversation Message Row */
+    .msg-row {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
+      animation: fadeIn 0.2s ease-out;
     }
-    .bubble-user {
-      background: #1e293b;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 12px 18px;
-      font-size: 15px;
-      color: #f8fafc;
-      font-weight: 500;
-      align-self: flex-start;
-      max-width: 90%;
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Diagnostic Pipeline Card */
-    .diagnostic-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      overflow: hidden;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    /* User Message */
+    .user-block {
+      align-self: flex-end;
+      max-width: 85%;
+      background: #f1f5f9;
+      color: var(--ink);
+      border-radius: 14px 14px 2px 14px;
+      padding: 10px 16px;
+      font-size: 14.5px;
+      line-height: 1.5;
+      font-weight: 450;
     }
-    .panel-head {
-      padding: 12px 16px;
-      background: rgba(15, 21, 35, 0.8);
+
+    /* Assistant Message */
+    .ai-block {
+      align-self: flex-start;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Thin, Sleek Diagnostic Tools Timeline */
+    .pipeline-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13px;
+    }
+    .pipeline-header {
+      padding: 10px 14px;
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 13px;
       font-weight: 600;
-      color: #38bdf8;
+      color: var(--ink);
+      font-size: 12.5px;
+      letter-spacing: -0.1px;
     }
-    .tools-timeline {
-      padding: 14px;
+    .tools-list {
+      padding: 8px 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 6px;
     }
-    .tool-box {
-      background: #0d131f;
+    .tool-entry {
+      background: #ffffff;
       border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 12px 14px;
-      transition: all 0.2s;
+      border-radius: 6px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
-    .tool-box.running {
-      border-color: #38bdf8;
-      box-shadow: 0 0 12px rgba(6, 182, 212, 0.15);
-    }
-    .tool-box.success {
-      border-left: 3px solid var(--success);
-    }
-    .tool-box.failed {
-      border-left: 3px solid var(--danger);
-    }
-    .tool-top {
+    .tool-entry-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
     }
-    .tool-tag {
+    .tool-title {
       font-family: var(--font-mono);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
-      color: #e2e8f0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      color: var(--ink);
     }
-    .badge {
+    .tag {
       font-size: 11px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 4px;
-      font-family: var(--font-mono);
-    }
-    .badge-ok { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-    .badge-fail { background: rgba(239, 68, 68, 0.2); color: #f87171; }
-    .badge-run { background: rgba(6, 182, 212, 0.2); color: #38bdf8; animation: pulse 1.2s infinite; }
-
-    .tool-metrics {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 8px;
-      font-size: 12px;
-      font-family: var(--font-mono);
-    }
-    .metric-cell {
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 4px;
-      padding: 6px 10px;
-    }
-    .metric-label {
-      color: var(--ink-dim);
-      font-size: 10.5px;
-      text-transform: uppercase;
-      margin-bottom: 2px;
-    }
-    .metric-val {
-      color: #f1f5f9;
       font-weight: 600;
-    }
-
-    /* AI Answer Markdown */
-    .ai-response {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 20px 22px;
-      font-size: 14.5px;
-      line-height: 1.7;
-      color: #e2e8f0;
-      position: relative;
-    }
-    .ai-response h3 {
-      font-size: 16px;
-      color: #38bdf8;
-      margin: 0 0 10px;
-    }
-    .ai-response p {
-      margin: 0 0 12px;
-    }
-    .ai-response ul, .ai-response ol {
-      margin: 0 0 12px;
-      padding-left: 20px;
-    }
-    .ai-response li {
-      margin-bottom: 6px;
-    }
-    .ai-response code {
-      font-family: var(--font-mono);
-      background: #0d131f;
-      border: 1px solid var(--border);
       padding: 2px 6px;
       border-radius: 4px;
-      color: #38bdf8;
-      font-size: 13px;
+      font-family: var(--font-mono);
     }
-    .typing-cursor {
+    .tag-success { background: var(--success-soft); color: var(--success); }
+    .tag-error { background: var(--danger-soft); color: var(--danger); }
+    .tag-running { background: #fef9c3; color: #854d0e; }
+
+    .tool-props {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--ink-muted);
+    }
+    .tool-props span strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    /* Sleek AI Response Text */
+    .response-body {
+      font-size: 14.5px;
+      line-height: 1.75;
+      color: #334155;
+    }
+    .response-body strong {
+      color: #0f172a;
+      font-weight: 600;
+    }
+    .response-body code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #0f172a;
+      border: 1px solid #e2e8f0;
+    }
+    .response-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--ink-light);
+      margin-top: 8px;
+      font-family: var(--font-mono);
+    }
+
+    .cursor {
       display: inline-block;
-      width: 8px;
-      height: 16px;
-      background: #06b6d4;
-      margin-left: 4px;
+      width: 2px;
+      height: 15px;
+      background: #0f172a;
+      margin-left: 2px;
       vertical-align: middle;
-      box-shadow: 0 0 8px #06b6d4;
       animation: blink 0.8s infinite;
     }
     @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 
-    /* Metadata strip */
-    .response-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 14px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-      font-size: 11.5px;
-      color: var(--ink-dim);
-      font-family: var(--font-mono);
-    }
-
-    /* Bottom Input Dock */
-    .input-dock {
-      position: absolute;
+    /* Fixed Clean Bottom Bar */
+    .bottom-bar {
+      position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      padding: 16px 24px 24px;
-      background: linear-gradient(to top, var(--bg) 80%, transparent);
+      padding: 16px 20px 24px;
+      background: linear-gradient(to top, rgba(255, 255, 255, 1) 75%, rgba(255, 255, 255, 0));
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      z-index: 30;
+      justify-content: center;
+      z-index: 20;
     }
-    .input-wrapper {
+    .input-box {
       width: 100%;
-      max-width: 860px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
+      max-width: 740px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
       padding: 10px 14px;
-      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
-      transition: all 0.2s;
-      position: relative;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .input-wrapper:focus-within {
-      border-color: #06b6d4;
-      box-shadow: 0 0 0 2px var(--primary-glow), 0 12px 36px rgba(0, 0, 0, 0.5);
+    .input-box:focus-within {
+      border-color: #64748b;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
     }
     textarea#question {
       width: 100%;
-      min-height: 48px;
-      max-height: 180px;
+      min-height: 44px;
+      max-height: 160px;
       background: transparent;
       border: none;
       outline: none;
@@ -619,71 +380,67 @@
       font-size: 14.5px;
       line-height: 1.5;
       resize: none;
-      padding: 4px 6px;
+      padding: 2px 4px;
     }
-    .input-controls {
+    .input-actions {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-top: 8px;
+      margin-top: 6px;
       padding-top: 6px;
-      border-top: 1px solid rgba(255, 255, 255, 0.05);
     }
-    .input-hint {
-      font-size: 12px;
-      color: var(--ink-dim);
+    .shortcut-hint {
+      font-size: 11.5px;
+      color: var(--ink-light);
     }
-    .input-btns {
+    .action-btns {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
     button#send {
-      background: linear-gradient(135deg, #06b6d4, #2563eb);
-      color: white;
+      background: #0f172a;
+      color: #ffffff;
       border: none;
-      border-radius: var(--radius-sm);
-      padding: 8px 18px;
-      font-size: 13.5px;
-      font-weight: 600;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: all 0.2s;
-      box-shadow: 0 2px 10px rgba(6, 182, 212, 0.3);
+      transition: all 0.15s;
     }
     button#send:hover:not(:disabled) {
-      filter: brightness(1.1);
-      transform: translateY(-1px);
+      background: #1e293b;
     }
     button#send:disabled {
-      opacity: 0.4;
+      opacity: 0.35;
       cursor: not-allowed;
-      transform: none;
     }
     button#cancel {
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      color: #f87171;
-      border-radius: var(--radius-sm);
-      padding: 8px 14px;
-      font-size: 13.5px;
-      font-weight: 600;
+      background: transparent;
+      border: 1px solid #fca5a5;
+      color: #dc2626;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
+      gap: 4px;
+      transition: all 0.15s;
     }
     button#cancel:hover:not(:disabled) {
-      background: rgba(239, 68, 68, 0.25);
+      background: #fef2f2;
     }
     button#cancel:disabled {
       display: none;
     }
 
-    /* Test Compatibility Hidden Container */
+    /* Hidden compatibility layer for automated tests */
     .compat-layer {
       position: absolute;
       width: 1px;
@@ -699,155 +456,92 @@
 </head>
 <body>
 
-  <!-- Sidebar -->
-  <aside>
-    <div class="sidebar-header">
-      <div class="brand-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <circle cx="12" cy="12" r="10"></circle>
-          <line x1="2" y1="12" x2="22" y2="12"></line>
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-        </svg>
-      </div>
-      <div class="brand-title">
-        <h1>NetOps AI</h1>
-        <span>Autonomous Network Agent</span>
+  <!-- Top Header -->
+  <header>
+    <div class="brand-group">
+      <div class="logo-mark">NA</div>
+      <span class="brand-name">NetOps Assistant</span>
+      <div class="status-indicator">
+        <span class="dot" id="status-indicator"></span>
+        <span id="state">Sẵn sàng</span>
       </div>
     </div>
-
-    <div class="sidebar-body">
-      <button type="button" class="new-chat-btn" onclick="startNewSession()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
+    <div class="top-actions">
+      <button type="button" class="btn-ghost" onclick="resetChat()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="1 4 1 10 7 10"></polyline>
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
         </svg>
-        Phiên chẩn đoán mới
+        Làm mới
       </button>
-
-      <div class="section-label">Kịch bản chẩn đoán nhanh</div>
-      <div class="scenarios-list">
-        <button type="button" class="scenario-item" onclick="submitPrompt('Tại sao máy chủ LMS không truy cập được?')">
-          <span>🌐</span> Sự cố truy cập máy chủ LMS
-        </button>
-        <button type="button" class="scenario-item" onclick="submitPrompt('Kiểm tra DNS máy chủ lms.demo.local')">
-          <span>🔍</span> Phân giải tên miền & DNS
-        </button>
-        <button type="button" class="scenario-item" onclick="submitPrompt('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local')">
-          <span>🛡️</span> Quét cổng 443 (HTTPS)
-        </button>
-        <button type="button" class="scenario-item" onclick="submitPrompt('Đọc log mẫu hệ thống')">
-          <span>📋</span> Truy vết Log sự cố Nginx
-        </button>
-      </div>
-
-      <div class="telemetry-card">
-        <div class="telemetry-header">
-          <span>Network Health</span>
-          <span style="color:#10b981;">● Online</span>
-        </div>
-        <div class="telemetry-row">
-          <span style="color:var(--ink-muted);">Gateway</span>
-          <span>192.168.1.1</span>
-        </div>
-        <div class="telemetry-row">
-          <span style="color:var(--ink-muted);">Latency Avg</span>
-          <span>12.4 ms</span>
-        </div>
-        <div class="telemetry-row">
-          <span style="color:var(--ink-muted);">Packet Loss</span>
-          <span>0.0%</span>
-        </div>
-      </div>
     </div>
-  </aside>
+  </header>
 
-  <!-- Main Work Area -->
-  <main class="app-main">
-    <!-- Top Bar -->
-    <div class="top-bar">
-      <div class="top-bar-left">
-        <div class="status-pill">
-          <div id="status-indicator" class="pulse-dot"></div>
-          <span id="state">Sẵn sàng</span>
-        </div>
-      </div>
-      <div class="top-bar-right">
-        <button type="button" class="icon-btn" onclick="startNewSession()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="1 4 1 10 7 10"></polyline>
-            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-          </svg>
-          Làm mới
-        </button>
-      </div>
-    </div>
+  <!-- Main View -->
+  <main id="main-scroll">
+    <div class="chat-container" id="chat-container">
 
-    <!-- Chat & Diagnostic Feed -->
-    <div class="chat-scroll" id="chat-scroll">
-      <div class="feed-container" id="feed-container">
-        <!-- Hero Section -->
-        <div class="hero-welcome" id="hero-welcome">
-          <div class="hero-badge">⚡ Autonomous Network Diagnostics</div>
-          <h2 class="hero-title">Trợ lý AI Vận hành & Chẩn đoán Mạng</h2>
-          <p class="hero-desc">Tự động kích hoạt công cụ mạng (Ping, DNS Lookup, Port Scanner), phát hiện nguyên nhân gốc rễ (RCA) và đưa ra kế hoạch khắc phục sự cố theo thời gian thực.</p>
+      <!-- Hero View (Empty State) -->
+      <div class="hero-view" id="hero-view">
+        <h1 class="hero-title">Chẩn đoán sự cố mạng</h1>
+        <p class="hero-subtitle">Nhập mô tả sự cố hoặc chọn kịch bản mẫu để tự động kiểm tra Ping, phân giải DNS và trạng thái cổng dịch vụ.</p>
 
-          <div class="prompt-cards">
-            <div class="p-card" onclick="submitPrompt('Tại sao máy chủ LMS không truy cập được?')">
-              <div class="p-card-title">🌐 Chẩn đoán toàn diện LMS</div>
-              <div class="p-card-desc">Kiểm tra đồng thời Ping ICMP, phân giải DNS và trạng thái cổng Web 443.</div>
-            </div>
-            <div class="p-card" onclick="submitPrompt('Kiểm tra DNS máy chủ lms.demo.local')">
-              <div class="p-card-title">🔍 Truy vấn bản ghi DNS</div>
-              <div class="p-card-desc">Kiểm tra địa chỉ IP phân giải, DNS Resolver và thời gian tồn tại TTL.</div>
-            </div>
-            <div class="p-card" onclick="submitPrompt('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local')">
-              <div class="p-card-title">🛡️ Quét cổng dịch vụ Web</div>
-              <div class="p-card-desc">Xác định dịch vụ HTTPS có đang lắng nghe hay bị tường lửa chặn.</div>
-            </div>
-            <div class="p-card" onclick="submitPrompt('Đọc log mẫu hệ thống')">
-              <div class="p-card-title">📋 Phân tích Log lỗi Upstream</div>
-              <div class="p-card-desc">Trích xuất nhật ký Nginx/Syslog để tìm mã lỗi và thời điểm sập kết nối.</div>
-            </div>
+        <div class="prompt-grid">
+          <div class="prompt-pill" onclick="runPrompt('Tại sao máy chủ LMS không truy cập được?')">
+            <div class="prompt-pill-title">Kiểm tra kết nối máy chủ LMS</div>
+            <div class="prompt-pill-desc">Chạy đồng thời Ping, DNS Lookup và quét cổng dịch vụ 443.</div>
+          </div>
+          <div class="prompt-pill" onclick="runPrompt('Kiểm tra DNS máy chủ lms.demo.local')">
+            <div class="prompt-pill-title">Phân giải tên miền & DNS</div>
+            <div class="prompt-pill-desc">Kiểm tra bản ghi A và DNS Resolver cho lms.demo.local.</div>
+          </div>
+          <div class="prompt-pill" onclick="runPrompt('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local')">
+            <div class="prompt-pill-title">Quét trạng thái cổng HTTPS</div>
+            <div class="prompt-pill-desc">Kiểm tra cổng 443 đang mở hay bị đóng/chặn kết nối.</div>
+          </div>
+          <div class="prompt-pill" onclick="runPrompt('Đọc log mẫu hệ thống')">
+            <div class="prompt-pill-title">Phân tích nhật ký log hệ thống</div>
+            <div class="prompt-pill-desc">Trích xuất log lỗi gần nhất để tìm nguyên nhân sập upstream.</div>
           </div>
         </div>
-
-        <!-- Dynamic Feed Messages will append here -->
       </div>
-    </div>
 
-    <!-- Fixed Bottom Input Bar -->
-    <div class="input-dock">
-      <form id="form" class="input-wrapper" onsubmit="return handleFormSubmit(event)">
-        <textarea id="question" placeholder="Nhập câu hỏi hoặc mô tả sự cố mạng cần kiểm tra..." rows="1" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea>
-        <div class="input-controls">
-          <span class="input-hint">Nhấn <kbd>Enter</kbd> để gửi, <kbd>Shift + Enter</kbd> để xuống dòng</span>
-          <div class="input-btns">
-            <button type="button" id="cancel" disabled>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-              Dừng stream
-            </button>
-            <button type="submit" id="send">
-              <span>Chẩn đoán ngay</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <line x1="22" y1="2" x2="11" y2="13"></line>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-              </svg>
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-
-    <!-- Hidden compatibility elements strictly required by Node test runner -->
-    <div class="compat-layer" aria-hidden="true">
-      <div id="answer"></div>
-      <pre id="tools"></pre>
-      <span id="meta-request-id"></span>
+      <!-- Messages will append here -->
     </div>
   </main>
+
+  <!-- Bottom Floating Input -->
+  <div class="bottom-bar">
+    <form id="form" class="input-box" onsubmit="return handleFormSubmit(event)">
+      <textarea id="question" placeholder="Mô tả sự cố mạng cần kiểm tra..." rows="1" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea>
+      <div class="input-actions">
+        <span class="shortcut-hint">Enter để gửi &bull; Shift+Enter xuống dòng</span>
+        <div class="action-btns">
+          <button type="button" id="cancel" disabled>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+            Dừng
+          </button>
+          <button type="submit" id="send">
+            <span>Gửi yêu cầu</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Test suite compatibility elements (hidden) -->
+  <div class="compat-layer" aria-hidden="true">
+    <div id="answer"></div>
+    <pre id="tools"></pre>
+    <span id="meta-request-id"></span>
+  </div>
 
   <script>
 const $ = id => document.getElementById(id);
@@ -881,7 +575,7 @@ function createEventReader(onEvent) {
   };
 }
 
-function submitPrompt(text) {
+function runPrompt(text) {
   const q = $("question");
   if (q) {
     q.value = text;
@@ -890,12 +584,12 @@ function submitPrompt(text) {
   }
 }
 
-function startNewSession() {
-  const feed = $("feed-container");
-  const hero = $("hero-welcome");
-  if (feed && hero) {
-    feed.innerHTML = "";
-    feed.appendChild(hero);
+function resetChat() {
+  const container = $("chat-container");
+  const hero = $("hero-view");
+  if (container && hero) {
+    container.innerHTML = "";
+    container.appendChild(hero);
     hero.style.display = "block";
   }
   const q = $("question");
@@ -905,7 +599,6 @@ function startNewSession() {
   }
 }
 
-// Auto-expand textarea
 if (typeof window !== "undefined" && typeof document !== "undefined") {
   const q = $("question");
   if (q && q.addEventListener) {
@@ -923,74 +616,66 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   }
 }
 
-function renderMessageBlocks(userQuestion) {
-  const hero = $("hero-welcome");
+function buildTurnElements(userText) {
+  const hero = $("hero-view");
   if (hero) hero.style.display = "none";
 
-  const feed = $("feed-container");
-  if (!feed || !document.createElement) return null;
+  const container = $("chat-container");
+  if (!container || !document.createElement) return null;
 
-  // 1. User Message Row
+  // User Message
   const userRow = document.createElement("div");
-  userRow.className = "message-row";
-  userRow.innerHTML = `
-    <div class="avatar avatar-user">U</div>
-    <div class="message-content">
-      <div class="bubble-user">${userQuestion}</div>
-    </div>
-  `;
-  feed.appendChild(userRow);
+  userRow.className = "msg-row";
+  userRow.innerHTML = `<div class="user-block">${userText}</div>`;
+  container.appendChild(userRow);
 
-  // 2. AI Message Row
+  // Assistant Message
   const aiRow = document.createElement("div");
-  aiRow.className = "message-row";
-
+  aiRow.className = "msg-row";
   aiRow.innerHTML = `
-    <div class="avatar avatar-ai">⚡</div>
-    <div class="message-content">
-      <!-- Diagnostic Timeline -->
-      <div class="diagnostic-panel" id="current-diagnostic-panel" style="display:none;">
-        <div class="panel-head">
-          <span>📡 TIẾN TRÌNH THỰC THI CÔNG CỤ MẠNG</span>
-          <span id="current-tool-status">Đang chạy...</span>
+    <div class="ai-block">
+      <!-- Pipeline Tool Execution Card -->
+      <div class="pipeline-card" id="cur-pipeline" style="display:none;">
+        <div class="pipeline-header">
+          <span>Tiến trình kiểm tra mạng</span>
+          <span style="font-weight:400; color:var(--ink-muted);" id="cur-pipeline-count"></span>
         </div>
-        <div class="tools-timeline" id="current-tools-timeline"></div>
+        <div class="tools-list" id="cur-tools-list"></div>
       </div>
 
-      <!-- AI Response Bubble -->
-      <div class="ai-response">
-        <h3>BÁO CÁO PHÂN TÍCH & KHẮC PHỤC SỰ CỐ</h3>
-        <div id="current-ai-text"></div>
-        <span class="typing-cursor" id="current-cursor"></span>
+      <!-- AI Response Content -->
+      <div class="response-body" id="cur-ai-content"></div>
+      <span class="cursor" id="cur-cursor"></span>
 
-        <div class="response-footer">
-          <span id="current-meta-req">NetOps Diagnostic Engine</span>
-          <span id="current-meta-time">Thời gian: -</span>
-        </div>
+      <div class="response-meta" id="cur-meta-row" style="display:none;">
+        <span id="cur-meta-req"></span>
+        <span id="cur-meta-time"></span>
       </div>
     </div>
   `;
-  feed.appendChild(aiRow);
+  container.appendChild(aiRow);
 
-  const scrollContainer = $("chat-scroll");
-  if (scrollContainer) scrollContainer.scrollTop = scrollContainer.scrollHeight;
+  const scrollElem = $("main-scroll");
+  if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
 
   return {
-    panel: $("current-diagnostic-panel"),
-    timeline: $("current-tools-timeline"),
-    aiText: $("current-ai-text"),
-    cursor: $("current-cursor"),
-    metaTime: $("current-meta-time"),
-    metaReq: $("current-meta-req")
+    pipeline: $("cur-pipeline"),
+    toolsList: $("cur-tools-list"),
+    toolCount: $("cur-pipeline-count"),
+    aiContent: $("cur-ai-content"),
+    cursor: $("cur-cursor"),
+    metaRow: $("cur-meta-row"),
+    metaReq: $("cur-meta-req"),
+    metaTime: $("cur-meta-time")
   };
 }
 
-function formatMarkdownLite(raw) {
-  return raw
+function parseMarkdownClean(text) {
+  return text
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\n\n/g, '<br><br>')
-    .replace(/\n- /g, '<br>• ');
+    .replace(/\n- /g, '<br>&bull; ');
 }
 
 async function handleFormSubmit(e) {
@@ -998,96 +683,94 @@ async function handleFormSubmit(e) {
   controller = new AbortController();
 
   const q = $("question");
-  const userQuestion = q ? q.value.trim() : "DNS";
-  if (!userQuestion) return false;
+  const userText = q ? q.value.trim() : "DNS";
+  if (!userText) return false;
 
   $("send").disabled = true;
   $("cancel").disabled = false;
   if ($("tools")) $("tools").textContent = "";
   if ($("answer")) $("answer").textContent = "";
-  $("state").textContent = "Đang chẩn đoán…";
+  $("state").textContent = "Đang xử lý…";
 
   const statusIndicator = $("status-indicator");
-  if (statusIndicator) statusIndicator.className = "pulse-dot busy";
+  if (statusIndicator) statusIndicator.className = "dot busy";
 
   const startTime = Date.now();
-  let uiBlocks = null;
+  let ui = null;
   if (typeof document !== "undefined" && document.createElement) {
-    uiBlocks = renderMessageBlocks(userQuestion);
+    ui = buildTurnElements(userText);
   }
 
   let finished = false;
   let activeToolBox = null;
-  let rawAiText = "";
+  let rawAiStream = "";
+  let toolCount = 0;
 
   const accept = createEventReader((event, data) => {
     if (event === "meta") {
       if ($("meta-request-id") && data.request_id) {
         $("meta-request-id").textContent = `Request ID: ${data.request_id}`;
       }
-      if (uiBlocks && uiBlocks.metaReq && data.request_id) {
-        uiBlocks.metaReq.textContent = `Req: ${data.request_id.slice(0, 8)} • Version ${data.contract_version || "0.1"}`;
+      if (ui && ui.metaReq && data.request_id) {
+        ui.metaReq.textContent = `Req: ${data.request_id.slice(0, 8)}`;
       }
     }
 
     if (event === "tool_start") {
       $("state").textContent = `Đang chạy: ${data.name}...`;
-      if (uiBlocks && uiBlocks.panel && uiBlocks.timeline) {
-        uiBlocks.panel.style.display = "block";
+      if (ui && ui.pipeline && ui.toolsList) {
+        ui.pipeline.style.display = "block";
         activeToolBox = document.createElement("div");
-        activeToolBox.className = "tool-box running";
-        activeToolBox.id = `tool-${data.call_id}`;
+        activeToolBox.className = "tool-entry";
         activeToolBox.innerHTML = `
-          <div class="tool-top">
-            <span class="tool-tag">⚙️ ${data.name}</span>
-            <span class="badge badge-run">ĐANG THỰC THI</span>
-          </div>
-          <div style="font-size:12px; color:var(--ink-dim); font-family:var(--font-mono);">
-            Tham số: ${JSON.stringify(data.arguments || {})}
+          <div class="tool-entry-head">
+            <span class="tool-title">${data.name}</span>
+            <span class="tag tag-running">Đang thực thi</span>
           </div>
         `;
-        uiBlocks.timeline.appendChild(activeToolBox);
+        ui.toolsList.appendChild(activeToolBox);
       }
     }
 
     if (event === "tool_result") {
       if ($("tools")) $("tools").textContent += JSON.stringify(data, null, 2) + "\n";
-      if (uiBlocks && uiBlocks.timeline) {
+      toolCount++;
+      if (ui && ui.toolCount) ui.toolCount.textContent = `${toolCount} công cụ`;
+      if (ui && ui.toolsList) {
         const box = activeToolBox || document.createElement("div");
-        box.className = `tool-box ${data.ok ? "success" : "failed"}`;
+        box.className = "tool-entry";
         const isOk = data.ok !== false;
         const d = data.data || {};
 
-        let metricsHtml = "";
+        let propHtml = "";
         if (data.name === "ping_host") {
-          metricsHtml = `
-            <div class="metric-cell"><div class="metric-label">Target Host</div><div class="metric-val">${d.host || "-"}</div></div>
-            <div class="metric-cell"><div class="metric-label">Packet Loss</div><div class="metric-val">${d.packet_loss || "0%"}</div></div>
-            <div class="metric-cell"><div class="metric-label">Round Trip Time</div><div class="metric-val" style="color:#38bdf8;">${d.rtt_min_avg_max || d.rtt_ms + " ms"}</div></div>
+          propHtml = `
+            <span>Host: <strong>${d.host || "-"}</strong></span>
+            <span>RTT: <strong>${d.rtt_min_avg_max || d.rtt_ms + " ms"}</strong></span>
+            <span>Packet loss: <strong>${d.packet_loss || "0%"}</strong></span>
           `;
         } else if (data.name === "dns_lookup") {
-          metricsHtml = `
-            <div class="metric-cell"><div class="metric-label">Domain Name</div><div class="metric-val">${d.host || "-"}</div></div>
-            <div class="metric-cell"><div class="metric-label">Resolved IP</div><div class="metric-val" style="color:#10b981;">${d.resolved_ip || d.ip || "-"}</div></div>
-            <div class="metric-cell"><div class="metric-label">DNS Server</div><div class="metric-val">${d.dns_server || "8.8.8.8"}</div></div>
+          propHtml = `
+            <span>Host: <strong>${d.host || "-"}</strong></span>
+            <span>IP: <strong>${d.resolved_ip || d.ip || "-"}</strong></span>
+            <span>DNS Server: <strong>${d.dns_server || "8.8.8.8"}</strong></span>
           `;
         } else if (data.name === "check_port") {
           const isOpen = d.open === true;
-          metricsHtml = `
-            <div class="metric-cell"><div class="metric-label">Target & Port</div><div class="metric-val">${d.host || "-"}:${d.port || "443"}</div></div>
-            <div class="metric-cell"><div class="metric-label">Service</div><div class="metric-val">${d.service_name || "TCP Service"}</div></div>
-            <div class="metric-cell"><div class="metric-label">Port Status</div><div class="metric-val" style="color:${isOpen ? '#10b981' : '#f87171'};">${isOpen ? "OPEN / LISTENING" : "CLOSED / CONNECTION REFUSED"}</div></div>
+          propHtml = `
+            <span>Port: <strong>${d.port || "443"} (${d.service_name || "HTTPS"})</strong></span>
+            <span>Trạng thái: <strong style="color:${isOpen ? 'var(--success)' : 'var(--danger)'};">${isOpen ? "Mở" : "Đóng (Connection Refused)"}</strong></span>
           `;
         } else {
-          metricsHtml = `<div class="metric-cell" style="grid-column:1/-1;"><div class="metric-label">Output</div><div class="metric-val">${JSON.stringify(d)}</div></div>`;
+          propHtml = `<span>Dữ liệu: <strong>${JSON.stringify(d)}</strong></span>`;
         }
 
         box.innerHTML = `
-          <div class="tool-top">
-            <span class="tool-tag">${isOk ? "✓" : "✗"} ${data.name}</span>
-            <span class="badge ${isOk ? "badge-ok" : "badge-fail"}">${isOk ? "THÀNH CÔNG" : "THẤT BẠI"}</span>
+          <div class="tool-entry-head">
+            <span class="tool-title">${data.name}</span>
+            <span class="tag ${isOk ? 'tag-success' : 'tag-error'}">${isOk ? 'Thành công' : 'Thất bại'}</span>
           </div>
-          <div class="tool-metrics">${metricsHtml}</div>
+          <div class="tool-props">${propHtml}</div>
         `;
         activeToolBox = null;
       }
@@ -1095,18 +778,19 @@ async function handleFormSubmit(e) {
 
     if (event === "delta") {
       if ($("answer")) $("answer").textContent += data.text;
-      rawAiText += data.text;
-      if (uiBlocks && uiBlocks.aiText) {
-        uiBlocks.aiText.innerHTML = formatMarkdownLite(rawAiText);
+      rawAiStream += data.text;
+      if (ui && ui.aiContent) {
+        ui.aiContent.innerHTML = parseMarkdownClean(rawAiStream);
       }
-      const scrollContainer = $("chat-scroll");
-      if (scrollContainer) scrollContainer.scrollTop = scrollContainer.scrollHeight;
+      const scrollElem = $("main-scroll");
+      if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
     }
 
     if (event === "usage") {
-      const dur = ((Date.now() - startTime) / 1000).toFixed(2);
-      if (uiBlocks && uiBlocks.metaTime) {
-        uiBlocks.metaTime.textContent = `Thời gian: ${dur}s • Tokens: ${data.output_tokens || 180}`;
+      const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+      if (ui && ui.metaTime && ui.metaRow) {
+        ui.metaRow.style.display = "flex";
+        ui.metaTime.textContent = `${duration}s`;
       }
     }
 
@@ -1117,7 +801,7 @@ async function handleFormSubmit(e) {
     if (event === "done") {
       finished = true;
       $("state").textContent = data.status === "ok" ? "Hoàn tất mô phỏng" : "Có lỗi";
-      if (uiBlocks && uiBlocks.cursor) uiBlocks.cursor.style.display = "none";
+      if (ui && ui.cursor) ui.cursor.style.display = "none";
     }
   });
 
@@ -1125,7 +809,7 @@ async function handleFormSubmit(e) {
     const response = await fetch('/api/v1/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: userQuestion }),
+      body: JSON.stringify({ question: userText }),
       signal: controller.signal,
     });
     if (!response.ok) throw Error('HTTP ' + response.status);
@@ -1140,12 +824,12 @@ async function handleFormSubmit(e) {
     if (!finished) throw Error('Luồng kết thúc bất thường');
   } catch (err) {
     $("state").textContent = err.name === 'AbortError' ? 'Đã hủy' : 'Lỗi: ' + err.message;
-    if (uiBlocks && uiBlocks.cursor) uiBlocks.cursor.style.display = "none";
+    if (ui && ui.cursor) ui.cursor.style.display = "none";
   } finally {
     $("send").disabled = false;
     $("cancel").disabled = true;
     controller = undefined;
-    if (statusIndicator) statusIndicator.className = "pulse-dot";
+    if (statusIndicator) statusIndicator.className = "dot";
   }
   return false;
 }
