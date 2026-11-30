@@ -5,662 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NetOps Assistant — Trợ lý AI Chẩn đoán & Vận hành Mạng</title>
   
-  <!-- Modern Clean Typography: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
-  <style>
-    /* CSS Variables for Light Mode & Dark Mode */
-    :root[data-theme="light"] {
-      --bg: #ffffff;
-      --bg-subtle: #f8fafc;
-      --surface: #ffffff;
-      --surface-card: #ffffff;
-      --surface-card-hover: #f8fafc;
-      --border: #e2e8f0;
-      --border-card: #e2e8f0;
-      --border-focus: #0f172a;
-      --ink: #0f172a;
-      --ink-heading: #0f172a;
-      --ink-muted: #64748b;
-      --ink-subtle: #94a3b8;
-      --accent: #0f172a;
-      --tag-bg: #f1f5f9;
-      --tag-ink: #334155;
-      --user-bubble: #f1f5f9;
-      --user-ink: #0f172a;
-      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05);
-      --shadow-float: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
-      --pulse-wire: #2563eb;
-      --pill: #0284c7;
-      --pill-bg: #e0f2fe;
-    }
-
-    :root[data-theme="dark"] {
-      --bg: #0c0d0e;
-      --bg-subtle: #131418;
-      --surface: #131418;
-      --surface-card: #131418;
-      --surface-card-hover: #181a20;
-      --border: #22242a;
-      --border-card: #22242a;
-      --border-focus: #38bdf8;
-      --ink: #f3f4f6;
-      --ink-heading: #ffffff;
-      --ink-muted: #9ca3af;
-      --ink-subtle: #6b7280;
-      --accent: #38bdf8;
-      --tag-bg: #1e2026;
-      --tag-ink: #d1d5db;
-      --user-bubble: #1f2937;
-      --user-ink: #f9fafb;
-      --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.4);
-      --shadow-float: 0 12px 30px rgba(0, 0, 0, 0.6);
-      --pulse-wire: #38bdf8;
-      --pill: #38bdf8;
-      --pill-bg: rgba(56, 189, 248, 0.12);
-    }
-
-    * { box-sizing: border-box; }
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      line-height: 1.5;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      letter-spacing: -0.011em;
-      transition: background 0.2s, color 0.2s;
-    }
-
-    /* 1. TOP NAVBAR */
-    header {
-      height: 56px;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg);
-      padding: 0 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
-      z-index: 30;
-    }
-    .header-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-    .brand-logo {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      cursor: pointer;
-      text-decoration: none;
-      color: inherit;
-    }
-    .brand-icon-box {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-      background: var(--ink-heading);
-      color: var(--bg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .brand-text {
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: -0.025em;
-      color: var(--ink-heading);
-    }
-    .breadcrumb-sep {
-      color: var(--ink-subtle);
-      font-size: 13px;
-    }
-    .breadcrumb-text {
-      font-size: 13.5px;
-      color: var(--ink-muted);
-      font-weight: 500;
-    }
-
-    .header-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .status-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--ink-muted);
-      padding: 3px 10px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: var(--bg-subtle);
-    }
-    .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #10b981;
-    }
-    .dot.busy {
-      background: #f59e0b;
-      animation: pulse 1s infinite;
-    }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-
-    .btn-icon {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--ink-muted);
-      border-radius: 8px;
-      width: 32px;
-      height: 32px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .btn-icon:hover {
-      background: var(--bg-subtle);
-      color: var(--ink-heading);
-      border-color: var(--ink-muted);
-    }
-
-    /* 2. SUBHEADER: Tab Navigation */
-    .subnav {
-      height: 44px;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg);
-      padding: 0 24px;
-      display: flex;
-      align-items: center;
-      gap: 20px;
-      font-size: 13px;
-      font-weight: 500;
-    }
-    .nav-tab {
-      color: var(--ink-muted);
-      padding: 10px 4px;
-      border-bottom: 2px solid transparent;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.15s;
-      user-select: none;
-    }
-    .nav-tab:hover {
-      color: var(--ink-heading);
-    }
-    .nav-tab.active {
-      color: var(--ink-heading);
-      font-weight: 600;
-      border-bottom-color: var(--accent);
-    }
-
-    /* 3. MAIN WORKSPACE CANVAS */
-    main {
-      flex: 1;
-      overflow-y: auto;
-      padding: 28px 24px 150px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      scroll-behavior: smooth;
-    }
-    .content-box {
-      width: 100%;
-      max-width: 860px;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-
-    /* Hero Prompt Cards */
-    .section-title {
-      font-size: 24px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      color: var(--ink-heading);
-      margin: 0 0 6px;
-    }
-    .section-subtitle {
-      font-size: 14.5px;
-      color: var(--ink-muted);
-      margin: 0 0 18px;
-      line-height: 1.5;
-    }
-    .cards-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-    }
-    .scenario-card {
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      border-radius: 14px;
-      padding: 18px 20px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      box-shadow: var(--shadow-card);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .scenario-card:hover {
-      background: var(--surface-card-hover);
-      border-color: #94a3b8;
-      transform: translateY(-1px);
-    }
-    .scenario-icon {
-      width: 20px;
-      height: 20px;
-      color: var(--ink-heading);
-      margin-bottom: 2px;
-    }
-    .scenario-title {
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-      color: var(--ink-heading);
-    }
-    .scenario-desc {
-      font-size: 13px;
-      color: var(--ink-muted);
-      line-height: 1.45;
-    }
-
-    /* Message Turn Container */
-    .turn-block {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      animation: turnIn 0.2s ease-out;
-    }
-    @keyframes turnIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* USER MESSAGE BUBBLE: Sleek, right-aligned, 13.5px, compact */
-    .user-bubble-row {
-      display: flex;
-      justify-content: flex-end;
-      width: 100%;
-      margin: 4px 0 10px;
-    }
-    .user-bubble {
-      background: var(--user-bubble);
-      color: var(--user-ink);
-      border: 1px solid var(--border);
-      border-radius: 14px 14px 2px 14px;
-      padding: 9px 15px;
-      font-size: 13.5px;
-      font-weight: 500;
-      max-width: 72%;
-      line-height: 1.5;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      word-break: break-word;
-    }
-
-    /* IN-CARD TAB BAR & ASSISTANT HEADER */
-    .turn-header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .ai-author-badge {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .turn-tab-bar {
-      display: inline-flex;
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 3px;
-      gap: 3px;
-    }
-    .turn-tab-pill {
-      border: none;
-      background: transparent;
-      color: var(--ink-muted);
-      font-size: 12px;
-      font-weight: 500;
-      padding: 5px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      transition: all 0.15s;
-      font-family: inherit;
-    }
-    .turn-tab-pill:hover {
-      color: var(--ink-heading);
-    }
-    .turn-tab-pill.active {
-      background: var(--surface-card);
-      color: var(--ink-heading);
-      font-weight: 600;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-    }
-
-    /* TAB CONTENT WRAPPER */
-    .tab-content-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    /* VIEW 1: DIAGNOSTIC OVERVIEW (AI RCA + Key Telemetry Summary) */
-    .ai-chat-card {
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      border-radius: 14px;
-      padding: 22px 24px;
-      box-shadow: var(--shadow-card);
-    }
-    .ai-chat-title {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: var(--ink-heading);
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .ai-chat-body {
-      font-size: 14.5px;
-      line-height: 1.7;
-      color: var(--ink);
-    }
-    .ai-chat-body strong { color: var(--ink-heading); font-weight: 700; }
-    .ai-chat-body code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12.5px;
-      background: var(--tag-bg);
-      border: 1px solid var(--border);
-      padding: 2px 5px;
-      border-radius: 4px;
-      color: var(--tag-ink);
-    }
-    .caret-blink {
-      display: inline-block;
-      width: 2px;
-      height: 15px;
-      background: var(--accent);
-      margin-left: 2px;
-      vertical-align: middle;
-      animation: blink 0.8s infinite;
-    }
-    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
-
-    /* VIEW 2: INTERACTIVE NETWORK TOPOLOGY (Multi-Hop Routing Graph) */
-    .topology-card {
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      border-radius: 14px;
-      padding: 20px 24px;
-      box-shadow: var(--shadow-card);
-    }
-    .card-top-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-    .card-top-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ink-heading);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .pill-badge {
-      font-size: 11px;
-      font-family: 'JetBrains Mono', monospace;
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: var(--pill-bg);
-      color: var(--pill);
-      font-weight: 600;
-    }
-    .topology-svg-box {
-      width: 100%;
-      display: flex;
-      justify-content: center;
-      padding: 10px 0;
-    }
-
-    @keyframes wireFlow {
-      0% { stroke-dashoffset: 40; }
-      100% { stroke-dashoffset: 0; }
-    }
-    .wire-flow {
-      stroke-dasharray: 4, 4;
-      animation: wireFlow 1.2s linear infinite;
-    }
-
-    /* VIEW 3: TELEMETRY TRACES, PING LATENCY WAVEFORM & PORT RADAR */
-    .metrics-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .chart-card {
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      border-radius: 14px;
-      padding: 18px 20px;
-      box-shadow: var(--shadow-card);
-    }
-    .latency-chart-box {
-      width: 100%;
-      height: 100px;
-      position: relative;
-      margin-top: 10px;
-    }
-    .latency-chart-canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    /* Port Matrix Grid */
-    .port-matrix-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-top: 10px;
-    }
-    .port-cell {
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 12px;
-      font-family: 'JetBrains Mono', monospace;
-    }
-    .port-cell-head {
-      display: flex;
-      justify-content: space-between;
-      color: var(--ink-muted);
-      font-size: 11px;
-      margin-bottom: 4px;
-    }
-    .port-cell-val {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--ink-heading);
-    }
-
-    /* Telemetry Trace Table */
-    .trace-container {
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: var(--shadow-card);
-    }
-    .trace-head {
-      padding: 12px 18px;
-      background: var(--bg-subtle);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--ink-heading);
-    }
-    .trace-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-    }
-    .trace-table th {
-      padding: 9px 18px;
-      text-align: left;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--ink-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg);
-    }
-    .trace-table td {
-      padding: 11px 18px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: middle;
-      font-family: 'JetBrains Mono', monospace;
-    }
-    .trace-table tr:last-child td { border-bottom: none; }
-
-    .chip {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-family: 'JetBrains Mono', monospace;
-    }
-    .chip-ok { background: #dcfce7; color: #15803d; }
-    .chip-err { background: #fee2e2; color: #b91c1c; }
-    .chip-pending { background: #fef3c7; color: #b45309; }
-
-    /* 4. BOTTOM FLOATING ASK BAR */
-    .ask-dock {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 16px 24px 22px;
-      background: linear-gradient(to top, var(--bg) 75%, transparent);
-      display: flex;
-      justify-content: center;
-      z-index: 40;
-    }
-    .ask-capsule {
-      width: 100%;
-      max-width: 860px;
-      background: var(--surface-card);
-      border: 1px solid var(--border-card);
-      border-radius: 14px;
-      padding: 10px 16px;
-      box-shadow: var(--shadow-float);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      transition: all 0.15s;
-    }
-    .ask-capsule:focus-within {
-      border-color: var(--border-focus);
-      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08), var(--shadow-float);
-    }
-    textarea#question {
-      flex: 1;
-      height: 28px;
-      min-height: 28px;
-      max-height: 120px;
-      background: transparent;
-      border: none;
-      outline: none;
-      color: var(--ink);
-      font-family: 'Inter', sans-serif;
-      font-size: 14.5px;
-      line-height: 1.5;
-      resize: none;
-      padding: 2px 0;
-    }
-    textarea#question::placeholder {
-      color: var(--ink-subtle);
-    }
-    .btn-send-capsule {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background: var(--ink-heading);
-      color: var(--bg);
-      border: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: opacity 0.15s, transform 0.15s;
-      flex-shrink: 0;
-    }
-    .btn-send-capsule:hover:not(:disabled) {
-      opacity: 0.9;
-      transform: translateY(-1px);
-    }
-    .btn-send-capsule:disabled {
-      opacity: 0.3;
-      cursor: not-allowed;
-    }
-    button#cancel {
-      font-size: 12px;
-      font-weight: 600;
-      color: #ef4444;
-      background: #fee2e2;
-      border: 1px solid #fca5a5;
-      padding: 4px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      display: none;
-    }
-
-    /* Automated Test Compatibility Layer */
-    .compat-layer {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-  </style>
+  <!-- Modular Component Stylesheets (< 300 lines each) -->
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
 </head>
 <body>
 
@@ -669,9 +21,7 @@
     <div class="header-left">
       <a class="brand-logo" onclick="resetChat()">
         <div class="brand-icon-box">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-          </svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
         </div>
         <span class="brand-text">NetOps Assistant</span>
       </a>
@@ -685,7 +35,6 @@
         <span id="state">Sẵn sàng</span>
       </div>
 
-      <!-- Theme Switcher: Light / Dark Toggle -->
       <button type="button" class="btn-icon" onclick="toggleTheme()" title="Chuyển chế độ Sáng / Tối">
         <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
@@ -701,7 +50,7 @@
     </div>
   </header>
 
-  <!-- Sub-Header Interactive Tabs (Switch between Overview, Topology, and Telemetry) -->
+  <!-- Sub-Header Navigation Tabs -->
   <div class="subnav">
     <div class="nav-tab active" id="tab-btn-overview" onclick="switchVisualTab('overview')">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
@@ -725,172 +74,35 @@
       <div id="hero-section">
         <!-- HERO VIEW 1: DIAGNOSTIC SCENARIOS (Default) -->
         <div id="hero-view-overview">
-          <h2 class="section-title">Kịch bản chẩn đoán sự cố mạng</h2>
-          <p class="section-subtitle">Chọn một phân hệ kiểm tra nhanh hoặc nhập mô tả sự cố để kích hoạt các công cụ mạng tự động.</p>
-          
-          <div class="cards-grid">
-            <div class="scenario-card" onclick="runAsk('Tại sao máy chủ LMS không truy cập được?')">
-              <svg class="scenario-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
-                <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
-                <line x1="6" y1="6" x2="6.01" y2="6"></line>
-                <line x1="6" y1="18" x2="6.01" y2="18"></line>
-              </svg>
-              <div class="scenario-title">Sự cố máy chủ dịch vụ (Application Servers)</div>
-              <div class="scenario-desc">Chẩn đoán lỗi mất kết nối máy chủ LMS nội bộ qua Ping, phân giải DNS và kiểm tra cổng web 443.</div>
-            </div>
-
-            <div class="scenario-card" onclick="runAsk('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local')">
-              <svg class="scenario-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-              </svg>
-              <div class="scenario-title">Bảo mật & Cổng dịch vụ (Port & Firewall)</div>
-              <div class="scenario-desc">Quét trạng thái cổng dịch vụ HTTPS 443, phát hiện cổng bị đóng hoặc bị tường lửa chặn truy cập.</div>
-            </div>
-          </div>
-
-          <h2 class="section-title" style="margin-top: 32px;">Hạ tầng mạng & Nhật ký hệ thống</h2>
-          <p class="section-subtitle">Kiểm tra thông số phân giải tên miền và truy vết các bản ghi lỗi kết nối.</p>
-          
-          <div class="cards-grid">
-            <div class="scenario-card" onclick="runAsk('Kiểm tra DNS máy chủ lms.demo.local')">
-              <svg class="scenario-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="2" y1="12" x2="22" y2="12"></line>
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10z"></path>
-              </svg>
-              <div class="scenario-title">Hạ tầng phân giải tên miền (DNS & IP)</div>
-              <div class="scenario-desc">Truy vấn bản ghi A, kiểm tra độ trễ phân giải tên miền và độ ổn định của DNS Resolver 8.8.8.8.</div>
-            </div>
-
-            <div class="scenario-card" onclick="runAsk('Đọc log mẫu hệ thống')">
-              <svg class="scenario-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="4 17 10 11 4 5"></polyline>
-                <line x1="12" y1="19" x2="20" y2="19"></line>
-              </svg>
-              <div class="scenario-title">Nhật ký sự cố & Log hệ thống (Syslog / Nginx)</div>
-              <div class="scenario-desc">Trích xuất và phân tích nhật ký lỗi Nginx/Syslog để tìm mã lỗi và thời điểm xảy ra sự cố sập kết nối.</div>
-            </div>
-          </div>
+          <div id="hero-overview-mount"></div>
         </div>
 
         <!-- HERO VIEW 2: LIVE TOPOLOGY MAP -->
         <div id="hero-view-topology" style="display:none;">
           <h2 class="section-title">Sơ đồ hạ tầng định tuyến mạng (Live Topology)</h2>
           <p class="section-subtitle">Mô hình liên kết các nút mạng từ Client đến Cụm máy chủ dịch vụ và Cổng bảo mật.</p>
-
-          <div class="topology-card">
-            <div class="card-top-header">
-              <div class="card-top-title">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="2" x2="12" y2="22"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10z"></path></svg>
-                Kiến trúc mạng & Trạng thái các nút (Hop-by-Hop Topology)
-              </div>
-              <span class="pill-badge" style="background:#ecfdf5; color:#059669; border:1px solid #a7f3d0;">4 Nút Hoạt động</span>
-            </div>
-            <div class="topology-svg-box">
-              <svg width="100%" max-width="760" height="90" viewBox="0 0 760 90" fill="none">
-                <line x1="100" y1="45" x2="310" y2="45" stroke="var(--border)" stroke-width="2.5" />
-                <line x1="310" y1="45" x2="520" y2="45" stroke="var(--border)" stroke-width="2.5" />
-                <line x1="520" y1="45" x2="700" y2="45" stroke="var(--border)" stroke-width="2.5" />
-
-                <line x1="100" y1="45" x2="310" y2="45" stroke="var(--pulse-wire)" stroke-width="2.5" class="wire-flow" />
-                <line x1="310" y1="45" x2="520" y2="45" stroke="var(--pulse-wire)" stroke-width="2.5" class="wire-flow" />
-                <line x1="520" y1="45" x2="700" y2="45" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="3,3" />
-
-                <g style="cursor:pointer;" onclick="runAsk('Kiểm tra kết nối mạng từ máy trạm Client')">
-                  <circle cx="100" cy="45" r="22" fill="var(--surface-card)" stroke="#0f172a" stroke-width="2" />
-                  <text x="100" y="49" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" fill="var(--ink-heading)" text-anchor="middle">CLIENT</text>
-                  <text x="100" y="80" font-family="'Inter', sans-serif" font-size="10" fill="var(--ink-muted)" text-anchor="middle">192.168.1.100</text>
-                </g>
-
-                <g style="cursor:pointer;" onclick="runAsk('Kiểm tra DNS máy chủ lms.demo.local')">
-                  <circle cx="310" cy="45" r="22" fill="var(--surface-card)" stroke="#10b981" stroke-width="2" />
-                  <text x="310" y="49" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" fill="#10b981" text-anchor="middle">DNS</text>
-                  <text x="310" y="80" font-family="'Inter', sans-serif" font-size="10" fill="var(--ink-muted)" text-anchor="middle">8.8.8.8 Resolver</text>
-                </g>
-
-                <g style="cursor:pointer;" onclick="runAsk('Kiểm tra Ping Gateway')">
-                  <circle cx="520" cy="45" r="22" fill="var(--surface-card)" stroke="#10b981" stroke-width="2" />
-                  <text x="520" y="49" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" fill="#10b981" text-anchor="middle">GATEWAY</text>
-                  <text x="520" y="80" font-family="'Inter', sans-serif" font-size="10" fill="var(--ink-muted)" text-anchor="middle">ICMP 12.4ms</text>
-                </g>
-
-                <g style="cursor:pointer;" onclick="runAsk('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local')">
-                  <circle cx="700" cy="45" r="22" fill="var(--surface-card)" stroke="#ef4444" stroke-width="2" />
-                  <text x="700" y="49" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700" fill="#ef4444" text-anchor="middle">LMS:443</text>
-                  <text x="700" y="80" font-family="'Inter', sans-serif" font-size="10" font-weight="600" fill="#ef4444" text-anchor="middle">Port Closed ❌</text>
-                </g>
-              </svg>
-            </div>
-            <div style="margin-top:14px; padding:12px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:12.5px; color:var(--ink-muted);">💡 Nhấp vào bất kỳ nút mạng nào ở trên để bắt đầu chẩn đoán chuyên sâu.</span>
-              <button type="button" class="btn-icon" style="width:auto; padding:0 12px; font-size:12px;" onclick="runAsk('Kiểm tra toàn bộ tuyến kết nối mạng từ Client đến LMS')">Quét toàn tuyến &rarr;</button>
-            </div>
-          </div>
+          <div id="hero-topology-mount"></div>
         </div>
 
         <!-- HERO VIEW 3: LIVE TELEMETRY DASHBOARD -->
         <div id="hero-view-telemetry" style="display:none;">
           <h2 class="section-title">Dữ liệu đo đạc & Giám sát xung nhịp (Telemetry)</h2>
           <p class="section-subtitle">Đồ thị độ trễ RTT thời gian thực, ma trận kiểm tra cổng và trạng thái an toàn mạng.</p>
-
-          <div class="metrics-panel">
-            <div class="chart-card">
-              <div class="card-top-header">
-                <div class="card-top-title">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                  Đồ thị xung nhịp độ trễ Ping RTT (Latency Waveform)
-                </div>
-                <span class="pill-badge">Trung bình: 12.1 ms &bull; Mất gói: 0%</span>
-              </div>
-              <div class="latency-chart-box">
-                <canvas id="hero-chart-canvas" class="latency-chart-canvas" width="700" height="100"></canvas>
-              </div>
-            </div>
-
-            <div class="chart-card">
-              <div class="card-top-title" style="margin-bottom:8px;">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                Ma trận kiểm tra cổng dịch vụ (Port Security Matrix)
-              </div>
-              <div class="port-matrix-grid">
-                <div class="port-cell">
-                  <div class="port-cell-head"><span>PORT 22</span><span>SSH</span></div>
-                  <div class="port-cell-val" style="color:#64748b;">HOẠT ĐỘNG</div>
-                </div>
-                <div class="port-cell">
-                  <div class="port-cell-head"><span>PORT 80</span><span>HTTP</span></div>
-                  <div class="port-cell-val" style="color:#64748b;">REDIRECT</div>
-                </div>
-                <div class="port-cell" style="border-color:#fca5a5; background:#fff5f5;">
-                  <div class="port-cell-head"><span style="color:#dc2626;">PORT 443</span><span style="color:#dc2626;">HTTPS</span></div>
-                  <div class="port-cell-val" style="color:#dc2626;">TỪ CHỐI / CLOSED ❌</div>
-                </div>
-                <div class="port-cell">
-                  <div class="port-cell-head"><span>PORT 3306</span><span>MYSQL</span></div>
-                  <div class="port-cell-val" style="color:#059669;">NỘI BỘ (LOCAL)</div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <div id="hero-telemetry-mount"></div>
         </div>
       </div>
 
-      <!-- Messages will append dynamically here -->
+      <!-- Dynamic Message Turns -->
     </div>
   </main>
 
-  <!-- 4. BOTTOM FLOATING ASK BAR -->
+  <!-- Bottom Floating Input Dock -->
   <div class="ask-dock">
     <form id="form" class="ask-capsule" onsubmit="return handleFormSubmit(event)">
       <textarea id="question" placeholder="Mô tả sự cố hoặc nhập yêu cầu kiểm tra mạng tại đây..." rows="1" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea>
       <button type="button" id="cancel">Dừng</button>
       <button type="submit" id="send" class="btn-send-capsule" title="Gửi yêu cầu chẩn đoán">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <line x1="12" y1="19" x2="12" y2="5"></line>
-          <polyline points="5 12 12 5 19 12"></polyline>
-        </svg>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
       </button>
     </form>
   </div>
@@ -902,35 +114,28 @@
     <span id="meta-request-id"></span>
   </div>
 
+  <!-- Modular Component Scripts (< 150 lines each) -->
+  <script src="/static/js/chart.js"></script>
+  <script src="/static/js/topology.js"></script>
+  <script src="/static/js/telemetry.js"></script>
+  <script src="/static/js/chat_view.js"></script>
+  <script src="/static/js/navigation.js"></script>
+
+  <!-- Core Client Controller Script (< 250 lines) -->
   <script>
 const $ = id => document.getElementById(id);
 let controller;
 let currentActiveTab = 'overview';
 let activeTurnId = null;
 
-function toggleTheme() {
-  const current = document.documentElement.getAttribute("data-theme") || "light";
-  const next = current === "light" ? "dark" : "light";
-  document.documentElement.setAttribute("data-theme", next);
-  const icon = $("theme-icon");
-  if (icon) {
-    icon.innerHTML = next === "dark" 
-      ? '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>'
-      : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
-  }
-}
-
-if ($("cancel")) {
-  $("cancel").onclick = () => controller?.abort();
-}
+if ($("cancel")) $("cancel").onclick = () => controller?.abort();
 
 function createEventReader(onEvent) {
   let buffer = "", event = "", data = [];
   function acceptLine(line) {
     if (line === "") {
       if (data.length) onEvent(event || "message", JSON.parse(data.join("\n")));
-      event = "";
-      data = [];
+      event = ""; data = [];
     } else if (line.startsWith("event:")) {
       event = line.slice(6).trim();
     } else if (line.startsWith("data:")) {
@@ -957,160 +162,6 @@ function runAsk(text) {
   }
 }
 
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str).replace(/[&<>"']/g, s => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[s]);
-}
-
-function resetChat() {
-  const box = $("content-box");
-  const hero = $("hero-section");
-  if (box && hero) {
-    box.innerHTML = "";
-    box.appendChild(hero);
-    hero.style.display = "block";
-    switchVisualTab(currentActiveTab || 'overview');
-  }
-  const q = $("question");
-  if (q) {
-    q.value = "";
-    q.focus();
-  }
-  activeTurnId = null;
-}
-
-/* --- TAB SWITCHING LOGIC: Switches cleanly between Overview, Topology, and Telemetry --- */
-function switchVisualTab(tabName) {
-  currentActiveTab = tabName;
-  if (typeof document === "undefined") return;
-
-  // 1. Update Subnav tab buttons
-  if (document.querySelectorAll) {
-    document.querySelectorAll(".nav-tab").forEach(t => t.classList.remove("active"));
-  }
-  const btn = $(`tab-btn-${tabName}`);
-  if (btn) btn.classList.add("active");
-
-  // 2. Sync In-Card tab pills
-  if (document.querySelectorAll) {
-    document.querySelectorAll(".turn-tab-pill").forEach(p => {
-      if (p.getAttribute("data-tab") === tabName) p.classList.add("active");
-      else p.classList.remove("active");
-    });
-  }
-
-  // 3. Switch Hero Section (when chat has not started)
-  const heroOverview = $("hero-view-overview");
-  const heroTopology = $("hero-view-topology");
-  const heroTelemetry = $("hero-view-telemetry");
-
-  if (heroOverview) heroOverview.style.display = (tabName === 'overview') ? 'block' : 'none';
-  if (heroTopology) heroTopology.style.display = (tabName === 'topology') ? 'block' : 'none';
-  if (heroTelemetry) heroTelemetry.style.display = (tabName === 'telemetry') ? 'block' : 'none';
-
-  if (heroTelemetry && tabName === 'telemetry') {
-    setTimeout(() => {
-      drawLatencyChart("hero-chart-canvas", [10.8, 11.5, 12.4, 11.9, 13.2, 12.0, 12.4]);
-    }, 50);
-  }
-
-  // 4. Switch all chat turns
-  if (document.querySelectorAll) {
-    document.querySelectorAll(".tab-content-panel").forEach(p => {
-      if (p.id.endsWith(`-view-${tabName}`)) {
-        p.style.display = 'flex';
-      } else {
-        p.style.display = 'none';
-      }
-    });
-  }
-
-  // 5. Redraw latency chart on active turn if telemetry is active
-  if (tabName === 'telemetry' && activeTurnId) {
-    setTimeout(() => {
-      drawLatencyChart(`${activeTurnId}-chart-canvas`, [11.2, 12.4, 13.8, 12.1]);
-    }, 50);
-  }
-}
-
-function drawLatencyChart(canvasId, points) {
-  const canvas = $(canvasId);
-  if (!canvas || !canvas.getContext) return;
-  const ctx = canvas.getContext("2d");
-  const w = canvas.width;
-  const h = canvas.height;
-
-  ctx.clearRect(0, 0, w, h);
-
-  // Background Grid Lines
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, h * 0.25); ctx.lineTo(w, h * 0.25);
-  ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5);
-  ctx.moveTo(0, h * 0.75); ctx.lineTo(w, h * 0.75);
-  ctx.stroke();
-
-  // Draw smooth latency curve
-  const minVal = 10;
-  const maxVal = 15;
-  const stepX = w / (points.length - 1);
-
-  ctx.beginPath();
-  points.forEach((val, i) => {
-    const x = i * stepX;
-    const y = h - ((val - minVal) / (maxVal - minVal)) * (h - 20) - 10;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-
-  ctx.strokeStyle = "#2563eb";
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-
-  // Gradient Fill under curve
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, "rgba(37, 99, 235, 0.2)");
-  grad.addColorStop(1, "rgba(37, 99, 235, 0.0)");
-  ctx.lineTo(w, h);
-  ctx.lineTo(0, h);
-  ctx.closePath();
-  ctx.fillStyle = grad;
-  ctx.fill();
-
-  // Draw points
-  points.forEach((val, i) => {
-    const x = i * stepX;
-    const y = h - ((val - minVal) / (maxVal - minVal)) * (h - 20) - 10;
-    ctx.beginPath();
-    ctx.arc(x, y, 4, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-    ctx.strokeStyle = "#2563eb";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  });
-}
-
-if (typeof window !== "undefined" && typeof document !== "undefined") {
-  const q = $("question");
-  if (q && q.addEventListener) {
-    q.addEventListener("input", function() {
-      this.style.height = "auto";
-      this.style.height = Math.min(this.scrollHeight, 120) + "px";
-    });
-    q.addEventListener("keydown", function(e) {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        const f = $("form");
-        if (f) f.requestSubmit ? f.requestSubmit() : f.onsubmit(e);
-      }
-    });
-  }
-}
-
 function createTurn(userText) {
   const hero = $("hero-section");
   if (hero) hero.style.display = "none";
@@ -1121,12 +172,12 @@ function createTurn(userText) {
   const turnId = "turn-" + Date.now();
   activeTurnId = turnId;
 
-  // 1. USER MESSAGE: Right-aligned clean bubble, 13.5px font, neat layout
   const userRow = document.createElement("div");
   userRow.className = "user-bubble-row";
+  const userSafe = typeof escapeHtml === "function" ? escapeHtml(userText) : userText;
   userRow.innerHTML = `
     <div class="user-bubble">
-      <span>${escapeHtml(userText)}</span>
+      <span>${userSafe}</span>
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.6; flex-shrink:0;">
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
         <circle cx="12" cy="7" r="4"></circle>
@@ -1135,171 +186,25 @@ function createTurn(userText) {
   `;
   box.appendChild(userRow);
 
-  // 2. ASSISTANT TURN: Header with In-Card Segment Tabs + 3 distinct views
   const turnContainer = document.createElement("div");
   turnContainer.className = "turn-block";
   turnContainer.id = turnId;
 
+  const headerHtml = typeof renderTurnHeader === "function" ? renderTurnHeader(turnId, currentActiveTab) : "";
+  const overviewHtml = typeof renderOverviewPanel === "function" ? renderOverviewPanel(turnId) : "";
+  const topoHtml = typeof renderTopologySvg === "function" ? renderTopologySvg(turnId) : "";
+  const telemHtml = typeof renderTelemetryPanel === "function" ? renderTelemetryPanel(turnId) : "";
+
   turnContainer.innerHTML = `
-    <div class="turn-header-row">
-      <div class="ai-author-badge">
-        <div class="brand-icon-box" style="width:20px; height:20px; border-radius:5px;">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-        </div>
-        <span style="font-weight:600; font-size:13px; color:var(--ink-heading);">NetOps AI Agent</span>
-        <span style="font-size:11px; color:var(--ink-subtle);">&bull; Chẩn đoán hoàn tất</span>
-      </div>
-
-      <div class="turn-tab-bar">
-        <button type="button" class="turn-tab-pill ${currentActiveTab === 'overview' ? 'active' : ''}" data-tab="overview" onclick="switchVisualTab('overview')">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-          Tổng quan (RCA)
-        </button>
-        <button type="button" class="turn-tab-pill ${currentActiveTab === 'topology' ? 'active' : ''}" data-tab="topology" onclick="switchVisualTab('topology')">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="2" x2="12" y2="22"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10z"></path></svg>
-          Sơ đồ định tuyến
-        </button>
-        <button type="button" class="turn-tab-pill ${currentActiveTab === 'telemetry' ? 'active' : ''}" data-tab="telemetry" onclick="switchVisualTab('telemetry')">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-          Biểu đồ & Quét cổng
-        </button>
-      </div>
-    </div>
-    <!-- VIEW 1: DIAGNOSTIC OVERVIEW TAB (AI RCA + Key Telemetry Summary) -->
+    ${headerHtml}
     <div class="tab-content-panel" id="${turnId}-view-overview" style="display:${currentActiveTab === 'overview' ? 'flex' : 'none'};">
-      <div class="ai-chat-card">
-        <div class="ai-chat-title">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          Phân tích nguyên nhân gốc rễ (RCA) & Hướng khắc phục
-        </div>
-        <div class="ai-chat-body" id="${turnId}-ai-text"></div>
-        <span class="caret-blink" id="${turnId}-caret"></span>
-      </div>
-
-      <!-- Quick summary pills under overview -->
-      <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:12px;">
-        <div class="scenario-card" style="padding:14px 16px;">
-          <div style="font-size:11px; color:var(--ink-muted); text-transform:uppercase;">Ping Reachability</div>
-          <div style="font-size:14px; font-weight:700; color:#10b981;" id="${turnId}-sum-ping">12.4 ms (0% Loss)</div>
-        </div>
-        <div class="scenario-card" style="padding:14px 16px;">
-          <div style="font-size:11px; color:var(--ink-muted); text-transform:uppercase;">DNS Resolution</div>
-          <div style="font-size:14px; font-weight:700; color:#10b981;" id="${turnId}-sum-dns">192.0.2.10 (A Record)</div>
-        </div>
-        <div class="scenario-card" style="padding:14px 16px;">
-          <div style="font-size:11px; color:var(--ink-muted); text-transform:uppercase;">Port 443 State</div>
-          <div style="font-size:14px; font-weight:700; color:#ef4444;" id="${turnId}-sum-port">Closed / Refused ❌</div>
-        </div>
-      </div>
+      ${overviewHtml}
     </div>
-
-    <!-- VIEW 2: NETWORK TOPOLOGY TAB (Interactive Routing Diagram) -->
     <div class="tab-content-panel" id="${turnId}-view-topology" style="display:${currentActiveTab === 'topology' ? 'flex' : 'none'};">
-      <div class="topology-card">
-        <div class="card-top-header">
-          <div class="card-top-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="2" x2="12" y2="22"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-            Sơ đồ định tuyến mạng & Kiểm tra từng chặng (Hop-by-Hop Topology)
-          </div>
-          <span class="pill-badge" id="${turnId}-topo-badge">Kiểm tra kết nối</span>
-        </div>
-        <div class="topology-svg-box">
-          <svg width="100%" max-width="760" height="90" viewBox="0 0 760 90" fill="none">
-            <!-- Interconnecting Wires -->
-            <line x1="100" y1="45" x2="310" y2="45" stroke="var(--border)" stroke-width="2.5" />
-            <line x1="310" y1="45" x2="520" y2="45" stroke="var(--border)" stroke-width="2.5" />
-            <line x1="520" y1="45" x2="700" y2="45" stroke="var(--border)" stroke-width="2.5" />
-
-            <!-- Animated Signal Pulses -->
-            <line x1="100" y1="45" x2="310" y2="45" stroke="var(--pulse-wire)" stroke-width="2.5" class="wire-flow" />
-            <line x1="310" y1="45" x2="520" y2="45" stroke="var(--pulse-wire)" stroke-width="2.5" class="wire-flow" />
-            <line id="${turnId}-wire-final" x1="520" y1="45" x2="700" y2="45" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="3,3" />
-
-            <!-- Hop 1: Local Client -->
-            <circle cx="100" cy="45" r="22" fill="var(--surface-card)" stroke="#0f172a" stroke-width="2" />
-            <text x="100" y="49" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" fill="var(--ink-heading)" text-anchor="middle">CLIENT</text>
-            <text x="100" y="80" font-family="'Inter', sans-serif" font-size="10" fill="var(--ink-muted)" text-anchor="middle">192.168.1.100</text>
-
-            <!-- Hop 2: DNS Resolver -->
-            <circle cx="310" cy="45" r="22" fill="var(--surface-card)" stroke="#10b981" stroke-width="2" />
-            <text x="310" y="49" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" fill="#10b981" text-anchor="middle">DNS</text>
-            <text x="310" y="80" font-family="'Inter', sans-serif" font-size="10" fill="var(--ink-muted)" text-anchor="middle">8.8.8.8 Resolver</text>
-
-            <!-- Hop 3: Gateway / Firewall -->
-            <circle cx="520" cy="45" r="22" fill="var(--surface-card)" stroke="#10b981" stroke-width="2" />
-            <text x="520" y="49" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700" fill="#10b981" text-anchor="middle">GATEWAY</text>
-            <text x="520" y="80" font-family="'Inter', sans-serif" font-size="10" fill="var(--ink-muted)" text-anchor="middle">ICMP 12.4ms</text>
-
-            <!-- Hop 4: Target Application Server Port 443 -->
-            <circle id="${turnId}-tgt-circle" cx="700" cy="45" r="22" fill="var(--surface-card)" stroke="#ef4444" stroke-width="2" />
-            <text x="700" y="49" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700" fill="#ef4444" text-anchor="middle">LMS:443</text>
-            <text x="700" y="80" font-family="'Inter', sans-serif" font-size="10" font-weight="600" fill="#ef4444" text-anchor="middle">Closed ❌</text>
-          </svg>
-        </div>
-      </div>
+      ${topoHtml}
     </div>
-
-    <!-- VIEW 3: TELEMETRY & LATENCY WAVEFORM TAB (Charts, Port Matrix & Raw Traces) -->
     <div class="tab-content-panel" id="${turnId}-view-telemetry" style="display:${currentActiveTab === 'telemetry' ? 'flex' : 'none'};">
-      <div class="metrics-panel">
-        <!-- Latency Waveform Chart -->
-        <div class="chart-card">
-          <div class="card-top-header">
-            <div class="card-top-title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-              Biểu đồ độ trễ Ping RTT thời gian thực (Latency Waveform)
-            </div>
-            <span class="pill-badge">Avg: 12.4 ms &bull; Loss: 0%</span>
-          </div>
-          <div class="latency-chart-box">
-            <canvas id="${turnId}-chart-canvas" class="latency-chart-canvas" width="700" height="100"></canvas>
-          </div>
-        </div>
-
-        <!-- Port Security Matrix -->
-        <div class="chart-card">
-          <div class="card-top-title" style="margin-bottom:8px;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-            Ma trận quét cổng dịch vụ (Port Security Matrix)
-          </div>
-          <div class="port-matrix-grid">
-            <div class="port-cell">
-              <div class="port-cell-head"><span>PORT 22</span><span>SSH</span></div>
-              <div class="port-cell-val" style="color:#64748b;">LẮNG NGHE</div>
-            </div>
-            <div class="port-cell">
-              <div class="port-cell-head"><span>PORT 80</span><span>HTTP</span></div>
-              <div class="port-cell-val" style="color:#64748b;">REDIRECT</div>
-            </div>
-            <div class="port-cell" style="border-color:#fca5a5; background:#fff5f5;">
-              <div class="port-cell-head"><span style="color:#dc2626;">PORT 443</span><span style="color:#dc2626;">HTTPS</span></div>
-              <div class="port-cell-val" style="color:#dc2626;">ĐÓNG / REFUSED ❌</div>
-            </div>
-            <div class="port-cell">
-              <div class="port-cell-head"><span>PORT 3306</span><span>MYSQL</span></div>
-              <div class="port-cell-val" style="color:#059669;">BẢO VỆ (LOCAL)</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Telemetry Trace Table -->
-        <div class="trace-container">
-          <div class="trace-head">
-            <span>Chi tiết từng phép đo kiểm tra mạng (Telemetry Traces)</span>
-            <span style="font-size:11px; font-family:'JetBrains Mono', monospace; color:var(--ink-muted);" id="${turnId}-trace-status">Đang thăm dò...</span>
-          </div>
-          <table class="trace-table">
-            <thead>
-              <tr>
-                <th>Công cụ</th>
-                <th>Thông số đo đạc</th>
-                <th style="text-align:right;">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody id="${turnId}-trace-tbody"></tbody>
-          </table>
-        </div>
-      </div>
+      ${telemHtml}
     </div>
   `;
   box.appendChild(turnContainer);
@@ -1307,10 +212,9 @@ function createTurn(userText) {
   const scrollElem = $("main-scroll");
   if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
 
-  // Draw chart in background
-  setTimeout(() => {
-    drawLatencyChart(`${turnId}-chart-canvas`, [11.2, 12.4, 13.8, 12.1]);
-  }, 100);
+  if (typeof drawLatencyChart === "function" && typeof setTimeout !== "undefined") {
+    setTimeout(() => drawLatencyChart(`${turnId}-chart-canvas`, [11.2, 12.4, 13.8, 12.1]), 100);
+  }
 
   return {
     turnId,
@@ -1319,14 +223,6 @@ function createTurn(userText) {
     aiText: $(`${turnId}-ai-text`),
     caret: $(`${turnId}-caret`)
   };
-}
-
-function parseMarkdownClean(text) {
-  return text
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\n\n/g, '<br><br>')
-    .replace(/\n- /g, '<br>&bull; ');
 }
 
 async function handleFormSubmit(e) {
@@ -1357,10 +253,8 @@ async function handleFormSubmit(e) {
   let rawAiText = "";
 
   const accept = createEventReader((event, data) => {
-    if (event === "meta") {
-      if ($("meta-request-id") && data.request_id) {
-        $("meta-request-id").textContent = `Request ID: ${data.request_id}`;
-      }
+    if (event === "meta" && $("meta-request-id") && data.request_id) {
+      $("meta-request-id").textContent = `Request ID: ${data.request_id}`;
     }
 
     if (event === "tool_start") {
@@ -1380,34 +274,21 @@ async function handleFormSubmit(e) {
       if ($("tools")) $("tools").textContent += JSON.stringify(data, null, 2) + "\n";
       if (ui && ui.traceTbody) {
         const row = activeRow || document.createElement("tr");
-        const isOk = data.ok !== false;
+        const { metricStr, chipHtml } = typeof formatToolResultMetric === "function" 
+          ? formatToolResultMetric(data)
+          : { metricStr: JSON.stringify(data.data || {}), chipHtml: '' };
+
         const d = data.data || {};
-
-        let metricStr = "";
-        let chipHtml = "";
-
-        if (data.name === "ping_host") {
-          metricStr = `Đích: <strong>${d.host || "-"}</strong> &bull; RTT: <strong>${d.rtt_min_avg_max || d.rtt_ms + " ms"}</strong> &bull; Mất gói: <strong>${d.packet_loss || "0%"}</strong>`;
-          chipHtml = '<span class="chip chip-ok">✓ PHẢN HỒI</span>';
-        } else if (data.name === "dns_lookup") {
-          metricStr = `Tên miền: <strong>${d.host || "-"}</strong> &bull; IP: <strong>${d.resolved_ip || d.ip || "-"}</strong> &bull; DNS: <strong>${d.dns_server || "8.8.8.8"}</strong>`;
-          chipHtml = '<span class="chip chip-ok">✓ PHÂN GIẢI</span>';
-        } else if (data.name === "check_port") {
-          const isOpen = d.open === true;
-          metricStr = `Cổng: <strong>${d.port || "443"} (${d.service_name || "HTTPS"})</strong> &bull; Trạng thái: <strong>${isOpen ? "MỞ" : "ĐÓNG (CONNECTION REFUSED)"}</strong>`;
-          chipHtml = isOpen 
-            ? '<span class="chip chip-ok">✓ CỔNG MỞ</span>'
-            : '<span class="chip chip-err">✗ ĐÓNG / TỪ CHỐI</span>';
-        } else {
-          metricStr = `Dữ liệu log: <strong>${JSON.stringify(d)}</strong>`;
-          chipHtml = isOk ? '<span class="chip chip-ok">✓ ĐÃ TRÍCH XUẤT</span>' : '<span class="chip chip-err">✗ LỖI</span>';
+        if (data.name === "ping_host" && $(`${ui.turnId}-sum-ping`)) {
+          $(`${ui.turnId}-sum-ping`).textContent = `${d.rtt_min_avg_max || d.rtt_ms + " ms"} (Loss: ${d.packet_loss || "0%"})`;
+        } else if (data.name === "dns_lookup" && $(`${ui.turnId}-sum-dns`)) {
+          $(`${ui.turnId}-sum-dns`).textContent = `${d.resolved_ip || d.ip || "-"} (A Record)`;
+        } else if (data.name === "check_port" && $(`${ui.turnId}-sum-port`)) {
+          $(`${ui.turnId}-sum-port`).textContent = d.open ? "Mở / Hoạt động ✓" : "Closed / Refused ❌";
+          $(`${ui.turnId}-sum-port`).style.color = d.open ? "#10b981" : "#ef4444";
         }
 
-        row.innerHTML = `
-          <td><strong>✓ ${data.name}</strong></td>
-          <td>${metricStr}</td>
-          <td style="text-align:right;">${chipHtml}</td>
-        `;
+        row.innerHTML = `<td><strong>✓ ${data.name}</strong></td><td>${metricStr}</td><td style="text-align:right;">${chipHtml}</td>`;
         activeRow = null;
       }
     }
@@ -1416,19 +297,20 @@ async function handleFormSubmit(e) {
       if ($("answer")) $("answer").textContent += data.text;
       rawAiText += data.text;
       if (ui && ui.aiText) {
-        ui.aiText.innerHTML = parseMarkdownClean(rawAiText);
+        ui.aiText.innerHTML = typeof parseMarkdownClean === "function" 
+          ? parseMarkdownClean(rawAiText)
+          : rawAiText;
       }
       const scrollElem = $("main-scroll");
       if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
     }
 
-    if (event === "error") {
-      $("state").textContent = data.message;
-    }
+    if (event === "error") $("state").textContent = data.message;
 
     if (event === "done") {
       finished = true;
-      $("state").textContent = data.status === "ok" ? "Hoàn tất mô phỏng" : "Có lỗi";
+      $("state").textContent = data.status === "ok" ? "Hoạt tất mô phỏng" : "Có lỗi";
+      if (data.status === "ok") $("state").textContent = "Hoàn tất mô phỏng";
       if (ui) {
         if (ui.caret) ui.caret.style.display = "none";
         if (ui.traceStatus) ui.traceStatus.textContent = "Hoàn tất thăm dò";
@@ -1464,6 +346,23 @@ async function handleFormSubmit(e) {
     if (statusIndicator) statusIndicator.className = "dot";
   }
   return false;
+}
+
+if (typeof window !== "undefined" && typeof setTimeout !== "undefined") {
+  setTimeout(() => {
+    const ovMount = $("hero-overview-mount");
+    if (ovMount && typeof renderScenarioCards === "function") {
+      ovMount.innerHTML = renderScenarioCards();
+    }
+    const topoMount = $("hero-topology-mount");
+    if (topoMount && typeof renderTopologySvg === "function") {
+      topoMount.innerHTML = renderTopologySvg("hero");
+    }
+    const telemMount = $("hero-telemetry-mount");
+    if (telemMount && typeof renderTelemetryPanel === "function") {
+      telemMount.innerHTML = renderTelemetryPanel("hero");
+    }
+  }, 10);
 }
 
 $("form").onsubmit = handleFormSubmit;

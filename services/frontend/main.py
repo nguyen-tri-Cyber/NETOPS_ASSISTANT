@@ -8,12 +8,16 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from shared.contracts import ChatRequest, PlanRequest, AnswerRequest, SSE_HEADERS, sse, VERSION
 from shared.mock_stream import local_events as original_local_events
 from shared.fixtures import TOOLS, plan, call_tool, answer, HOST
 from shared.config import read_mode
 
 app = FastAPI(title="NetOps Assistant - Intelligent Network Operations AI", version=VERSION)
+STATIC_DIR = Path(__file__).parent / "static"
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 MODE = read_mode("FRONTEND_MODE")
 AGENT_URL = os.getenv("AGENT_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 ALLOWED = [t["name"] for t in TOOLS]
