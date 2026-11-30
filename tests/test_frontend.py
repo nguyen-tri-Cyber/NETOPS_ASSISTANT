@@ -21,7 +21,6 @@ class FrontendServiceTests(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIn("text/html", res.headers["content-type"])
         self.assertIn("NetOps Assistant", res.text)
-        self.assertIn("Nhóm 1 - Frontend", res.text)
         self.assertIn('id="question"', res.text)
         self.assertIn('id="tools"', res.text)
         self.assertIn('id="answer"', res.text)
