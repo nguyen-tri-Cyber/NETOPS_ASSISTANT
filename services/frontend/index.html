@@ -3,33 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NetOps Assistant — Trợ lý Vận hành Mạng</title>
+  <title>NetOps Assistant — Hệ thống Chẩn đoán & Giám sát Mạng AI</title>
+  
+  <!-- Famous Modern Typography: Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
   <style>
     :root {
       --bg: #ffffff;
-      --bg-subtle: #f8fafc;
+      --bg-canvas: #f8fafc;
       --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --surface-hover: #f8fafc;
       --border: #e2e8f0;
       --border-subtle: #edf2f7;
-      --border-focus: #94a3b8;
+      --border-focus: #3b82f6;
       --ink: #0f172a;
       --ink-muted: #64748b;
-      --ink-light: #94a3b8;
-      --accent: #2563eb;
-      --accent-soft: #eff6ff;
-      --success: #059669;
+      --ink-dim: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --success: #10b981;
       --success-soft: #ecfdf5;
-      --danger: #dc2626;
+      --success-border: #a7f3d0;
+      --danger: #ef4444;
       --danger-soft: #fef2f2;
-      --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --danger-border: #fecaca;
+      --warning: #f59e0b;
+      --warning-soft: #fffbeb;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+      --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.06), 0 2px 4px -2px rgb(0 0 0 / 0.04);
+      --shadow-lg: 0 10px 25px -5px rgb(0 0 0 / 0.06), 0 8px 10px -6px rgb(0 0 0 / 0.04);
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
     * { box-sizing: border-box; }
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: var(--font-sans);
       margin: 0;
       background: var(--bg);
       color: var(--ink);
@@ -39,334 +57,427 @@
       flex-direction: column;
       overflow: hidden;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
     }
 
-    /* Top Navigation: Ultra clean & minimal */
+    /* Top Navigation Bar: Minimalist, Airy & Elegant */
     header {
-      height: 52px;
+      height: 56px;
       border-bottom: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.95);
-      backdrop-filter: blur(8px);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 24px;
+      padding: 0 28px;
       flex-shrink: 0;
-      z-index: 10;
+      z-index: 20;
     }
-    .brand-group {
+    .header-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
     }
-    .logo-mark {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-      background: #0f172a;
-      color: white;
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .logo-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #0f172a, #2563eb);
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+    .logo-text {
+      font-size: 15px;
       font-weight: 700;
-      letter-spacing: -0.5px;
-    }
-    .brand-name {
-      font-size: 14px;
-      font-weight: 600;
+      letter-spacing: -0.3px;
       color: var(--ink);
-      letter-spacing: -0.2px;
     }
-    .status-indicator {
+    .status-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 12px;
-      color: var(--ink-muted);
-      padding: 2px 8px;
-      background: var(--bg-subtle);
+      padding: 3px 10px;
+      background: var(--bg-canvas);
       border: 1px solid var(--border);
       border-radius: 999px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-weight: 500;
     }
-    .dot {
+    .live-dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
       background: var(--success);
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
     }
-    .dot.busy {
-      background: #eab308;
-      animation: pulse 1s infinite;
+    .live-dot.busy {
+      background: var(--warning);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+      animation: pulseDot 1s infinite;
     }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
     }
 
-    .top-actions {
+    .header-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
-    .btn-ghost {
+    .btn-clean {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--ink-muted);
-      border-radius: 6px;
-      padding: 5px 10px;
-      font-size: 12px;
-      font-weight: 500;
+      border-radius: var(--radius-sm);
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       transition: all 0.15s;
     }
-    .btn-ghost:hover {
-      background: var(--bg-subtle);
+    .btn-clean:hover {
+      background: var(--bg-canvas);
       color: var(--ink);
       border-color: #cbd5e1;
     }
 
-    /* Main Conversation Canvas */
+    /* Main Chat Feed Area */
     main {
       flex: 1;
       overflow-y: auto;
-      padding: 32px 20px 140px;
+      padding: 32px 24px 160px;
       display: flex;
       flex-direction: column;
       align-items: center;
       scroll-behavior: smooth;
     }
-    .chat-container {
+    .feed-viewport {
       width: 100%;
-      max-width: 740px;
+      max-width: 780px;
       display: flex;
       flex-direction: column;
       gap: 32px;
     }
 
-    /* Clean Hero / Onboarding */
-    .hero-view {
+    /* Onboarding / Hero View */
+    .hero-box {
       text-align: center;
-      padding: 60px 0 20px;
+      padding: 48px 0 20px;
       margin: auto;
-      max-width: 620px;
+      max-width: 680px;
     }
-    .hero-title {
-      font-size: 26px;
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      border-radius: 999px;
+      font-size: 12px;
       font-weight: 600;
-      letter-spacing: -0.6px;
+      color: var(--primary);
+      margin-bottom: 16px;
+    }
+    .hero-headline {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.7px;
       color: var(--ink);
       margin: 0 0 10px;
+      line-height: 1.25;
     }
     .hero-subtitle {
-      font-size: 14.5px;
+      font-size: 15px;
       color: var(--ink-muted);
       line-height: 1.6;
       margin: 0 0 36px;
     }
 
+    /* Quick Prompt Cards */
     .prompt-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
+      gap: 12px;
       text-align: left;
     }
-    .prompt-pill {
+    .prompt-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      padding: 16px;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: var(--shadow-sm);
     }
-    .prompt-pill:hover {
+    .prompt-card:hover {
+      background: var(--surface-subtle);
       border-color: #cbd5e1;
-      background: var(--bg-subtle);
-      transform: translateY(-1px);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
     }
-    .prompt-pill-title {
+    .prompt-title {
       font-size: 13.5px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--ink);
-      margin-bottom: 2px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
     }
-    .prompt-pill-desc {
+    .prompt-desc {
       font-size: 12px;
       color: var(--ink-muted);
-      line-height: 1.4;
+      line-height: 1.5;
     }
 
-    /* Conversation Message Row */
-    .msg-row {
+    /* Message Turn Rows */
+    .turn-row {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      animation: fadeIn 0.2s ease-out;
+      gap: 12px;
+      animation: turnFadeIn 0.2s ease-out;
     }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
+    @keyframes turnFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* User Message */
-    .user-block {
-      align-self: flex-end;
-      max-width: 85%;
+    /* User Message Bubble */
+    .user-bubble-wrapper {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .user-bubble {
       background: #f1f5f9;
       color: var(--ink);
-      border-radius: 14px 14px 2px 14px;
-      padding: 10px 16px;
+      border-radius: 16px 16px 4px 16px;
+      padding: 12px 18px;
       font-size: 14.5px;
+      font-weight: 500;
+      max-width: 82%;
       line-height: 1.5;
-      font-weight: 450;
+      border: 1px solid var(--border);
     }
 
-    /* Assistant Message */
-    .ai-block {
-      align-self: flex-start;
-      width: 100%;
+    /* Assistant Turn Box */
+    .assistant-turn {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
+      width: 100%;
     }
 
-    /* Thin, Sleek Diagnostic Tools Timeline */
-    .pipeline-card {
-      background: var(--bg-subtle);
+    /* 1. SƠ ĐỒ ĐƯỜNG TRUYỀN MẠNG ĐỘNG (Interactive Network Topology) */
+    .topology-card {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: var(--radius-md);
       overflow: hidden;
-      font-size: 13px;
+      box-shadow: var(--shadow-sm);
     }
-    .pipeline-header {
-      padding: 10px 14px;
+    .topology-header {
+      padding: 10px 16px;
+      background: var(--bg-canvas);
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-weight: 600;
-      color: var(--ink);
       font-size: 12.5px;
-      letter-spacing: -0.1px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.2px;
     }
-    .tools-list {
-      padding: 8px 12px;
+    .topology-header-tag {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .topology-svg-wrapper {
+      padding: 20px 16px 16px;
       display: flex;
-      flex-direction: column;
-      gap: 6px;
+      justify-content: center;
+      background: linear-gradient(to bottom, #ffffff, var(--bg-canvas));
     }
-    .tool-entry {
-      background: #ffffff;
+
+    /* Pulse animation along connection wire */
+    @keyframes pulseWire {
+      0% { stroke-dashoffset: 40; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .wire-active {
+      stroke-dasharray: 4, 4;
+      animation: pulseWire 1s linear infinite;
+    }
+
+    /* 2. DẢI SÓNG TÍN HIỆU STREAMING (Live Signal Waveform Canvas) */
+    .stream-waveform-bar {
+      height: 28px;
+      width: 100%;
+      background: #fafcff;
+      border: 1px solid #e0e7ff;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 10px;
+    }
+    .waveform-label {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .waveform-canvas {
+      flex: 1;
+      height: 22px;
+    }
+
+    /* 3. THẺ KẾT QUẢ CÔNG CỤ MẠNG & THÔNG SỐ (Telemetry Metrics) */
+    .tools-grid-box {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .tool-metric-card {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 9px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      transition: all 0.15s;
     }
-    .tool-entry-head {
+    .tool-metric-card.success {
+      border-left: 3px solid var(--success);
+    }
+    .tool-metric-card.error {
+      border-left: 3px solid var(--danger);
+      background: #fffcfc;
+    }
+    .tool-card-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      margin-bottom: 6px;
     }
-    .tool-title {
+    .tool-name-badge {
       font-family: var(--font-mono);
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--ink);
     }
-    .tag {
-      font-size: 11px;
-      font-weight: 600;
+    .status-pill-small {
+      font-size: 10.5px;
+      font-weight: 700;
       padding: 2px 6px;
       border-radius: 4px;
       font-family: var(--font-mono);
     }
-    .tag-success { background: var(--success-soft); color: var(--success); }
-    .tag-error { background: var(--danger-soft); color: var(--danger); }
-    .tag-running { background: #fef9c3; color: #854d0e; }
-
-    .tool-props {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px 18px;
+    .pill-ok { background: var(--success-soft); color: var(--success); }
+    .pill-err { background: var(--danger-soft); color: var(--danger); }
+    .pill-run { background: var(--warning-soft); color: var(--warning); animation: pulseDot 1s infinite; }
+    
+    .tool-data-line {
       font-size: 12px;
-      font-family: var(--font-mono);
       color: var(--ink-muted);
+      font-family: var(--font-mono);
+      line-height: 1.5;
     }
-    .tool-props span strong {
+    .tool-data-line strong {
       color: var(--ink);
-      font-weight: 500;
-    }
-
-    /* Sleek AI Response Text */
-    .response-body {
-      font-size: 14.5px;
-      line-height: 1.75;
-      color: #334155;
-    }
-    .response-body strong {
-      color: #0f172a;
       font-weight: 600;
     }
-    .response-body code {
+
+    /* 4. AI DIAGNOSTIC RESPONSE (Markdown Body) */
+    .ai-markdown-content {
+      font-size: 15px;
+      line-height: 1.75;
+      color: #1e293b;
+    }
+    .ai-markdown-content strong {
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .ai-markdown-content code {
       font-family: var(--font-mono);
-      font-size: 12.5px;
-      background: #f1f5f9;
-      padding: 2px 5px;
+      font-size: 13px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
       border-radius: 4px;
       color: #0f172a;
-      border: 1px solid #e2e8f0;
     }
-    .response-meta {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 11.5px;
-      color: var(--ink-light);
-      margin-top: 8px;
-      font-family: var(--font-mono);
-    }
-
-    .cursor {
+    .cursor-caret {
       display: inline-block;
       width: 2px;
-      height: 15px;
-      background: #0f172a;
-      margin-left: 2px;
+      height: 16px;
+      background: var(--primary);
+      margin-left: 3px;
       vertical-align: middle;
-      animation: blink 0.8s infinite;
+      animation: blinkCaret 0.8s infinite;
     }
-    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    @keyframes blinkCaret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 
-    /* Fixed Clean Bottom Bar */
-    .bottom-bar {
+    /* Footer Metadata */
+    .turn-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--ink-dim);
+    }
+
+    /* Fixed Floating Input Bar */
+    .floating-input-bar {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      padding: 16px 20px 24px;
+      padding: 16px 24px 24px;
       background: linear-gradient(to top, rgba(255, 255, 255, 1) 75%, rgba(255, 255, 255, 0));
       display: flex;
       justify-content: center;
-      z-index: 20;
+      z-index: 30;
     }
-    .input-box {
+    .input-container {
       width: 100%;
-      max-width: 740px;
+      max-width: 780px;
       background: #ffffff;
       border: 1px solid #cbd5e1;
-      border-radius: 14px;
-      padding: 10px 14px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-      transition: border-color 0.15s, box-shadow 0.15s;
+      border-radius: var(--radius-lg);
+      padding: 10px 16px;
+      box-shadow: var(--shadow-md);
+      transition: all 0.2s ease;
     }
-    .input-box:focus-within {
-      border-color: #64748b;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    .input-container:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12), var(--shadow-lg);
     }
     textarea#question {
       width: 100%;
@@ -376,36 +487,49 @@
       border: none;
       outline: none;
       color: var(--ink);
-      font-family: inherit;
-      font-size: 14.5px;
+      font-family: var(--font-sans);
+      font-size: 15px;
       line-height: 1.5;
       resize: none;
-      padding: 2px 4px;
+      padding: 4px 0;
     }
-    .input-actions {
+    .input-bar-bottom {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-top: 6px;
       padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
     }
-    .shortcut-hint {
-      font-size: 11.5px;
-      color: var(--ink-light);
-    }
-    .action-btns {
+    .key-shortcut {
+      font-size: 12px;
+      color: var(--ink-dim);
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+    }
+    .key-shortcut kbd {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .action-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
     button#send {
       background: #0f172a;
       color: #ffffff;
       border: none;
-      border-radius: 8px;
-      padding: 7px 14px;
-      font-size: 13px;
-      font-weight: 500;
+      border-radius: var(--radius-sm);
+      padding: 8px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      font-family: var(--font-sans);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -414,33 +538,36 @@
     }
     button#send:hover:not(:disabled) {
       background: #1e293b;
+      transform: translateY(-1px);
     }
     button#send:disabled {
       opacity: 0.35;
       cursor: not-allowed;
+      transform: none;
     }
     button#cancel {
-      background: transparent;
-      border: 1px solid #fca5a5;
-      color: #dc2626;
-      border-radius: 8px;
-      padding: 7px 12px;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      border-radius: var(--radius-sm);
+      padding: 8px 14px;
       font-size: 13px;
-      font-weight: 500;
+      font-weight: 600;
+      font-family: var(--font-sans);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       transition: all 0.15s;
     }
     button#cancel:hover:not(:disabled) {
-      background: #fef2f2;
+      background: #fee2e2;
     }
     button#cancel:disabled {
       display: none;
     }
 
-    /* Hidden compatibility layer for automated tests */
+    /* Test suite compatibility layer (Strictly preserved for automated tests) */
     .compat-layer {
       position: absolute;
       width: 1px;
@@ -456,77 +583,95 @@
 </head>
 <body>
 
-  <!-- Top Header -->
+  <!-- Top Navigation Header -->
   <header>
-    <div class="brand-group">
-      <div class="logo-mark">NA</div>
-      <span class="brand-name">NetOps Assistant</span>
-      <div class="status-indicator">
-        <span class="dot" id="status-indicator"></span>
+    <div class="header-left">
+      <div class="logo-container" onclick="resetChat()">
+        <div class="logo-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+        </div>
+        <span class="logo-text">NetOps Assistant</span>
+      </div>
+      <div class="status-badge">
+        <span class="live-dot" id="status-indicator"></span>
         <span id="state">Sẵn sàng</span>
       </div>
     </div>
-    <div class="top-actions">
-      <button type="button" class="btn-ghost" onclick="resetChat()">
+    <div class="header-right">
+      <button type="button" class="btn-clean" onclick="resetChat()">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="1 4 1 10 7 10"></polyline>
           <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
         </svg>
-        Làm mới
+        Phiên mới
       </button>
     </div>
   </header>
 
-  <!-- Main View -->
+  <!-- Main Scrollable Chat Canvas -->
   <main id="main-scroll">
-    <div class="chat-container" id="chat-container">
+    <div class="feed-viewport" id="feed-viewport">
 
       <!-- Hero View (Empty State) -->
-      <div class="hero-view" id="hero-view">
-        <h1 class="hero-title">Chẩn đoán sự cố mạng</h1>
-        <p class="hero-subtitle">Nhập mô tả sự cố hoặc chọn kịch bản mẫu để tự động kiểm tra Ping, phân giải DNS và trạng thái cổng dịch vụ.</p>
+      <div class="hero-box" id="hero-box">
+        <div class="hero-pill">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M12 16v-4"></path>
+            <path d="M12 8h.01"></path>
+          </svg>
+          Hệ thống Chẩn đoán Mạng Tự động
+        </div>
+        <h1 class="hero-headline">Trợ lý AI Vận hành & Xử lý Sự cố Mạng</h1>
+        <p class="hero-subtitle">Mô tả sự cố mạng hoặc chọn kịch bản mẫu để tự động kích hoạt Ping, phân giải DNS và quét cổng dịch vụ theo thời gian thực.</p>
 
         <div class="prompt-grid">
-          <div class="prompt-pill" onclick="runPrompt('Tại sao máy chủ LMS không truy cập được?')">
-            <div class="prompt-pill-title">Kiểm tra kết nối máy chủ LMS</div>
-            <div class="prompt-pill-desc">Chạy đồng thời Ping, DNS Lookup và quét cổng dịch vụ 443.</div>
+          <div class="prompt-card" onclick="runPrompt('Tại sao máy chủ LMS không truy cập được?')">
+            <div class="prompt-title">🌐 Chẩn đoán toàn diện máy chủ LMS</div>
+            <div class="prompt-desc">Kích hoạt Ping ICMP, phân giải bản ghi DNS và quét cổng web 443.</div>
           </div>
-          <div class="prompt-pill" onclick="runPrompt('Kiểm tra DNS máy chủ lms.demo.local')">
-            <div class="prompt-pill-title">Phân giải tên miền & DNS</div>
-            <div class="prompt-pill-desc">Kiểm tra bản ghi A và DNS Resolver cho lms.demo.local.</div>
+          <div class="prompt-card" onclick="runPrompt('Kiểm tra DNS máy chủ lms.demo.local')">
+            <div class="prompt-title">🔍 Phân giải tên miền & DNS Gateway</div>
+            <div class="prompt-desc">Truy vấn bản ghi A, địa chỉ IP phân giải và kiểm tra thời gian TTL.</div>
           </div>
-          <div class="prompt-pill" onclick="runPrompt('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local')">
-            <div class="prompt-pill-title">Quét trạng thái cổng HTTPS</div>
-            <div class="prompt-pill-desc">Kiểm tra cổng 443 đang mở hay bị đóng/chặn kết nối.</div>
+          <div class="prompt-card" onclick="runPrompt('Kiểm tra cổng dịch vụ 443 trên máy chủ lms.demo.local')">
+            <div class="prompt-title">🛡️ Quét trạng thái cổng dịch vụ 443</div>
+            <div class="prompt-desc">Kiểm tra kết nối TCP cổng HTTPS có đang mở hay bị đóng/chặn.</div>
           </div>
-          <div class="prompt-pill" onclick="runPrompt('Đọc log mẫu hệ thống')">
-            <div class="prompt-pill-title">Phân tích nhật ký log hệ thống</div>
-            <div class="prompt-pill-desc">Trích xuất log lỗi gần nhất để tìm nguyên nhân sập upstream.</div>
+          <div class="prompt-card" onclick="runPrompt('Đọc log mẫu hệ thống')">
+            <div class="prompt-title">📋 Phân tích nhật ký Log hệ thống</div>
+            <div class="prompt-desc">Trích xuất log Nginx/Syslog để tìm mã lỗi và thời điểm sập kết nối.</div>
           </div>
         </div>
       </div>
 
-      <!-- Messages will append here -->
+      <!-- Live Messages will append dynamically here -->
     </div>
   </main>
 
-  <!-- Bottom Floating Input -->
-  <div class="bottom-bar">
-    <form id="form" class="input-box" onsubmit="return handleFormSubmit(event)">
-      <textarea id="question" placeholder="Mô tả sự cố mạng cần kiểm tra..." rows="1" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea>
-      <div class="input-actions">
-        <span class="shortcut-hint">Enter để gửi &bull; Shift+Enter xuống dòng</span>
-        <div class="action-btns">
+  <!-- Fixed Bottom Input Bar -->
+  <div class="floating-input-bar">
+    <form id="form" class="input-container" onsubmit="return handleFormSubmit(event)">
+      <textarea id="question" placeholder="Mô tả sự cố hoặc nhập yêu cầu kiểm tra mạng tại đây..." rows="1" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea>
+      <div class="input-bar-bottom">
+        <div class="key-shortcut">
+          <span>Nhấn <kbd>Enter</kbd> để gửi</span>
+          <span>&bull;</span>
+          <span><kbd>Shift + Enter</kbd> xuống dòng</span>
+        </div>
+        <div class="action-controls">
           <button type="button" id="cancel" disabled>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
-            Dừng
+            Dừng stream
           </button>
           <button type="submit" id="send">
-            <span>Gửi yêu cầu</span>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <span>Chẩn đoán ngay</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <line x1="22" y1="2" x2="11" y2="13"></line>
               <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
             </svg>
@@ -536,7 +681,7 @@
     </form>
   </div>
 
-  <!-- Test suite compatibility elements (hidden) -->
+  <!-- Test Suite Compatibility Layer (Strictly preserved for automated testing) -->
   <div class="compat-layer" aria-hidden="true">
     <div id="answer"></div>
     <pre id="tools"></pre>
@@ -546,6 +691,7 @@
   <script>
 const $ = id => document.getElementById(id);
 let controller;
+let waveformInterval = null;
 
 if ($("cancel")) {
   $("cancel").onclick = () => controller?.abort();
@@ -585,11 +731,11 @@ function runPrompt(text) {
 }
 
 function resetChat() {
-  const container = $("chat-container");
-  const hero = $("hero-view");
-  if (container && hero) {
-    container.innerHTML = "";
-    container.appendChild(hero);
+  const feed = $("feed-viewport");
+  const hero = $("hero-box");
+  if (feed && hero) {
+    feed.innerHTML = "";
+    feed.appendChild(hero);
     hero.style.display = "block";
   }
   const q = $("question");
@@ -616,57 +762,161 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   }
 }
 
-function buildTurnElements(userText) {
-  const hero = $("hero-view");
+/* --- LIVE SIGNAL WAVEFORM ANIMATION --- */
+function startWaveform(canvasId) {
+  const canvas = $(canvasId);
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext("2d");
+  let step = 0;
+
+  if (waveformInterval) clearInterval(waveformInterval);
+
+  waveformInterval = setInterval(() => {
+    if (!canvas || !canvas.width) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.beginPath();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#2563eb";
+
+    const height = canvas.height;
+    const width = canvas.width;
+    for (let x = 0; x < width; x++) {
+      // Create multi-frequency natural flowing wave
+      const y = Math.sin((x + step) * 0.05) * 6 + Math.sin((x + step * 2) * 0.1) * 3 + height / 2;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    step += 4;
+  }, 40);
+}
+
+function stopWaveform(canvasId) {
+  if (waveformInterval) {
+    clearInterval(waveformInterval);
+    waveformInterval = null;
+  }
+  const canvas = $(canvasId);
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  // Draw flat calm line
+  ctx.beginPath();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.moveTo(0, canvas.height / 2);
+  ctx.lineTo(canvas.width, canvas.height / 2);
+  ctx.stroke();
+}
+
+/* --- BUILD VISUAL UI TURN BLOCKS --- */
+function createVisualTurn(userQuestion) {
+  const hero = $("hero-box");
   if (hero) hero.style.display = "none";
 
-  const container = $("chat-container");
-  if (!container || !document.createElement) return null;
+  const feed = $("feed-viewport");
+  if (!feed || !document.createElement) return null;
 
-  // User Message
+  const turnId = "turn-" + Date.now();
+
+  // 1. User Row
   const userRow = document.createElement("div");
-  userRow.className = "msg-row";
-  userRow.innerHTML = `<div class="user-block">${userText}</div>`;
-  container.appendChild(userRow);
+  userRow.className = "turn-row";
+  userRow.innerHTML = `
+    <div class="user-bubble-wrapper">
+      <div class="user-bubble">${userQuestion}</div>
+    </div>
+  `;
+  feed.appendChild(userRow);
 
-  // Assistant Message
+  // 2. Assistant Row with Dynamic Network Topology & Live Waveform
   const aiRow = document.createElement("div");
-  aiRow.className = "msg-row";
+  aiRow.className = "turn-row";
   aiRow.innerHTML = `
-    <div class="ai-block">
-      <!-- Pipeline Tool Execution Card -->
-      <div class="pipeline-card" id="cur-pipeline" style="display:none;">
-        <div class="pipeline-header">
-          <span>Tiến trình kiểm tra mạng</span>
-          <span style="font-weight:400; color:var(--ink-muted);" id="cur-pipeline-count"></span>
+    <div class="assistant-turn">
+      <!-- 1. Interactive Topology Card with Glowing Signal Line -->
+      <div class="topology-card" id="${turnId}-topo" style="display:none;">
+        <div class="topology-header">
+          <span>📡 Sơ đồ đường truyền kiểm tra mạng (Live Topology)</span>
+          <span class="topology-header-tag" id="${turnId}-topo-status">Đang thăm dò...</span>
         </div>
-        <div class="tools-list" id="cur-tools-list"></div>
+        <div class="topology-svg-wrapper">
+          <svg width="100%" max-width="680" height="90" viewBox="0 0 680 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Background Wire -->
+            <line x1="80" y1="45" x2="320" y2="45" stroke="#e2e8f0" stroke-width="2.5" />
+            <line x1="320" y1="45" x2="560" y2="45" stroke="#e2e8f0" stroke-width="2.5" />
+
+            <!-- Animated Active Wire -->
+            <line id="${turnId}-wire-1" x1="80" y1="45" x2="320" y2="45" stroke="#3b82f6" stroke-width="2.5" class="wire-active" />
+            <line id="${turnId}-wire-2" x1="320" y1="45" x2="560" y2="45" stroke="#3b82f6" stroke-width="2.5" class="wire-active" />
+
+            <!-- Node 1: Client -->
+            <circle cx="80" cy="45" r="22" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+            <text x="80" y="49" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle">CLIENT</text>
+            <text x="80" y="80" font-family="'Plus Jakarta Sans', sans-serif" font-size="10.5" fill="#64748b" text-anchor="middle">Local Host</text>
+
+            <!-- Node 2: DNS Resolver -->
+            <circle id="${turnId}-node-dns" cx="320" cy="45" r="22" fill="#ffffff" stroke="#2563eb" stroke-width="2" />
+            <text x="320" y="49" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700" fill="#2563eb" text-anchor="middle">DNS</text>
+            <text x="320" y="80" font-family="'Plus Jakarta Sans', sans-serif" font-size="10.5" fill="#64748b" text-anchor="middle" id="${turnId}-dns-label">8.8.8.8 Resolver</text>
+
+            <!-- Node 3: LMS Target Server -->
+            <circle id="${turnId}-node-srv" cx="560" cy="45" r="22" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+            <text id="${turnId}-node-srv-icon" x="560" y="49" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle">LMS</text>
+            <text x="560" y="80" font-family="'Plus Jakarta Sans', sans-serif" font-size="10.5" fill="#64748b" text-anchor="middle" id="${turnId}-srv-label">192.0.2.10:443</text>
+          </svg>
+        </div>
       </div>
 
-      <!-- AI Response Content -->
-      <div class="response-body" id="cur-ai-content"></div>
-      <span class="cursor" id="cur-cursor"></span>
+      <!-- 2. Live Signal Waveform Bar (Active during stream) -->
+      <div class="stream-waveform-bar" id="${turnId}-waveform-bar">
+        <div class="waveform-label">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span>TÍN HIỆU STREAM</span>
+        </div>
+        <canvas id="${turnId}-canvas" class="waveform-canvas" width="400" height="24"></canvas>
+      </div>
 
-      <div class="response-meta" id="cur-meta-row" style="display:none;">
-        <span id="cur-meta-req"></span>
-        <span id="cur-meta-time"></span>
+      <!-- 3. Telemetry Metric Cards -->
+      <div class="tools-grid-box" id="${turnId}-tools-box" style="display:none;"></div>
+
+      <!-- 4. AI Streamed Markdown Content -->
+      <div class="ai-markdown-content" id="${turnId}-ai-content"></div>
+      <span class="cursor-caret" id="${turnId}-caret"></span>
+
+      <!-- 5. Metadata Footer -->
+      <div class="turn-footer" id="${turnId}-footer" style="display:none;">
+        <span id="${turnId}-meta-req">Req: -</span>
+        <span id="${turnId}-meta-dur">Thời gian: -</span>
       </div>
     </div>
   `;
-  container.appendChild(aiRow);
+  feed.appendChild(aiRow);
 
   const scrollElem = $("main-scroll");
   if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
 
+  startWaveform(`${turnId}-canvas`);
+
   return {
-    pipeline: $("cur-pipeline"),
-    toolsList: $("cur-tools-list"),
-    toolCount: $("cur-pipeline-count"),
-    aiContent: $("cur-ai-content"),
-    cursor: $("cur-cursor"),
-    metaRow: $("cur-meta-row"),
-    metaReq: $("cur-meta-req"),
-    metaTime: $("cur-meta-time")
+    turnId,
+    topo: $(`${turnId}-topo`),
+    topoStatus: $(`${turnId}-topo-status`),
+    dnsNode: $(`${turnId}-node-dns`),
+    dnsLabel: $(`${turnId}-dns-label`),
+    srvNode: $(`${turnId}-node-srv`),
+    srvIcon: $(`${turnId}-node-srv-icon`),
+    srvLabel: $(`${turnId}-srv-label`),
+    wire2: $(`${turnId}-wire-2`),
+    toolsBox: $(`${turnId}-tools-box`),
+    aiContent: $(`${turnId}-ai-content`),
+    caret: $(`${turnId}-caret`),
+    footer: $(`${turnId}-footer`),
+    metaReq: $(`${turnId}-meta-req`),
+    metaDur: $(`${turnId}-meta-dur`),
+    canvasId: `${turnId}-canvas`
   };
 }
 
@@ -690,21 +940,19 @@ async function handleFormSubmit(e) {
   $("cancel").disabled = false;
   if ($("tools")) $("tools").textContent = "";
   if ($("answer")) $("answer").textContent = "";
-  $("state").textContent = "Đang xử lý…";
+  $("state").textContent = "Đang kiểm tra…";
 
   const statusIndicator = $("status-indicator");
-  if (statusIndicator) statusIndicator.className = "dot busy";
+  if (statusIndicator) statusIndicator.className = "live-dot busy";
 
   const startTime = Date.now();
   let ui = null;
   if (typeof document !== "undefined" && document.createElement) {
-    ui = buildTurnElements(userText);
+    ui = createVisualTurn(userText);
   }
 
   let finished = false;
-  let activeToolBox = null;
-  let rawAiStream = "";
-  let toolCount = 0;
+  let rawAiText = "";
 
   const accept = createEventReader((event, data) => {
     if (event === "meta") {
@@ -712,75 +960,72 @@ async function handleFormSubmit(e) {
         $("meta-request-id").textContent = `Request ID: ${data.request_id}`;
       }
       if (ui && ui.metaReq && data.request_id) {
-        ui.metaReq.textContent = `Req: ${data.request_id.slice(0, 8)}`;
+        ui.metaReq.textContent = `Request: ${data.request_id.slice(0, 8)}`;
       }
     }
 
     if (event === "tool_start") {
       $("state").textContent = `Đang chạy: ${data.name}...`;
-      if (ui && ui.pipeline && ui.toolsList) {
-        ui.pipeline.style.display = "block";
-        activeToolBox = document.createElement("div");
-        activeToolBox.className = "tool-entry";
-        activeToolBox.innerHTML = `
-          <div class="tool-entry-head">
-            <span class="tool-title">${data.name}</span>
-            <span class="tag tag-running">Đang thực thi</span>
-          </div>
-        `;
-        ui.toolsList.appendChild(activeToolBox);
+      if (ui && ui.topo && ui.topoStatus) {
+        ui.topo.style.display = "block";
+        ui.topoStatus.textContent = `Đang thăm dò ${data.name}...`;
       }
     }
 
     if (event === "tool_result") {
       if ($("tools")) $("tools").textContent += JSON.stringify(data, null, 2) + "\n";
-      toolCount++;
-      if (ui && ui.toolCount) ui.toolCount.textContent = `${toolCount} công cụ`;
-      if (ui && ui.toolsList) {
-        const box = activeToolBox || document.createElement("div");
-        box.className = "tool-entry";
+      if (ui && ui.toolsBox) {
+        ui.toolsBox.style.display = "grid";
+        const card = document.createElement("div");
         const isOk = data.ok !== false;
+        card.className = `tool-metric-card ${isOk ? "success" : "error"}`;
         const d = data.data || {};
 
-        let propHtml = "";
+        let details = "";
         if (data.name === "ping_host") {
-          propHtml = `
-            <span>Host: <strong>${d.host || "-"}</strong></span>
-            <span>RTT: <strong>${d.rtt_min_avg_max || d.rtt_ms + " ms"}</strong></span>
-            <span>Packet loss: <strong>${d.packet_loss || "0%"}</strong></span>
+          details = `
+            <div class="tool-data-line">Đích: <strong>${d.host || "-"}</strong></div>
+            <div class="tool-data-line">RTT: <strong>${d.rtt_min_avg_max || d.rtt_ms + " ms"}</strong> &bull; Loss: <strong>${d.packet_loss || "0%"}</strong></div>
           `;
+          if (ui.srvNode) ui.srvNode.setAttribute("stroke", "#10b981");
         } else if (data.name === "dns_lookup") {
-          propHtml = `
-            <span>Host: <strong>${d.host || "-"}</strong></span>
-            <span>IP: <strong>${d.resolved_ip || d.ip || "-"}</strong></span>
-            <span>DNS Server: <strong>${d.dns_server || "8.8.8.8"}</strong></span>
+          details = `
+            <div class="tool-data-line">Domain: <strong>${d.host || "-"}</strong></div>
+            <div class="tool-data-line">IP: <strong>${d.resolved_ip || d.ip || "-"}</strong> &bull; Resolver: <strong>${d.dns_server || "8.8.8.8"}</strong></div>
           `;
+          if (ui.dnsNode) ui.dnsNode.setAttribute("stroke", "#10b981");
+          if (ui.dnsLabel) ui.dnsLabel.textContent = `A Record: ${d.resolved_ip || d.ip || "192.0.2.10"}`;
         } else if (data.name === "check_port") {
           const isOpen = d.open === true;
-          propHtml = `
-            <span>Port: <strong>${d.port || "443"} (${d.service_name || "HTTPS"})</strong></span>
-            <span>Trạng thái: <strong style="color:${isOpen ? 'var(--success)' : 'var(--danger)'};">${isOpen ? "Mở" : "Đóng (Connection Refused)"}</strong></span>
+          details = `
+            <div class="tool-data-line">Cổng: <strong>${d.port || "443"} (${d.service_name || "HTTPS"})</strong></div>
+            <div class="tool-data-line">Trạng thái: <strong style="color:${isOpen ? 'var(--success)' : 'var(--danger)'};">${isOpen ? "Mở (Open)" : "Đóng (Connection Refused)"}</strong></div>
           `;
+          if (!isOpen && ui.srvNode) {
+            ui.srvNode.setAttribute("stroke", "#ef4444");
+            if (ui.srvLabel) ui.srvLabel.textContent = "Port 443 CLOSED ❌";
+            if (ui.srvLabel) ui.srvLabel.setAttribute("fill", "#ef4444");
+          }
         } else {
-          propHtml = `<span>Dữ liệu: <strong>${JSON.stringify(d)}</strong></span>`;
+          details = `<div class="tool-data-line">Log: <strong>${JSON.stringify(d)}</strong></div>`;
         }
 
-        box.innerHTML = `
-          <div class="tool-entry-head">
-            <span class="tool-title">${data.name}</span>
-            <span class="tag ${isOk ? 'tag-success' : 'tag-error'}">${isOk ? 'Thành công' : 'Thất bại'}</span>
+        card.innerHTML = `
+          <div class="tool-card-head">
+            <span class="tool-name-badge">${data.name}</span>
+            <span class="status-pill-small ${isOk ? 'pill-ok' : 'pill-err'}">${isOk ? 'THÀNH CÔNG' : 'THẤT BẠI'}</span>
           </div>
-          <div class="tool-props">${propHtml}</div>
+          ${details}
         `;
-        activeToolBox = null;
+        ui.toolsBox.appendChild(card);
       }
     }
 
     if (event === "delta") {
       if ($("answer")) $("answer").textContent += data.text;
-      rawAiStream += data.text;
+      rawAiText += data.text;
       if (ui && ui.aiContent) {
-        ui.aiContent.innerHTML = parseMarkdownClean(rawAiStream);
+        ui.aiContent.innerHTML = parseMarkdownClean(rawAiText);
       }
       const scrollElem = $("main-scroll");
       if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
@@ -788,9 +1033,9 @@ async function handleFormSubmit(e) {
 
     if (event === "usage") {
       const duration = ((Date.now() - startTime) / 1000).toFixed(2);
-      if (ui && ui.metaTime && ui.metaRow) {
-        ui.metaRow.style.display = "flex";
-        ui.metaTime.textContent = `${duration}s`;
+      if (ui && ui.footer && ui.metaDur) {
+        ui.footer.style.display = "flex";
+        ui.metaDur.textContent = `Thời gian xử lý: ${duration}s`;
       }
     }
 
@@ -801,7 +1046,11 @@ async function handleFormSubmit(e) {
     if (event === "done") {
       finished = true;
       $("state").textContent = data.status === "ok" ? "Hoàn tất mô phỏng" : "Có lỗi";
-      if (ui && ui.cursor) ui.cursor.style.display = "none";
+      if (ui) {
+        if (ui.caret) ui.caret.style.display = "none";
+        if (ui.canvasId) stopWaveform(ui.canvasId);
+        if (ui.topoStatus) ui.topoStatus.textContent = "Hoàn tất kiểm tra";
+      }
     }
   });
 
@@ -824,12 +1073,15 @@ async function handleFormSubmit(e) {
     if (!finished) throw Error('Luồng kết thúc bất thường');
   } catch (err) {
     $("state").textContent = err.name === 'AbortError' ? 'Đã hủy' : 'Lỗi: ' + err.message;
-    if (ui && ui.cursor) ui.cursor.style.display = "none";
+    if (ui) {
+      if (ui.caret) ui.caret.style.display = "none";
+      if (ui.canvasId) stopWaveform(ui.canvasId);
+    }
   } finally {
     $("send").disabled = false;
     $("cancel").disabled = true;
     controller = undefined;
-    if (statusIndicator) statusIndicator.className = "dot";
+    if (statusIndicator) statusIndicator.className = "live-dot";
   }
   return false;
 }
