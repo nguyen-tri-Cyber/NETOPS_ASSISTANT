@@ -1,68 +1,82 @@
-"""Group 4 starter. Local mock or real HTTP connections to the mock services."""
-import os, uuid, json
+"""Group 4 AI Agent Service - Orchestrator & SSE Streaming API."""
+import uuid
+import logging
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import StreamingResponse
-from shared.contracts import ChatRequest, PlanRequest, PlanResponse, AnswerRequest, ToolResult, sse, SSE_HEADERS, VERSION
-from shared.fixtures import TOOLS
+
+from shared.contracts import ChatRequest, ToolResult, sse, SSE_HEADERS, VERSION
 from shared.mock_stream import local_events
 from shared.config import read_mode
 
-app = FastAPI(title="NetOps Agent starter",version=VERSION)
-MODE=read_mode("AGENT_MODE")
-LLM_URL=os.getenv("LLM_BASE_URL","http://127.0.0.1:8001").rstrip("/")
-TOOLS_URL=os.getenv("TOOLS_BASE_URL","http://127.0.0.1:8002").rstrip("/")
-ALLOWED=[t["name"] for t in TOOLS]
+from services.agent.llm_client import request_plan, stream_answer, LLMGatewayError
+from services.agent.tool_handler import ALLOWED_TOOLS, validate_tool_plan, ToolValidationError
+from services.agent.mcp_client import execute_mcp_tool, MCPExecutionError
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("netops.agent")
+
+app = FastAPI(title="NetOps Agent starter", version=VERSION)
+MODE = read_mode("AGENT_MODE")
+
 
 @app.get("/health")
 def health():
-    return {"status":"ok","service":"agent","mode":MODE,"contract_version":VERSION}
+    return {
+        "status": "ok",
+        "service": "agent",
+        "mode": MODE,
+        "contract_version": VERSION,
+    }
+
 
 async def integrated_events(req: ChatRequest, request: Request):
-    rid=str(uuid.uuid4())
-    yield sse("meta",{"request_id":rid,"simulated":True,"contract_version":VERSION})
+    rid = str(uuid.uuid4())
+    yield sse("meta", {"request_id": rid, "simulated": True, "contract_version": VERSION})
+
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0,connect=3.0)) as client:
-            response=await client.post(LLM_URL+"/v1/plan",json=PlanRequest(question=req.question,allowed_tools=ALLOWED).model_dump())
-            response.raise_for_status()
-            p=PlanResponse.model_validate(response.json())
-            results=[]
-            for i,c in enumerate(p.calls):
-                if await request.is_disconnected(): return
-                if c.name not in ALLOWED: raise ValueError("tool not allowed")
-                cid=f"call-{i+1}"
-                yield sse("tool_start",{"call_id":cid,**c.model_dump()})
-                response=await client.post(TOOLS_URL+"/mock/rpc",json={"jsonrpc":"2.0","id":cid,"method":"tools/call","params":c.model_dump()})
-                response.raise_for_status(); body=response.json()
-                if body.get("id")!=cid or "error" in body: raise ValueError("invalid tool response")
-                r=ToolResult.model_validate(body["result"]["structuredContent"])
-                if r.name!=c.name: raise ValueError("mismatched tool")
-                results.append(r)
-                yield sse("tool_result",{"call_id":cid,**r.model_dump()})
-            async with client.stream("POST",LLM_URL+"/v1/answer",json=AnswerRequest(question=req.question,results=results).model_dump()) as response:
-                response.raise_for_status()
-                event=""; data=[]; finished=False
-                async for line in response.aiter_lines():
-                    if await request.is_disconnected(): return
-                    if line.startswith("event:"): event=line[6:].strip()
-                    elif line.startswith("data:"): data.append(line[5:].lstrip())
-                    elif not line:
-                        if event and data:
-                            payload=json.loads("\n".join(data))
-                            if event=="done":
-                                if payload.get("status")!="ok": raise ValueError("gateway failure")
-                                finished=True
-                                break
-                            if event=="error": raise ValueError("gateway error")
-                            if event in ("delta","usage"): yield sse(event,payload)
-                        event=""; data=[]
-                if not finished: raise ValueError("incomplete stream")
-            yield sse("done",{"status":"ok"})
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
-        yield sse("error",{"code":"UPSTREAM_ERROR","message":"Dịch vụ phụ trợ không khả dụng hoặc phản hồi không hợp lệ."})
-        yield sse("done",{"status":"error"})
+        async with httpx.AsyncClient() as client:
+            # Bước 1: Lấy kế hoạch gọi tool từ LLM Gateway
+            plan = await request_plan(client, req.question, ALLOWED_TOOLS)
+
+            # Bước 2: Kiểm tra whitelist và giới hạn số lượng tool
+            validated_calls = validate_tool_plan(plan.calls)
+
+            # Bước 3: Thực thi tuần tự từng tool qua MCP Server
+            results: list[ToolResult] = []
+            for idx, call in enumerate(validated_calls):
+                if await request.is_disconnected():
+                    logger.info("[%s] Client ngắt kết nối khi đang chạy tool.", rid)
+                    return
+
+                cid = f"call-{idx + 1}"
+                yield sse("tool_start", {"call_id": cid, **call.model_dump()})
+
+                tool_result = await execute_mcp_tool(client, cid, call)
+                results.append(tool_result)
+
+                yield sse("tool_result", {"call_id": cid, **tool_result.model_dump()})
+
+            # Bước 4: Gửi kết quả tool cho LLM Gateway và stream câu trả lời về Frontend
+            async for chunk in stream_answer(client, req.question, results, request):
+                if await request.is_disconnected():
+                    logger.info("[%s] Client ngắt kết nối khi đang stream câu trả lời.", rid)
+                    return
+                yield sse(chunk["event"], chunk["data"])
+
+            yield sse("done", {"status": "ok"})
+
+    except (LLMGatewayError, ToolValidationError, MCPExecutionError) as err:
+        logger.warning("[%s] Lỗi nghiệp vụ (%s): %s", rid, err.code, err.message)
+        yield sse("error", {"code": err.code, "message": err.message})
+        yield sse("done", {"status": "error"})
+    except Exception as exc:
+        logger.exception("[%s] Lỗi hệ thống không xác định: %s", rid, exc)
+        yield sse("error", {"code": "INTERNAL_ERROR", "message": "Lỗi nội bộ dịch vụ AI Agent."})
+        yield sse("done", {"status": "error"})
+
 
 @app.post("/api/v1/chat")
-async def chat(req: ChatRequest,request: Request):
-    generator=integrated_events(req,request) if MODE=="connected" else local_events(req)
-    return StreamingResponse(generator,media_type="text/event-stream",headers=SSE_HEADERS)
+async def chat(req: ChatRequest, request: Request):
+    generator = integrated_events(req, request) if MODE == "connected" else local_events(req)
+    return StreamingResponse(generator, media_type="text/event-stream", headers=SSE_HEADERS)
