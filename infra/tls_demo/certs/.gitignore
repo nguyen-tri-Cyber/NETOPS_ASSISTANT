@@ -1,0 +1,3 @@
+# Generated test certificates and private keys must never be committed to Git.
+*
+!.gitignore
