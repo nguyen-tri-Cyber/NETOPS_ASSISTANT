@@ -141,3 +141,25 @@ def test_telegram_notification_is_queued_once_and_sent_with_mock_transport(monke
     asyncio.run(run())
     assert len(seen) == 1
     assert api.get("/api/v2/notifications", headers=headers()).json()[0]["status"] == "sent"
+
+
+def test_notification_failure_never_marks_sent(monkeypatch):
+    import asyncio
+    import httpx
+    from services.monitoring.db import make_session_factory
+    from services.monitoring.notify import send_pending
+    api, engine = client(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-only-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "test-chat")
+    data = {"name": "Notify failure", "host": "127.0.0.1", "service_type": "tcp", "port": 1, "authorized": True}
+    did = api.post("/api/v2/devices", json=data, headers=headers()).json()["id"]
+    for _ in range(3):
+        api.post(f"/api/v2/devices/{did}/check", headers=headers())
+    async def run():
+        transport = httpx.MockTransport(lambda request: httpx.Response(503, json={"ok": False}))
+        async with httpx.AsyncClient(transport=transport) as client:
+            sessions = make_session_factory(engine)
+            assert await send_pending(sessions, client) == 0
+    asyncio.run(run())
+    note = api.get("/api/v2/notifications", headers=headers()).json()[0]
+    assert note["status"] == "failed" and note["attempts"] == 1 and note["sent_at"] is None
