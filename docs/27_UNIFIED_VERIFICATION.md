@@ -68,3 +68,11 @@ không liệt kê snapshot PostgreSQL và Gemini trả lời ngắn bằng tiế
 Phản hồi kỹ thuật được hiển thị Markdown an toàn; nội dung HTML do model trả về
 được escape trước khi render. Kiểm chứng: 4 test AI, 5 test portal core và
 browser E2E với Gemini thật đều đạt.
+
+### Câu trả lời kỹ thuật tự nhiên · 02/12/2026
+
+Agent yêu cầu Gemini trả lời như trao đổi trực tiếp với kỹ sư vận hành: nêu
+kết quả quan trọng trước, gói gọn trong vài đoạn, tránh tiêu đề và danh sách
+mặc định, không chép lại snapshot, không bịa số liệu và chỉ đề xuất bước tiếp
+theo khi hữu ích. Browser E2E kiểm tra câu chẩn đoán thực tế có bằng chứng từ
+PostgreSQL/MCP nhưng không biến thành báo cáo Markdown nhiều mục.

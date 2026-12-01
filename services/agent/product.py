@@ -133,8 +133,13 @@ async def product_events(data, request):
                 yield sse('tool_result', {'call_id':cid, **result.model_dump(), 'source':'mcp.v1'})
                 results.append(safe_tool_result(result))
             question = prompt if casual_greeting else (
-                'Trả lời bằng tiếng Việt; tách dữ kiện đã đo, giả thuyết và dữ liệu thiếu. '
-                'Không kết luận root cause khi chưa đủ bằng chứng. '+data.question)
+                'Hãy trả lời như đang trò chuyện trực tiếp với kỹ sư vận hành, bằng tiếng Việt tự nhiên. '
+                'Nêu kết quả quan trọng nhất trước, ưu tiên 1–3 đoạn ngắn; tránh mở đầu kiểu báo cáo, '
+                'tiêu đề, Markdown, dấu sao, gạch đầu dòng và việc chép lại toàn bộ dữ liệu đầu vào. '
+                'Giải thích ngắn bằng bằng chứng thực tế liên quan, rồi nói rõ điều gì chưa thể kết luận. '
+                'Chỉ đề xuất bước tiếp theo nếu có ích; không bịa số liệu hoặc nguyên nhân gốc. '
+                'Chỉ dùng danh sách khi người dùng yêu cầu hoặc câu trả lời thật sự cần nhiều bước. '
+                'Câu hỏi của người dùng: '+data.question)
             async for chunk in stream_answer(client, question[:2000], results, request, real=True):
                 yield sse(chunk['event'], chunk['data'])
             yield sse('done', {'status':'ok'})

@@ -113,6 +113,11 @@ test(
         /monitoring.mcp/,
       );
       assert.ok((await page.locator("#ai-answer").innerText()).length > 40);
+      assert.doesNotMatch(
+        await page.locator("#ai-answer").innerText(),
+        /(?:^|\n)\s*(?:[*#-]\s|\d+[.)]\s)|\*\*/m,
+        "Technical answers should read as natural prose, not a Markdown report",
+      );
       await page.locator("#ai-usage").waitFor();
       await page.locator("#chat-form button[type=submit]:enabled").waitFor();
       const sendButton = page.locator("#chat-form button[type=submit]");
