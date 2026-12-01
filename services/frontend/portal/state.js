@@ -76,7 +76,9 @@ export async function request(path, options = {}) {
   if (!response.ok)
     throw new APIError(
       response.status,
-      messages[response.status] ||
+      (response.status === 404 && path === "/session"
+        ? "Không tìm thấy API xác thực phiên. Backend chưa được cập nhật cùng phiên bản giao diện hoặc cổng quản trị đang trỏ sai Monitoring API. Cần cập nhật dịch vụ monitor-api rồi thử lại."
+        : messages[response.status]) ||
         `Yêu cầu không thành công (HTTP ${response.status}).`,
     );
   if (options.stream) return response;

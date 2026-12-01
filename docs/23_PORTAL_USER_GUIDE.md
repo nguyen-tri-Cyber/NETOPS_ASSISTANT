@@ -52,6 +52,11 @@ hay audit log. Backend vẫn kiểm tra quyền cho mọi yêu cầu, kể cả 
 Các lỗi xác thực, thiếu quyền, xung đột tên, validation, giới hạn tần suất và dịch vụ chưa sẵn sàng
 được giải thích bằng tiếng Việt. Form thiết bị không nhận secret Telegram/Gemini/PostgreSQL.
 
+Nếu bước kết nối báo không tìm thấy API xác thực phiên (HTTP 404), frontend và backend
+đang lệch phiên bản hoặc proxy đang trỏ sai cổng. Kiểm tra `/api/v2/session` trên Monitoring API:
+khi chưa nhập token, bản mới trả 401; bản cũ thiếu endpoint trả 404. Cập nhật đúng service
+`monitor-api` trong Compose project đang sử dụng, giữ nguyên file môi trường và PostgreSQL volume.
+
 ## Truy cập và thiết bị di động
 
 Theme theo hệ thống hoặc lưu tùy chọn sáng/tối trong localStorage (không lưu token).

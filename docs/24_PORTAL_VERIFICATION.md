@@ -81,3 +81,16 @@ Thay trang monitoring cũ bằng portal chung để tránh hai nơi bảo trì v
 Review correctness/security/performance/accessibility: focus dialog được khóa, sidebar ẩn có inert,
 request cũ không ghi đè phiên mới, SSE giữ UTF-8/CRLF, dữ liệu API được escape,
 CSV vô hiệu hóa công thức, polling giới hạn và mutation không tự retry.
+
+## Hồi quy kết nối sau triển khai
+
+Phát hiện frontend mới đang gọi các container Monitoring API cũ thiếu `/api/v2/session`.
+HTTP 404 bị dùng chung thông báo thiết bị đã bị xóa. Đã bổ sung kiểm thử
+`tests/test_portal_request.cjs`: 404 ở bước session giải thích lệch phiên bản/proxy;
+404 khi truy cập thiết bị vẫn giữ thông báo không tìm thấy dữ liệu.
+
+Đã build/cập nhật riêng API của hai project đang chạy, giữ nguyên database URL và token.
+Trình duyệt xác minh đăng nhập Admin thành công ở `3000`, `8010` và `18010`, tải dữ liệu
+không lỗi và không có lỗi JavaScript. Token từng project chỉ được dùng trong bộ nhớ,
+không ghi vào bằng chứng. Bằng chứng chỉ chứa port, vai trò, mode và kết quả.
+Kiểm thử hồi quy: 7 API tests và 5 JS tests (core + request) passed.

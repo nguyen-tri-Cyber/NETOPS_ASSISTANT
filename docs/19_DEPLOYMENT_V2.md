@@ -22,6 +22,11 @@ Chạy Python riêng: đặt `MONITOR_BASE_URL` trên frontend (mặc định `h
 và `FRONTEND_BASE_URL` trên monitoring (mặc định `http://127.0.0.1:3000`). Dùng cổng tùy chỉnh
 của bạn nếu đã đổi port. Hai biến này chỉ là địa chỉ upstream, không chứa token.
 
+Khi có nhiều Compose project, mỗi project có thể dùng token khác nhau. Token trong
+`.env.v2.local` chỉ khớp với stack đã khởi động bằng file đó (ví dụ Lab ở cổng `18010`);
+không mặc định khớp với stack ở `8010` hoặc frontend proxy ở `3000`. Nếu backend trả 401,
+kiểm tra lại đúng project/cổng/token; nếu trả 404 tại `/api/v2/session`, cập nhật image API.
+
 ## Cập nhật lab local Phase 5
 
 Tạo `infra/tls_demo/certs/` bằng `.venv\Scripts\python.exe infra/tls_demo/generate_certs.py --quiet` trước khi chạy Compose; thư mục này bị Git ignore và chứa private key lab. Tạo file `.env.v2.local` (bị Git ignore) với 6 giá trị ngẫu nhiên riêng: `MONITOR_DB_PASSWORD`, `MONITOR_ADMIN_TOKEN`, `MONITOR_OPERATOR_TOKEN`, `MONITOR_VIEWER_TOKEN`, `MONITOR_MCP_TOKEN`, `LAB_DB_PASSWORD`. Không dùng credential thật của tổ chức trong lab. Nếu máy đã có stack dùng subnet 172.30.44/45, đặt `MONITOR_SUBNET=172.30.54.0/24`, `LAB_SUBNET=172.30.55.0/24`, `MONITOR_ALLOWED_NETWORKS=127.0.0.1/32,::1/128,172.30.54.0/24,172.30.55.0/24`, `MONITOR_HOST_PORT=18010` trong file riêng; chọn dải chưa trùng mạng hiện có.
