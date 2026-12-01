@@ -1,0 +1,53 @@
+# V2 overlay: docker compose -f compose.monitoring.yaml up --build
+# The database has no published host port. API binds host loopback only.
+services:
+  monitor-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: netops
+      POSTGRES_USER: netops
+      POSTGRES_PASSWORD: ${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}
+    volumes:
+      - monitor_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U netops -d netops"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [monitor-internal]
+
+  monitor-api:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn services.monitoring.main:app --host 0.0.0.0 --port 8010"]
+    environment:
+      MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
+      MONITOR_ADMIN_TOKEN: ${MONITOR_ADMIN_TOKEN:?Set MONITOR_ADMIN_TOKEN}
+      ALLOWED_NETWORKS: ${ALLOWED_NETWORKS:-127.0.0.1/32,::1/128}
+    depends_on:
+      monitor-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MONITOR_HOST_PORT:-8010}:8010"
+    networks: [monitor-internal]
+
+  monitor-worker:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    command: ["python", "-m", "services.monitoring.worker"]
+    environment:
+      MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
+      ALLOWED_NETWORKS: ${ALLOWED_NETWORKS:-127.0.0.1/32,::1/128}
+      MONITOR_CONCURRENCY: ${MONITOR_CONCURRENCY:-8}
+    depends_on:
+      monitor-api:
+        condition: service_started
+    networks: [monitor-internal]
+
+volumes:
+  monitor_pgdata:
+
+networks:
+  monitor-internal:

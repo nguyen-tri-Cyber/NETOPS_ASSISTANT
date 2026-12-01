@@ -8,4 +8,5 @@ COPY contracts ./contracts
 COPY shared ./shared
 COPY services ./services
 COPY infra ./infra
+COPY alembic.ini ./
 USER appuser
