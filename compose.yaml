@@ -1,28 +1,98 @@
-# Optional development reference; Docker/HTTPS/auth are outside the required demo.
+# Docker Compose for NetOps Assistant (default: connected/mock; set NETOPS_MODE=real & LLM_MODE=gemini for live mode).
+# Secrets (.env / GEMINI_API_KEY) and TLS certs are injected at runtime, NEVER baked into the image.
 x-base: &base
   build:
     context: .
     dockerfile: infra/Dockerfile
   init: true
+
 services:
-  frontend:
-    <<: *base
-    command: ["python", "-m", "uvicorn", "services.frontend.main:app", "--host", "0.0.0.0", "--port", "3000"]
-    environment:
-      FRONTEND_MODE: connected
-      AGENT_BASE_URL: http://agent:8000
-    ports:
-      - "127.0.0.1:3000:3000"
-  agent:
-    <<: *base
-    command: ["python", "-m", "uvicorn", "services.agent.main:app", "--host", "0.0.0.0", "--port", "8000"]
-    environment:
-      AGENT_MODE: connected
-      LLM_BASE_URL: http://llm:8001
-      TOOLS_BASE_URL: http://tools:8002
   llm:
     <<: *base
     command: ["python", "-m", "uvicorn", "services.llm_gateway.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      LLM_MODE: ${LLM_MODE:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1024}
+      LLM_INPUT_COST_PER_1M_USD: ${LLM_INPUT_COST_PER_1M_USD:-}
+      LLM_OUTPUT_COST_PER_1M_USD: ${LLM_OUTPUT_COST_PER_1M_USD:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8001/health').raise_for_status()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   tools:
     <<: *base
-    command: ["python", "-m", "uvicorn", "services.mcp_tools.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    command: ["python", "-m", "uvicorn", "${MCP_ASGI_APP:-services.mcp_tools.main:app}", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      ALLOWED_NETWORKS: ${ALLOWED_NETWORKS:-127.0.0.1/32,::1/128}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8002/health').raise_for_status()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  agent:
+    <<: *base
+    command: ["python", "-m", "uvicorn", "services.agent.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      llm:
+        condition: service_healthy
+      tools:
+        condition: service_healthy
+    environment:
+      AGENT_MODE: ${NETOPS_MODE:-connected}
+      LLM_BASE_URL: http://llm:8001
+      TOOLS_BASE_URL: http://tools:8002
+      MCP_SERVER_URL: http://tools:8002/mcp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8000/health').raise_for_status()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  frontend:
+    <<: *base
+    command: ["python", "-m", "uvicorn", "services.frontend.main:app", "--host", "0.0.0.0", "--port", "3000"]
+    depends_on:
+      agent:
+        condition: service_healthy
+    environment:
+      FRONTEND_MODE: ${NETOPS_MODE:-connected}
+      AGENT_BASE_URL: http://agent:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:3000/health').raise_for_status()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  https-proxy:
+    <<: *base
+    profiles: ["https"]
+    command:
+      [
+        "python",
+        "-m",
+        "infra.https_proxy.https_sse_proxy",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "3443",
+        "--upstream",
+        "http://frontend:3000",
+        "--cert",
+        "/certs/server.crt",
+        "--key",
+        "/certs/server.key",
+      ]
+    depends_on:
+      frontend:
+        condition: service_healthy
+    volumes:
+      - ./infra/tls_demo/certs:/certs:ro
+    ports:
+      - "127.0.0.1:3443:3443"

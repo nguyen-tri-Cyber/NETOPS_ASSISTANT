@@ -15,7 +15,7 @@ from shared.contracts import ToolResult
 
 from services.mcp_tools.config import Settings
 from services.mcp_tools.security import configure_audit_logger
-from services.mcp_tools.tools import check_port_impl, dns_lookup_impl, ping_host_impl
+from services.mcp_tools.tools import check_port_impl, dns_lookup_impl, ping_host_impl, read_log_impl
 
 
 async def _contract_result(name: str, operation: Awaitable[dict[str, Any]]) -> CallToolResult:
@@ -89,6 +89,19 @@ def create_mcp_server(settings: Settings | None = None) -> MCPServer:
         """
         return await _contract_result("check_port", check_port_impl(
             host=host, port=port, timeout_sec=timeout_sec, settings=cfg))
+
+    @mcp.tool()
+    async def read_log(
+        log_id: Annotated[str, Field(strict=True, min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")],
+        max_lines: Annotated[int, Field(strict=True, ge=1, le=50)] = 20,
+    ) -> CallToolResult:
+        """Đọc nhật ký mẫu trong thư mục lab được cấp phép (chỉ đọc, giới hạn dung lượng).
+
+        Args:
+            log_id: Mã tệp nhật ký hợp lệ trong lab (ví dụ: sample, lms_evening).
+            max_lines: Số dòng tối đa cần đọc (1 đến 50, mặc định 20).
+        """
+        return await _contract_result("read_log", read_log_impl(log_id=log_id, max_lines=max_lines, settings=cfg))
 
     return mcp
 

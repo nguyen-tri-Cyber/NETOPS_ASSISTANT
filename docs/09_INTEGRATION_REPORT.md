@@ -70,23 +70,21 @@ Regression ban đầu: ba test mới fail trên hành vi cũ (Agent chưa valida
 
 ## Case Study và Lab 7.1, 7.2, 7.3
 
-Không có đề gốc trong repository. Người dùng xác nhận sẽ cung cấp sau và yêu cầu ưu tiên MVP. Vì vậy **chưa thể đánh dấu đạt từng Lab hoặc khẳng định ánh xạ số Lab**.
+Tại lượt triển khai MVP chưa có đề gốc. Người dùng sau đó cung cấp [nội dung Chương 7](CHUONG_7_LAP_TRINH_MANG.md). Bảng đối chiếu chính xác và phần còn thiếu được cập nhật riêng tại [11_CHAPTER7_REQUIREMENTS.md](11_CHAPTER7_REQUIREMENTS.md).
 
-| Đề bài | Đã có để đối chiếu sau | Chưa đạt/chưa kiểm chứng |
-|---|---|---|
-| Case Study | MVP bốn service, một lượt hỏi đáp, SSE, LLM tool calling adapter, công cụ chỉ đọc | Gemini thật xuyên suốt, demo trước lớp |
-| Lab 7.1 | MCP/network tools, validate, allowlist, audit và kiểm thử loopback | Chờ đề để xác định yêu cầu chính xác |
-| Lab 7.2 | Gemini adapter, streaming, retry/timeout/token/usage | Gọi model thật; chờ đề để chốt phạm vi |
-| Lab 7.3 | TLS client/server và kiểm tra cert thật | Wireshark/pcap; chờ đề để chốt phạm vi |
+- Lab 7.1: API LLM, console, SSE, số đo thời gian/token/chi phí, server giả lập retry.
+- Lab 7.2: MCP network tools, Inspector, cả stdio và Streamable HTTP, JSON-RPC/headers và kiểm tra scope/injection.
+- Lab 7.3: TLS chat, CA/SAN, Wireshark, phân tích gợi ý AI sửa cert và quét lịch sử Git.
+- Case Study còn yêu cầu read_log thật, risk table OWASP, ít nhất 5 kịch bản prompt injection trực tiếp/gián tiếp, TLS client–backend và Docker.
 
-Các hàng Lab chỉ liệt kê năng lực có sẵn, **không xác nhận Lab đó có nội dung này**. Không bổ sung hạng mục thương mại để bù phần chưa có đề.
+Kết quả kiểm thử MVP phía trên vẫn là bằng chứng cho phạm vi đã chạy; **không đủ để tuyên bố hoàn thành toàn bộ đề gốc**. Checklist leader rút gọn không thay thế các tiêu chí bổ sung này.
 
 ## Việc còn lại để nghiệm thu thật
 
 1. Cấp key/model trong môi trường Gateway, chạy `--mode real`, lưu luồng UI/Gemini/MCP thật theo `10_DEMO_GUIDE.md`.
 2. Inspector list/call cả ba công cụ và lưu minh chứng; kiểm tra trên đích lab được giảng viên cho phép nếu yêu cầu.
 3. Bắt pcap plaintext/TLS theo hướng dẫn G5, không ghi secret vào bằng chứng.
-4. Nhận đề gốc Case Study/Lab rồi bổ sung ma trận chính xác, thực hiện demo/vấn đáp. HTTPS WebApp/Docker không được tính thay bài TLS riêng; Compose hiện giữ chế độ mock và chưa kiểm thử Docker.
+4. Đề gốc đã nhận; thực hiện phần còn thiếu theo `11_CHAPTER7_REQUIREMENTS.md` và demo/vấn đáp. Theo đề gốc, HTTPS WebApp/Docker là yêu cầu Case Study; chúng không thay thế bài TLS socket riêng. Compose hiện giữ chế độ mock và chưa kiểm thử Docker.
 
 ## Nhật ký AI và quyết định kỹ thuật
 

@@ -8,12 +8,14 @@ from __future__ import annotations
 import ipaddress
 import math
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 
 DEFAULT_ALLOWED_NETWORKS = (
     "127.0.0.1/32",
     "::1/128",
 )
+DEFAULT_LOG_DIR = Path(__file__).resolve().parent / "lab_logs"
 
 
 def parse_allowed_networks(raw: str | None) -> tuple[ipaddress._BaseNetwork, ...]:
@@ -41,6 +43,9 @@ class Settings:
     port_check_timeout_sec: float
     dns_timeout_sec: float
     log_level: str
+    log_dir: Path = field(default=DEFAULT_LOG_DIR)
+    max_log_bytes: int = 4096
+    max_log_lines: int = 50
 
     def __post_init__(self) -> None:
         if self.transport not in {"streamable-http", "stdio"}:
@@ -62,10 +67,15 @@ class Settings:
                 raise ValueError(f"{name} phải là số hữu hạn trong (0, {maximum}].")
         if self.log_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
             raise ValueError("LOG_LEVEL không hợp lệ.")
+        if not isinstance(self.max_log_bytes, int) or isinstance(self.max_log_bytes, bool) or not 128 <= self.max_log_bytes <= 65536:
+            raise ValueError("max_log_bytes phải nằm trong [128, 65536].")
+        if not isinstance(self.max_log_lines, int) or isinstance(self.max_log_lines, bool) or not 1 <= self.max_log_lines <= 200:
+            raise ValueError("max_log_lines phải nằm trong [1, 200].")
 
     @classmethod
     def from_env(cls) -> Settings:
         """Load settings from environment variables."""
+        raw_log_dir = os.getenv("MCP_LOG_DIR", "").strip()
         return cls(
             transport=os.getenv("MCP_TRANSPORT", "streamable-http").strip().lower(),
             host=os.getenv("MCP_HOST", "127.0.0.1").strip(),
@@ -76,4 +86,7 @@ class Settings:
             port_check_timeout_sec=float(os.getenv("PORT_CHECK_TIMEOUT_SEC", "2.0")),
             dns_timeout_sec=float(os.getenv("DNS_TIMEOUT_SEC", "3.0")),
             log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper(),
+            log_dir=Path(raw_log_dir) if raw_log_dir else DEFAULT_LOG_DIR,
+            max_log_bytes=int(os.getenv("MCP_MAX_LOG_BYTES", "4096")),
+            max_log_lines=int(os.getenv("MCP_MAX_LOG_LINES", "50")),
         )

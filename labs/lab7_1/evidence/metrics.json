@@ -1,0 +1,57 @@
+{
+  "generated_at_utc": "2026-12-01T13:59:54.287200+00:00",
+  "model": "gemini-3.5-flash-lite",
+  "real_non_stream": {
+    "mode": "non-stream",
+    "model": "gemini-3.5-flash-lite",
+    "text": "Cổng 443 được sử dụng cho dịch vụ HTTPS (Hypertext Transfer Protocol Secure). Nó đảm bảo việc truyền tải dữ liệu mã hóa và bảo mật giữa trình duyệt web và máy chủ.",
+    "input_tokens": 38,
+    "output_tokens": 41,
+    "ttft_ms": null,
+    "total_ms": 1297.0,
+    "cost_usd": null,
+    "attempts": 1,
+    "retries": []
+  },
+  "real_stream": {
+    "mode": "stream",
+    "model": "gemini-3.5-flash-lite",
+    "text": "3 bước bắt tay TCP (TCP 3-way handshake) để thiết lập kết nối:\n\n1. **SYN:** Client gửi gói tin SYN đến Server để yêu cầu kết nối.\n2. **SYN-ACK:** Server nhận được, phản hồi bằng gói tin SYN-ACK (chấp nhận và đồng bộ).\n3. **ACK:** Client gửi lại gói tin ACK xác nhận, kết nối được thiết lập thành công.",
+    "input_tokens": 29,
+    "output_tokens": 89,
+    "ttft_ms": 1109.0,
+    "total_ms": 1187.0,
+    "cost_usd": null,
+    "attempts": 1,
+    "retries": []
+  },
+  "fault_retry_429_503": {
+    "mode": "stream",
+    "model": "mock-fault-sim",
+    "text": "Kết nối thành công sau retry.",
+    "input_tokens": 24,
+    "output_tokens": 8,
+    "ttft_ms": 734.0,
+    "total_ms": 766.0,
+    "cost_usd": 5.6e-06,
+    "attempts": 3,
+    "retries": [
+      {
+        "attempt": 1,
+        "status_code": 429,
+        "error": "HTTP 429",
+        "wait_sec": 0.25
+      },
+      {
+        "attempt": 2,
+        "status_code": 503,
+        "error": "HTTP 503",
+        "wait_sec": 0.2013
+      }
+    ]
+  },
+  "fault_401_no_retry": {
+    "passed": true,
+    "server_request_count": 1
+  }
+}

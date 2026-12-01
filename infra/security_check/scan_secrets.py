@@ -66,6 +66,7 @@ ALLOWED_GIT_FILES = {
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("PEM_PRIVATE_KEY", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
     ("GOOGLE_GEMINI_API_KEY", re.compile(r"\bAIza[0-9A-Za-z\-_]{35}\b")),
+    ("GOOGLE_GEMINI_AUTH_KEY", re.compile(r"\bAQ\.[0-9A-Za-z\-_]{30,}\b")),
     ("OPENAI_API_KEY", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9\-_]{20,}\b")),
     ("GITHUB_TOKEN", re.compile(r"\b(?:ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,})\b")),
     ("AWS_ACCESS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
@@ -127,6 +128,18 @@ def _list_git_tracked_files(repo_root: Path) -> list[str]:
     return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
 
 
+def _is_git_ignored(repo_root: Path, rel_posix: str) -> bool:
+    if not _is_git_repo(repo_root):
+        return False
+    proc = subprocess.run(
+        ["git", "check-ignore", "-q", rel_posix],
+        cwd=str(repo_root),
+        capture_output=True,
+        check=False,
+    )
+    return proc.returncode == 0
+
+
 def _should_skip_path(rel_parts: tuple[str, ...]) -> bool:
     if any(part in SKIP_DIRS for part in rel_parts):
         return True
@@ -137,15 +150,115 @@ def _should_skip_path(rel_parts: tuple[str, ...]) -> bool:
     return False
 
 
+def scan_git_history(repo_root: Path = ROOT) -> tuple[list[str], int, list[Finding]]:
+    """Audit all commits across Git refs for tracked secret files or leaked secret tokens."""
+    if not _is_git_repo(repo_root):
+        return [], 0, []
+
+    refs_proc = subprocess.run(
+        ["git", "for-each-ref", "--format=%(refname:short)", "refs/"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    refs = [r.strip() for r in refs_proc.stdout.splitlines() if r.strip()]
+
+    revs_proc = subprocess.run(
+        ["git", "rev-list", "--all"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    commits = [c.strip() for c in revs_proc.stdout.splitlines() if c.strip()]
+
+    findings: list[Finding] = []
+    seen_files: set[str] = set()
+    files_proc = subprocess.run(
+        ["git", "log", "--all", "--name-only", "--pretty=format:"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    for raw_name in files_proc.stdout.splitlines():
+        normalized = raw_name.strip().replace("\\", "/")
+        if not normalized or normalized in seen_files:
+            continue
+        seen_files.add(normalized)
+        if normalized in ALLOWED_GIT_FILES or Path(normalized).name == ".env.example":
+            continue
+        for pat in FORBIDDEN_GIT_PATTERNS:
+            if pat.search(normalized):
+                findings.append(
+                    Finding(
+                        severity="CRITICAL",
+                        category="HISTORY_SECRET_FILE",
+                        file=normalized,
+                        line=0,
+                        preview=f"Forbidden secret/key/env file present in Git history: {normalized}",
+                    )
+                )
+                break
+
+    patch_proc = subprocess.run(
+        ["git", "log", "--all", "-p", "--no-ext-diff", "-U0"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    current_commit = "unknown"
+    current_file = "unknown"
+    for line in patch_proc.stdout.splitlines():
+        if line.startswith("commit "):
+            current_commit = line.split()[1][:10]
+        elif line.startswith("+++ b/"):
+            current_file = line[6:].strip()
+        elif line.startswith("+") and not line.startswith("+++ "):
+            if current_file in {
+                "infra/security_check/scan_secrets.py",
+                "infra/tests/test_security_and_tls.py",
+                "tests/test_read_log_and_cost.py",
+            }:
+                continue
+            added = line[1:]
+            for cat, regex in SECRET_PATTERNS:
+                match = regex.search(added)
+                if match:
+                    findings.append(
+                        Finding(
+                            severity="CRITICAL",
+                            category=f"HISTORY_{cat}",
+                            file=f"{current_commit}:{current_file}",
+                            line=0,
+                            preview=mask_match(match.group(0)),
+                        )
+                    )
+
+    return refs, len(commits), findings
+
+
 def scan_repository(repo_root: Path = ROOT, include_git_tracked_check: bool = True) -> list[Finding]:
     """Scan a repository directory for secret leaks, private keys, and TLS bypasses."""
     findings: list[Finding] = []
     self_rel = "infra/security_check/scan_secrets.py"
 
+    tracked_set: set[str] = set()
     # Check 1: Forbidden files tracked in Git index.
     if include_git_tracked_check:
-        for tracked in _list_git_tracked_files(repo_root):
-            normalized = tracked.replace("\\", "/")
+        tracked_files = _list_git_tracked_files(repo_root)
+        tracked_set = {t.replace("\\", "/") for t in tracked_files}
+        for normalized in sorted(tracked_set):
             if normalized in ALLOWED_GIT_FILES or Path(normalized).name == ".env.example":
                 continue
             for pat in FORBIDDEN_GIT_PATTERNS:
@@ -169,6 +282,10 @@ def scan_repository(repo_root: Path = ROOT, include_git_tracked_check: bool = Tr
         rel_posix = rel.as_posix()
         if _should_skip_path(rel.parts):
             continue
+        # Local untracked gitignored .env files are verified absent from Git index above.
+        if (path.name == ".env" or path.name.startswith(".env.")) and path.name != ".env.example":
+            if rel_posix not in tracked_set and _is_git_ignored(repo_root, rel_posix):
+                continue
         if path.suffix.lower() not in TEXT_EXTENSIONS:
             continue
         if rel_posix == self_rel:
@@ -183,11 +300,14 @@ def scan_repository(repo_root: Path = ROOT, include_git_tracked_check: bool = Tr
         lines = content.splitlines()
         is_frontend = len(rel.parts) >= 2 and rel.parts[0] == "services" and rel.parts[1] == "frontend"
         is_code_file = path.suffix.lower() in {".py", ".js", ".cjs", ".mjs", ".ts", ".tsx"}
-        is_g5_test_file = rel_posix.startswith("infra/tests/")
+        is_test_pattern_file = rel_posix in {
+            "infra/tests/test_security_and_tls.py",
+            "tests/test_read_log_and_cost.py",
+        }
 
         for idx, line in enumerate(lines, start=1):
-            # Secret patterns across all files (skip synthetic test strings in G5 unit tests).
-            if not is_g5_test_file:
+            # Secret patterns across all files (skip synthetic test strings in unit test sources).
+            if not is_test_pattern_file:
                 for cat, regex in SECRET_PATTERNS:
                     match = regex.search(line)
                     if match:
@@ -217,7 +337,7 @@ def scan_repository(repo_root: Path = ROOT, include_git_tracked_check: bool = Tr
                         )
 
             # Application code must not disable TLS certificate verification.
-            if is_code_file and not is_g5_test_file:
+            if is_code_file and not is_test_pattern_file:
                 for cat, regex in TLS_BYPASS_PATTERNS:
                     match = regex.search(line)
                     if match:
@@ -242,14 +362,24 @@ def main() -> int:
         action="store_true",
         help="Skip `git ls-files` check for tracked key/env files.",
     )
+    parser.add_argument(
+        "--scan-history",
+        action="store_true",
+        help="Scan all commits across Git refs for secret patterns or forbidden files.",
+    )
     args = parser.parse_args()
 
     findings = scan_repository(
         repo_root=args.root.resolve(),
         include_git_tracked_check=not args.skip_git_check,
     )
+    history_info = ""
+    if args.scan_history:
+        refs, commit_count, hist_findings = scan_git_history(args.root.resolve())
+        findings.extend(hist_findings)
+        history_info = f" | history commits={commit_count}, refs={len(refs)}"
 
-    print(f"=== GROUP 5 SECURITY & SECRET AUDIT ({args.root.resolve().name}) ===")
+    print(f"=== GROUP 5 SECURITY & SECRET AUDIT ({args.root.resolve().name}{history_info}) ===")
     if not findings:
         print("[PASS] T13 | No hardcoded API keys, tracked private keys, frontend key leaks, or TLS bypasses found.")
         return 0

@@ -83,7 +83,7 @@ Windows có thể thay `python` bằng `.venv\Scripts\python.exe`. Nhóm 1 và 4
 - `connected`: Frontend → Agent → Gateway mock + Tools mock qua HTTP. **Connected không có nghĩa là dữ liệu thật.**
 - Bộ khung chỉ hỗ trợ hai giá trị trên. Mode khác, kể cả `real`, làm service báo lỗi khi khởi động; không âm thầm chuyển sang mock.
 - `scripts/run_demo.py` tự đặt các mode và URL để chạy 4 service kết nối. Chạy riêng từng service dùng biến môi trường PowerShell nếu cần.
-- `.env.example` chỉ là mẫu; ứng dụng không tự đọc file `.env`. Các nhóm phải triển khai adapter thật và cập nhật hướng dẫn/config khi tích hợp.
+- `.env.example` là mẫu tham khảo. Khi chạy `--mode real` (hoặc `LLM_MODE=gemini`), runner và Gateway đọc bổ sung tệp `.env` cục bộ (gitignored) nếu terminal chưa đặt biến; không commit `.env`.
 
 ## Tài liệu và ownership
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from infra.https_proxy.https_sse_proxy import create_proxy_app
-from infra.security_check.scan_secrets import scan_repository
+from infra.security_check.scan_secrets import scan_git_history, scan_repository
 from infra.tls_demo.generate_certs import generate_all_certs
 from infra.tls_demo.verify_tls_scenarios import run_all_scenarios
 
@@ -60,8 +60,10 @@ class Group5SecretAuditTests(unittest.TestCase):
             # Synthetic fake patterns built dynamically so scanner doesn't flag test source.
             fake_pem_header = "-----BEGIN " + "PRIVATE KEY-----"
             fake_key = "AIza" + "0123456789abcdefghij0123456789ABCDE"
+            fake_aq = "AQ." + "Ab8RN6MockTestPattern1234567890abcdef"
             (root / "services" / "llm_gateway" / "leak.py").write_text(
                 f'KEY = "{fake_key}"\n'
+                f'AQ_KEY = "{fake_aq}"\n'
                 f'PEM = "{fake_pem_header}"\n'
                 "r = httpx.get('https://example.com', verify=False)\n",
                 encoding="utf-8",
@@ -74,9 +76,16 @@ class Group5SecretAuditTests(unittest.TestCase):
             findings = scan_repository(repo_root=root, include_git_tracked_check=False)
             categories = {f.category for f in findings}
             self.assertIn("GOOGLE_GEMINI_API_KEY", categories)
+            self.assertIn("GOOGLE_GEMINI_AUTH_KEY", categories)
             self.assertIn("PEM_PRIVATE_KEY", categories)
             self.assertIn("TLS_VERIFY_DISABLED", categories)
             self.assertIn("FRONTEND_API_KEY_REFERENCE", categories)
+
+    def test_git_history_scan_is_clean_of_secrets(self) -> None:
+        refs, commit_count, findings = scan_git_history()
+        self.assertGreater(commit_count, 0)
+        self.assertGreater(len(refs), 0)
+        self.assertEqual(findings, [], f"Unexpected secret findings in Git history: {findings}")
 
 
 class Group5HttpsProxyTests(unittest.TestCase):

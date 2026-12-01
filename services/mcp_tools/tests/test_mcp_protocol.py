@@ -27,11 +27,11 @@ def _test_settings() -> Settings:
 
 
 @pytest.mark.anyio
-async def test_mcp_lists_three_network_tools() -> None:
+async def test_mcp_lists_four_network_tools() -> None:
     mcp = create_mcp_server(_test_settings())
     tools = await mcp.list_tools()
     names = {t.name for t in tools}
-    assert names == {"ping_host", "dns_lookup", "check_port"}
+    assert names == {"ping_host", "dns_lookup", "check_port", "read_log"}
 
 
 @pytest.mark.anyio
@@ -97,4 +97,4 @@ async def test_streamable_http_endpoint_initialize_and_tools_list() -> None:
             list_resp = await client.post("/mcp", json=list_req, headers=headers)
             assert list_resp.status_code == 200
             tool_names = {t["name"] for t in list_resp.json()["result"]["tools"]}
-            assert tool_names == {"ping_host", "dns_lookup", "check_port"}
+            assert tool_names == {"ping_host", "dns_lookup", "check_port", "read_log"}

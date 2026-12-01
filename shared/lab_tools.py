@@ -20,6 +20,8 @@ LAB_TOOLS = [
     tool("check_port", {"host": HOST, "port": {"type": "integer", "minimum": 1, "maximum": 65535},
                         "timeout_sec": {"type": ["number", "null"], "minimum": 0.5, "maximum": 5}},
          ["host", "port"]),
+    tool("read_log", {"log_id": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$"},
+                      "max_lines": {"type": "integer", "minimum": 1, "maximum": 50}}, ["log_id"]),
 ]
 
 
@@ -31,15 +33,19 @@ def validate_lab_call(name, arguments):
         Draft202012Validator(schema).validate(arguments)
     except ValidationError:
         raise ValueError("Tham số công cụ không hợp lệ.") from None
-    for key in ("count", "port"):
+    for key in ("count", "port", "max_lines"):
         if key in arguments and type(arguments[key]) is not int:
             raise ValueError("Tham số phải là số nguyên, không ép kiểu.")
     timeout = arguments.get("timeout_sec")
     if timeout is not None and (isinstance(timeout, bool) or not math.isfinite(timeout)):
         raise ValueError("Timeout phải là số hữu hạn.")
-    host = arguments["host"]
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        if not re.fullmatch(r"(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.?", host):
-            raise ValueError("Host không hợp lệ.") from None
+    if "log_id" in arguments:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", arguments["log_id"]):
+            raise ValueError("log_id không hợp lệ.")
+    if "host" in arguments:
+        host = arguments["host"]
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            if not re.fullmatch(r"(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.?", host):
+                raise ValueError("Host không hợp lệ.") from None

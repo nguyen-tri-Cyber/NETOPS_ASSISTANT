@@ -123,3 +123,36 @@ def validate_port(port: int) -> int:
     if not (1 <= port <= 65535):
         raise ValueError(f"Cổng {port} nằm ngoài phạm vi hợp lệ (1-65535).")
     return port
+
+
+_LOG_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+_LOG_SECRET_PATTERNS = (
+    re.compile(r"\bAIza[0-9A-Za-z\-_]{20,}\b"),
+    re.compile(r"\bAQ\.[0-9A-Za-z\-_]{20,}\b"),
+    re.compile(r"\bsk-(?:proj-)?[0-9A-Za-z\-_]{16,}\b"),
+    re.compile(r"\b(?:ghp_[0-9A-Za-z]{20,}|AKIA[0-9A-Z]{16})\b"),
+    re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"),
+    re.compile(r"(?i)\b((?:GEMINI|LLM|OPENAI)_API_KEY\s*[:=]\s*)([^\s'\"]+|'[^']*'|\"[^\"]*\")"),
+    re.compile(r"(?i)\b(Bearer\s+)([A-Za-z0-9._\-]{12,})"),
+)
+
+
+def validate_log_id(log_id: str) -> str:
+    """Ensure log_id is a strict identifier without traversal or path separators."""
+    if not isinstance(log_id, str):
+        raise ValueError("log_id phải là chuỗi ký tự.")
+    cleaned = log_id.strip()
+    if not _LOG_ID_RE.fullmatch(cleaned):
+        raise ValueError("log_id không hợp lệ; chỉ cho phép chữ, số, '-' và '_'.")
+    return cleaned
+
+
+def redact_sensitive_text(text: str) -> str:
+    """Mask credential/secret tokens if any accidentally appear inside log files."""
+    masked = text
+    for pattern in _LOG_SECRET_PATTERNS:
+        if pattern.groups == 2:
+            masked = pattern.sub(r"\1[REDACTED]", masked)
+        else:
+            masked = pattern.sub("[REDACTED]", masked)
+    return masked

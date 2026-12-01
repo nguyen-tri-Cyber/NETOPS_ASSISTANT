@@ -20,7 +20,7 @@ $env:ALLOWED_NETWORKS = '127.0.0.1/32,::1/128'
 .venv\Scripts\python.exe scripts/run_demo.py --mode real
 ```
 
-Mở http://127.0.0.1:3000. Cổng 3000/8000/8001/8002 phải trống. Runner kiểm tra cổng, đợi health, Ctrl+C dừng tiến trình con. Runner không tự đọc `.env`; `.env.example` là biến tham khảo để đặt trong terminal.
+Mở http://127.0.0.1:3000. Cổng 3000/8000/8001/8002 phải trống. Runner kiểm tra cổng, đợi health, Ctrl+C dừng tiến trình con. Khi chạy `--mode real` (hoặc `LLM_MODE=gemini`), nếu biến môi trường chưa đặt trong terminal, runner và Gateway sẽ đọc bổ sung từ tệp `.env` cục bộ (đã gitignore); biến đặt trực tiếp trong terminal luôn được ưu tiên.
 
 Câu hỏi thật: `Ping 127.0.0.1`, `Kiểm tra DNS localhost`, `Kiểm tra cổng 8002 trên 127.0.0.1`. Không dùng `lms.demo.local` như thiết bị thật. Chỉ thêm CIDR được phép vào allowlist. Không có công cụ đổi cấu hình thiết bị.
 

@@ -41,11 +41,12 @@ def test_sdk_http_real_tools_and_agent_adapter():
                 async with ClientSession(*streams) as session:
                     await session.initialize()
                     assert {t.name for t in (await session.list_tools()).tools} == {
-                        "ping_host", "dns_lookup", "check_port"}
+                        "ping_host", "dns_lookup", "check_port", "read_log"}
                     for name, arguments in [
                         ("dns_lookup", {"host": "localhost"}),
                         ("check_port", {"host": "127.0.0.1", "port": port}),
                         ("ping_host", {"host": "127.0.0.1", "count": 1}),
+                        ("read_log", {"log_id": "sample", "max_lines": 3}),
                     ]:
                         result = (await session.call_tool(name, arguments)).structured_content
                         assert result["ok"] and not result["simulated"], result
@@ -53,8 +54,12 @@ def test_sdk_http_real_tools_and_agent_adapter():
                             assert result["data"]["reachable"], result
                         if name == "check_port":
                             assert result["data"]["open"], result
+                        if name == "read_log":
+                            assert result["data"]["line_count"] >= 1, result
                     rejected = await session.call_tool("ping_host", {"host": "203.0.113.1"})
                     assert rejected.is_error and not rejected.structured_content["simulated"]
+                    rejected_log = await session.call_tool("read_log", {"log_id": "../.env"})
+                    assert rejected_log.is_error
             from unittest.mock import patch
             with patch.dict(os.environ, {"MCP_SERVER_URL": base + "/mcp"}):
                 result = await execute_real_mcp_tool(None, "live", ToolCall(

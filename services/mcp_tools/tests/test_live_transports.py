@@ -20,7 +20,7 @@ async def exercise(read, write):
     async with ClientSession(read, write, read_timeout_seconds=10) as client:
         await client.initialize()
         listed = await client.list_tools()
-        assert {t.name for t in listed.tools} == {"ping_host", "dns_lookup", "check_port"}
+        assert {t.name for t in listed.tools} == {"ping_host", "dns_lookup", "check_port", "read_log"}
         ping_schema = next(t for t in listed.tools if t.name == "ping_host").input_schema
         assert ping_schema["properties"]["count"]["maximum"] == 4
 
@@ -51,11 +51,17 @@ async def exercise(read, write):
         assert not result.is_error
         assert result.structured_content["data"]["open"] is False
 
+        result = await client.call_tool("read_log", {"log_id": "sample", "max_lines": 5})
+        assert not result.is_error
+        assert result.structured_content["simulated"] is False
+        assert result.structured_content["data"]["line_count"] >= 1
+
         for tool, args in [
             ("ping_host", {"host": "8.8.8.8"}),
             ("ping_host", {"host": "127.0.0.1; whoami"}),
             ("ping_host", {"host": "127.0.0.1", "count": True}),
             ("check_port", {"host": "127.0.0.1", "port": 70000}),
+            ("read_log", {"log_id": "../.env"}),
         ]:
             assert (await client.call_tool(tool, args)).is_error
 

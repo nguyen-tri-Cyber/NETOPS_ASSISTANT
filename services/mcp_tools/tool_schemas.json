@@ -3,7 +3,6 @@
     "name": "ping_host",
     "description": "Kiểm tra một máy trong mạng nội bộ được phép có phản hồi ICMP ping không.\n\n        Args:\n            host: Địa chỉ IP hoặc tên miền nội bộ (ví dụ: 127.0.0.1, 192.168.1.1).\n            count: Số gói tin ping gửi đi (từ 1 đến 4, mặc định 2).\n        ",
     "inputSchema": {
-      "type": "object",
       "properties": {
         "host": {
           "maxLength": 253,
@@ -22,14 +21,14 @@
       "required": [
         "host"
       ],
-      "title": "ping_hostArguments"
+      "title": "ping_hostArguments",
+      "type": "object"
     }
   },
   {
     "name": "dns_lookup",
     "description": "Phân giải tên miền hoặc hostname thành danh sách địa chỉ IPv4 và IPv6.\n\n        Args:\n            host: Hostname trong lab được cấp phép (ví dụ: localhost).\n        ",
     "inputSchema": {
-      "type": "object",
       "properties": {
         "host": {
           "maxLength": 253,
@@ -41,14 +40,14 @@
       "required": [
         "host"
       ],
-      "title": "dns_lookupArguments"
+      "title": "dns_lookupArguments",
+      "type": "object"
     }
   },
   {
     "name": "check_port",
     "description": "Kiểm tra một cổng TCP trên máy nội bộ được phép có đang mở hay không.\n\n        Args:\n            host: Địa chỉ IP hoặc tên miền nội bộ cần kiểm tra.\n            port: Số hiệu cổng TCP (1 đến 65535).\n            timeout_sec: Thời gian chờ TCP (0.5 đến 5 giây); bỏ qua/null để dùng cấu hình server.\n        ",
     "inputSchema": {
-      "type": "object",
       "properties": {
         "host": {
           "maxLength": 253,
@@ -81,7 +80,35 @@
         "host",
         "port"
       ],
-      "title": "check_portArguments"
+      "title": "check_portArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "read_log",
+    "description": "Đọc nhật ký mẫu trong thư mục lab được cấp phép (chỉ đọc, giới hạn dung lượng).\n\n        Args:\n            log_id: Mã tệp nhật ký hợp lệ trong lab (ví dụ: sample, lms_evening).\n            max_lines: Số dòng tối đa cần đọc (1 đến 50, mặc định 20).\n        ",
+    "inputSchema": {
+      "properties": {
+        "log_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "title": "Log Id",
+          "type": "string"
+        },
+        "max_lines": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Max Lines",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "log_id"
+      ],
+      "title": "read_logArguments",
+      "type": "object"
     }
   }
 ]
