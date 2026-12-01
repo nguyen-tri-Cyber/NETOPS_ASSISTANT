@@ -1,0 +1,76 @@
+import { state as s, canOperate } from "./state.js";
+import {
+  escapeHTML as e,
+  badge,
+  filterIncidents,
+  empty,
+  panel,
+  table,
+  actionButton as btn,
+  formatTime as time,
+  number,
+  tooltip,
+} from "./core.mjs";
+import { deviceOptions } from "./network-views.js";
+
+export function incidentsView() {
+  const rows = filterIncidents(s.incidents, s.incidentStatus, s.incidentDevice);
+  const body = rows
+    .map((i) => {
+      const d = s.devices.find((d) => d.id === i.device_id);
+      return `<tr><td><span class="device-name">Sự cố #${i.id}</span><small>${e(i.summary)}</small></td><td>${e(d?.name || "#" + i.device_id)}</td><td>${badge(i.severity)}</td><td>${badge(i.recovered_at ? "recovered" : i.acknowledged_at ? "acknowledged" : "open")}</td><td>${e(time(i.opened_at))}<br><small>${i.recovered_at ? "Phục hồi: " + e(time(i.recovered_at)) : "Chưa phục hồi"}</small></td><td><div class="row-actions">${btn("incident", i.id, canOperate() ? "Phân tích AI" : "Bằng chứng")}${!i.recovered_at && !i.acknowledged_at && canOperate() ? btn("acknowledge", i.id, "Xác nhận") : ""}</div>${i.acknowledged_at ? `<small>${e(i.acknowledged_by)} · ${e(time(i.acknowledged_at))}</small>` : ""}</td></tr>`;
+    })
+    .join("");
+  return `<div class="filters"><label>Thiết bị<select id="incident-device">${deviceOptions(s.incidentDevice, "Tất cả thiết bị")}</select></label><label>Trạng thái sự cố<select id="incident-status">${[
+    ["", "Tất cả trạng thái"],
+    ["open", "Đang mở"],
+    ["unacknowledged", "Chưa xác nhận"],
+    ["acknowledged", "Đã xác nhận, chưa phục hồi"],
+    ["recovered", "Đã phục hồi"],
+  ]
+    .map(
+      ([v, t]) =>
+        `<option value="${v}" ${s.incidentStatus === v ? "selected" : ""}>${t}</option>`,
+    )
+    .join(
+      "",
+    )}</select></label></div>${panel("Theo dõi sự cố", `Hiển thị ${rows.length} / ${s.incidents.length} sự cố gần nhất · ${tooltip("incident", "Sự cố được mở sau 3 phép đo thất bại liên tiếp, phục hồi sau 2 phép đo thành công. Xác nhận chỉ ghi nhận người đã tiếp nhận.")}`, body ? table(["Sự cố", "Thiết bị", "Mức độ", "Trạng thái", "Thời gian", "Thao tác"], body, "Tối đa 500 sự cố gần nhất. Xác nhận sự cố không có nghĩa là sự cố đã phục hồi.") : empty(s.incidents.length ? "Không có sự cố phù hợp" : "Chưa ghi nhận sự cố", s.incidents.length ? "Thử thay đổi bộ lọc thiết bị hoặc trạng thái." : "Sự cố sẽ xuất hiện khi hệ thống ghi nhận đủ số phép đo thất bại."))}`;
+}
+
+export function notificationsView() {
+  const body = s.notifications
+    .map(
+      (n) =>
+        `<tr><td>#${n.id}</td><td><button class="link-button" data-action="incident" data-id="${n.incident_id}">Sự cố #${n.incident_id}</button></td><td>${e(n.event === "opened" ? "Phát sinh sự cố" : n.event === "recovered" ? "Đã phục hồi" : n.event)}</td><td>${e(n.channel)}</td><td>${badge(n.status)}</td><td>${n.attempts}</td><td>${e(time(n.created_at))}</td><td>${e(time(n.sent_at))}</td></tr>`,
+    )
+    .join("");
+  return `<div class="notice info">Thông báo được gửi theo cấu hình backend. Hệ thống chỉ tạo bản ghi Telegram khi bot token và chat ID đã được cấu hình; giao diện không tự gửi lại thông báo.</div>${panel("Nhật ký thông báo", "Trạng thái giao nhận thực tế từ PostgreSQL.", body ? table(["ID", "Sự cố", "Sự kiện", "Kênh", "Trạng thái", "Số lần thử", "Tạo lúc", "Gửi lúc"], body, "Tối đa 500 bản ghi gần nhất.") : empty("Chưa có thông báo", "Kiểm tra cấu hình Telegram ở backend. Thông báo được ghi nhận khi sự cố phát sinh hoặc phục hồi."))}`;
+}
+
+function evidenceBody() {
+  const data = s.evidence;
+  if (!data)
+    return empty(
+      "Chọn thiết bị hoặc một sự cố",
+      "Mở từ trang Sự cố để giữ ngữ cảnh, hoặc chọn một thiết bị phía trên.",
+    );
+  const ev = data.evidence,
+    checks = ev.checks || [],
+    assessment = data.assessment;
+  const last = checks[0];
+  return `<div class="panel-body"><div class="info-grid"><div class="info-cell"><small>Trạng thái đo gần nhất</small><strong>${badge(ev.measured_status)}</strong></div><div class="info-cell"><small>Lần đo gần nhất</small><strong style="font-size:12px">${e(time(last?.at))}</strong></div><div class="info-cell"><small>Dịch vụ</small><strong>${e(ev.service_type.toUpperCase())}</strong></div></div><div class="evidence-sections"><section><h3>Kết quả đã đo</h3>${last ? `<ul><li>${last.ok ? "Phép kiểm tra thành công" : "Phép kiểm tra thất bại"} tại ${e(time(last.at))}.</li><li>Độ trễ: ${last.latency_ms == null ? "chưa có" : number(last.latency_ms) + " ms"}.</li>${last.http_status != null ? `<li>Mã phản hồi HTTP: ${last.http_status}.</li>` : ""}${last.error_code ? `<li>Mã lỗi: <span class="mono">${e(last.error_code)}</span>.</li>` : ""}${last.cert_expires_at ? `<li>Chứng chỉ TLS hết hạn: ${e(time(last.cert_expires_at))}.</li>` : ""}</ul>` : "<p>Chưa có kết quả đo. Chờ worker hoặc chạy kiểm tra khi đủ quyền.</p>"}</section><section><h3>Giả thuyết &amp; dữ liệu còn thiếu</h3><p>Phép đo khả dụng chưa đủ để xác định nguyên nhân gốc. Cần đối chiếu cấu hình, đường truyền và dịch vụ liên quan.</p><p>${assessment.hypotheses?.length ? "Có giả thuyết cần được kiểm chứng thêm." : "Chưa có giả thuyết được xác nhận."}</p><p>AI chỉ đưa gợi ý; không tự thay đổi cấu hình mạng.</p></section></div>${checks.length ? `<div style="margin-top:20px">${table(["Thời điểm đo", "Kết quả", "Độ trễ (ms)", "HTTP", "Mã lỗi"], checks.map((c) => `<tr><td>${e(time(c.at))}</td><td>${badge(c.ok ? "online" : "offline")}</td><td>${c.latency_ms == null ? "—" : number(c.latency_ms)}</td><td>${e(c.http_status ?? "—")}</td><td class="mono">${e(c.error_code || "—")}</td></tr>`).join(""))}</div>` : ""}<details><summary>Dữ liệu kỹ thuật đã lọc (JSON)</summary><pre>${e(JSON.stringify(data, null, 2))}</pre></details><div class="ai-toolbar"><p>Chỉ bằng chứng đo đã lọc được gửi tới Gemini; không gửi host/IP hoặc log thô.</p>${canOperate() ? `<button class="button primary" data-action="diagnose" ${s.aiBusy ? "disabled" : ""}>${s.aiBusy ? "Đang phân tích…" : "✧ Phân tích bằng AI"}</button>${s.aiBusy ? '<button class="button" data-action="cancel-ai">Dừng phân tích</button>' : ""}` : '<span class="status-badge">Viewer · Chỉ đọc bằng chứng</span>'}</div></div><div id="ai-status" class="notice info" role="status" style="margin:0 24px 20px" ${s.aiStatus ? "" : "hidden"}>${e(s.aiStatus)}</div><div id="ai-answer" class="ai-answer" ${s.answer ? "" : "hidden"}>${e(s.answer)}</div>`;
+}
+
+export function aiView() {
+  const d = s.devices.find((d) => String(d.id) === String(s.evidenceDevice));
+  const i = s.incidentContext;
+  const context = i
+    ? `<div class="context"><strong>Ngữ cảnh: Sự cố #${i.id} · ${e(d?.name || "#" + i.device_id)}</strong><br>${e(i.summary)} · Mở lúc ${e(time(i.opened_at))}. Bằng chứng bên dưới là các phép đo gần nhất của thiết bị, có thể sau thời điểm sự cố.</div>`
+    : "";
+  const body = s.evidenceLoading
+    ? '<div class="panel-body" aria-busy="true"><div class="skeleton big"></div><p>Đang thu thập bằng chứng đo…</p></div>'
+    : s.evidenceError
+      ? `<div class="panel-body"><div class="notice error">${e(s.evidenceError)}</div><button class="button" data-action="retry-evidence">Tải lại bằng chứng</button></div>`
+      : evidenceBody();
+  return `<div class="filters"><label>Thiết bị cần phân tích<select id="ai-device" ${s.aiBusy ? "disabled" : ""}>${deviceOptions(s.evidenceDevice)}</select></label></div>${context}${panel("Không gian chẩn đoán", "Bằng chứng trước · Nhận định sau · Không tự động sửa cấu hình", body, tooltip("evidence", "Bằng chứng là kết quả kiểm tra đã lưu. AI có thể sai; cần phân biệt dữ kiện, giả thuyết và thông tin còn thiếu."))}`;
+}

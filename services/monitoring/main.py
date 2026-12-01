@@ -20,6 +20,7 @@ import httpx
 from services.monitoring.schemas import DeviceInput
 from services.monitoring.repository import add_device, save_check, serialize_device, serialize_check
 from services.monitoring.probe import probe
+from services.frontend.portal_routes import install_portal, portal_html
 
 
 def build_diagnosis_prompt(evidence: dict, assessment: dict) -> str:
@@ -43,6 +44,7 @@ def create_app(engine=None):
     if monitor_mode not in ("production", "lab"):
         raise RuntimeError("MONITOR_MODE must be production or lab")
     app = FastAPI(title="NetOps Monitoring V2", version="2.0")
+    install_portal(app, monitoring=True)
     rate_lock = threading.Lock()
     rate_counts = {}
 
@@ -92,7 +94,11 @@ def create_app(engine=None):
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard():
-        return Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8")
+        return portal_html()
+
+    @app.get("/api/v2/session")
+    def session_info(actor: str = Depends(viewer)):
+        return {"role": actor, "mode": monitor_mode}
 
     @app.get("/api/v2/devices")
     def list_devices(session: Session = Depends(get_session), actor: str = Depends(viewer)):

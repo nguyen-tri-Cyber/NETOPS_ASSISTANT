@@ -1,6 +1,10 @@
-# NetOps Assistant — Case Study & Lab 7.1–7.3 (Chương 7)
+# NetOps Assistant V2 — Cổng quản trị mạng
 
-Hệ thống thực hành học thuật Chương 7 (*Lập trình mạng cho ứng dụng AI và an toàn bảo mật*), triển khai trọn vẹn **Case Study NetOps Assistant** và **Lab 7.1, 7.2, 7.3** trên nhánh `PM_Tri`.
+Cổng quản trị thống nhất trên nhánh `feature/real-monitoring`: Tổng quan, Thiết bị, Giám sát mạng, Sự cố, Trợ lý AI, Thông báo, Báo cáo và Cài đặt. Dữ liệu vận hành lấy từ PostgreSQL qua Monitoring API; không điền dữ liệu mô phỏng. Giao diện tiếng Việt có Light/Dark Mode, responsive và phân quyền Admin/Operator/Viewer.
+
+**Bắt đầu V2:** xem [hướng dẫn triển khai](docs/19_DEPLOYMENT_V2.md) và [hướng dẫn cổng quản trị](docs/23_PORTAL_USER_GUIDE.md). Sau khi cấu hình token và PostgreSQL, chạy `docker compose -f compose.monitoring.yaml up --build -d --wait`, mở `http://127.0.0.1:8010`, kết nối bằng token và thêm thiết bị đầu tiên.
+
+**Chương 7 được giữ riêng trong Lab:** `/lab/chapter7` (Case Study và Lab 7.1–7.3). Chạy V1 bằng các lệnh bên dưới rồi mở `http://127.0.0.1:3000/lab/chapter7`. Cổng `/` của frontend cũng dùng giao diện quản trị V2; cần Monitoring API để xem dữ liệu vận hành. [Báo cáo kiểm thử UI](docs/24_PORTAL_VERIFICATION.md).
 
 > **Tài liệu trung tâm:**
 > - [Hướng dẫn demo & cài đặt chi tiết](docs/10_DEMO_GUIDE.md)
@@ -19,7 +23,7 @@ Yêu cầu: Python 3.12+ (khuyến nghị 3.12/3.13), Node.js (cho `node --test`
 ```powershell
 git clone https://github.com/nguyen-tri-Cyber/NETOPS_ASSISTANT.git
 Set-Location NETOPS_ASSISTANT
-git checkout PM_Tri
+git checkout feature/real-monitoring
 
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
@@ -37,7 +41,7 @@ Chế độ `mock` và `connected` dùng dữ liệu mô phỏng phục vụ tr�
 .venv\Scripts\python.exe scripts/run_demo.py
 ```
 
-Mở trình duyệt tại `http://127.0.0.1:3000`. Trên header góc phải, chip trạng thái hiển thị rõ `Chế độ: MÔ PHỎNG`, phản hồi SSE có nhãn `[MÔ PHỎNG]`. Dừng bằng `Ctrl+C`.
+Mở Lab tại `http://127.0.0.1:3000/lab/chapter7`. Trên header góc phải, chip trạng thái hiển thị rõ `Chế độ: MÔ PHỎNG`, phản hồi SSE có nhãn `[MÔ PHỎNG]`. Dừng bằng `Ctrl+C`.
 
 ---
 
@@ -54,7 +58,7 @@ Mở trình duyệt tại `http://127.0.0.1:3000`. Trên header góc phải, chi
    ```powershell
    .venv\Scripts\python.exe scripts/run_demo.py --mode real
    ```
-3. Mở `http://127.0.0.1:3000`. Chip trạng thái hiển thị `Chế độ: THẬT | FE:ok Agent:ok LLM:ok MCP:ok`. Thử các câu hỏi lab hợp lệ:
+3. Mở `http://127.0.0.1:3000/lab/chapter7`. Chip trạng thái hiển thị `Chế độ: THẬT | FE:ok Agent:ok LLM:ok MCP:ok`. Thử các câu hỏi lab hợp lệ:
    - `Ping 127.0.0.1`
    - `Phân giải DNS localhost`
    - `Kiểm tra cổng 8002 trên 127.0.0.1`

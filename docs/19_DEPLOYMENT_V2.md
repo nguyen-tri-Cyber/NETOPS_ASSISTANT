@@ -1,5 +1,27 @@
 # Chạy NETOPS_ASSISTANT V2
 
+## Cổng quản trị thống nhất
+
+Sau khi cập nhật mã, build lại image để có assets và tuyến `/api/v2/session` mới:
+`docker compose -f compose.monitoring.yaml up --build -d --wait`.
+Cổng quản trị mở tại `http://127.0.0.1:8010`; nhập token tương ứng vai trò.
+Không cần migration database mới. Hướng dẫn thao tác tại [Portal User Guide](23_PORTAL_USER_GUIDE.md).
+
+Để dùng cả V1 Lab và V2 trong cùng Compose project/network:
+
+```powershell
+docker compose -f compose.yaml -f compose.monitoring.yaml up --build -d --wait
+```
+
+Frontend `:3000` proxy V2 tới `http://monitor-api:8010`; monitoring `:8010` proxy V1 Lab
+tới `http://frontend:3000`. Hai cổng phục vụ cùng UI quản trị. Khi chỉ chạy stack monitoring,
+quản trị và bằng chứng vẫn hoạt động; V1 Lab cần frontend và các dịch vụ V1 tương ứng.
+Chương 7 nằm ở `/lab/chapter7`, tài liệu ở `/lab/guide`.
+
+Chạy Python riêng: đặt `MONITOR_BASE_URL` trên frontend (mặc định `http://127.0.0.1:8010`),
+và `FRONTEND_BASE_URL` trên monitoring (mặc định `http://127.0.0.1:3000`). Dùng cổng tùy chỉnh
+của bạn nếu đã đổi port. Hai biến này chỉ là địa chỉ upstream, không chứa token.
+
 ## Cập nhật lab local Phase 5
 
 Tạo `infra/tls_demo/certs/` bằng `.venv\Scripts\python.exe infra/tls_demo/generate_certs.py --quiet` trước khi chạy Compose; thư mục này bị Git ignore và chứa private key lab. Tạo file `.env.v2.local` (bị Git ignore) với 6 giá trị ngẫu nhiên riêng: `MONITOR_DB_PASSWORD`, `MONITOR_ADMIN_TOKEN`, `MONITOR_OPERATOR_TOKEN`, `MONITOR_VIEWER_TOKEN`, `MONITOR_MCP_TOKEN`, `LAB_DB_PASSWORD`. Không dùng credential thật của tổ chức trong lab. Nếu máy đã có stack dùng subnet 172.30.44/45, đặt `MONITOR_SUBNET=172.30.54.0/24`, `LAB_SUBNET=172.30.55.0/24`, `MONITOR_ALLOWED_NETWORKS=127.0.0.1/32,::1/128,172.30.54.0/24,172.30.55.0/24`, `MONITOR_HOST_PORT=18010` trong file riêng; chọn dải chưa trùng mạng hiện có.

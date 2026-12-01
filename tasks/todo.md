@@ -11,6 +11,16 @@
 - [x] README, Architecture, API Contract, Demo/Q&A và bảng Case Study/Lab/Acceptance đồng bộ với bằng chứng thực tế.
   Xác nhận: sửa liên kết hỏng, ghi rõ thiếu tệp ảnh gốc `docs/chuong7_assets/hinh_7_1.png`, `hinh_7_2.png`.
 
+## Cổng quản trị V2 trên `feature/real-monitoring`
+
+- [x] Đặc tả và kế hoạch: `docs/22_PORTAL_UX_SPEC.md`, `tasks/plan.md`.
+- [x] Portal chung frontend/monitoring; tám trang sidebar; Lab riêng.
+- [x] Responsive, Light/Dark, onboarding, loading/empty/error/offline, tooltip và dialog.
+- [x] Dữ liệu API/DB hiện tại, polling, CRUD, history/chart, filter, sự cố/AI/bằng chứng, thông báo/CSV.
+- [x] RBAC backend session; token trong bộ nhớ; bảo vệ output, CSV, proxy và request race.
+- [x] Python/JS/E2E PostgreSQL; axe tám trang hai theme; desktop/mobile và keyboard.
+- [x] Hướng dẫn triển khai/sử dụng, hợp đồng API và báo cáo kiểm thử cập nhật.
+
 ## Phần Chương 7 đã kiểm chứng trên nhánh `PM_Tri`
 
 - [x] G1: `/api/v1/status` health/mode badge, hiển thị `read_log`, tokens/TTFT/latency/chi phí thật và cảnh báo bảo mật trên UI.

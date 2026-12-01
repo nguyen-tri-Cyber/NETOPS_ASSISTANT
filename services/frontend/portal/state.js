@@ -1,0 +1,102 @@
+export const state = {
+  token: "",
+  role: null,
+  mode: null,
+  connected: false,
+  busy: false,
+  loaded: false,
+  updated: null,
+  devices: [],
+  incidents: [],
+  notifications: [],
+  audit: [],
+  auditError: "",
+  page: "overview",
+  query: "",
+  deviceStatus: "",
+  incidentStatus: "",
+  incidentDevice: "",
+  selected: "",
+  hours: 24,
+  checks: [],
+  metrics: [],
+  historyError: "",
+  historyLoading: false,
+  evidence: null,
+  evidenceDevice: null,
+  evidenceLoading: false,
+  evidenceError: "",
+  incidentContext: null,
+  answer: "",
+  aiStatus: "",
+  aiBusy: false,
+  refreshSeconds: 30,
+};
+export const canOperate = () =>
+  state.connected && ["admin", "operator"].includes(state.role);
+export const canAdmin = () => state.connected && state.role === "admin";
+
+export class APIError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+const messages = {
+  401: "Token không hợp lệ hoặc đã hết hiệu lực. Hãy kết nối lại.",
+  403: "Không đủ quyền, hoặc thiết bị chưa được cấp phép / ngoài dải mạng cho phép.",
+  404: "Không tìm thấy dữ liệu. Thiết bị hoặc sự cố có thể đã bị xóa.",
+  409: "Tên thiết bị đã tồn tại. Hãy chọn một tên khác.",
+  422: "Dữ liệu chưa hợp lệ. Kiểm tra tên, địa chỉ, cổng, đường dẫn và chu kỳ đo.",
+  429: "Đã vượt giới hạn yêu cầu. Chờ một phút rồi thử lại hoặc tăng chu kỳ cập nhật.",
+  500: "Backend gặp lỗi xử lý. Dữ liệu đang hiển thị có thể đã cũ.",
+  502: "Không kết nối được backend. Kiểm tra dịch vụ Monitoring API.",
+  503: "Backend chưa sẵn sàng. Kiểm tra Monitoring API, PostgreSQL và cấu hình token.",
+};
+export async function request(path, options = {}) {
+  let response;
+  try {
+    response = await fetch("/api/v2" + path, {
+      ...options,
+      cache: "no-store",
+      signal: options.signal || AbortSignal.timeout(15000),
+      headers: {
+        Authorization: "Bearer " + state.token,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...options.headers,
+      },
+    });
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    throw new APIError(
+      0,
+      "Mất kết nối backend hoặc yêu cầu hết thời gian chờ. Kiểm tra mạng rồi thử lại.",
+    );
+  }
+  if (!response.ok)
+    throw new APIError(
+      response.status,
+      messages[response.status] ||
+        `Yêu cầu không thành công (HTTP ${response.status}).`,
+    );
+  if (options.stream) return response;
+  if (response.status === 204) return null;
+  try {
+    return await response.json();
+  } catch {
+    throw new APIError(
+      0,
+      "Backend trả về dữ liệu không hợp lệ hoặc phản hồi bị gián đoạn. Hãy thử lại.",
+    );
+  }
+}
+
+export async function requestList(path) {
+  const rows = await request(path);
+  if (!Array.isArray(rows))
+    throw new APIError(
+      0,
+      "Backend trả về danh sách không hợp lệ. Hãy thử đồng bộ lại.",
+    );
+  return rows;
+}

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>NetOps Assistant · Cổng quản trị mạng</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d766e'/%3E%3Cpath d='M5 17h6l3-8 5 15 3-7h5' stroke='white' fill='none' stroke-width='2'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/portal-assets/portal.css" />
+    <script type="module" src="/portal-assets/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Đến nội dung chính</a>
+    <div id="app-shell">
+      <aside id="sidebar" aria-label="Thanh điều hướng">
+        <a class="brand" href="#overview"
+          ><span class="brand-mark" aria-hidden="true">N<span>·</span></span
+          ><span>NetOps<span class="brand-sub">ASSISTANT / V2</span></span></a
+        >
+        <p class="nav-label">KHÔNG GIAN QUẢN TRỊ</p>
+        <nav id="navigation" aria-label="Điều hướng chính"></nav>
+        <div class="sidebar-bottom">
+          <a class="lab-link" href="#lab"
+            ><span aria-hidden="true">⌘</span> Lab · Chương 7
+            <span aria-hidden="true">↗</span></a
+          >
+          <div class="sidebar-note">
+            Giám sát từ dữ liệu đo<br /><span>PostgreSQL · Monitoring API</span>
+          </div>
+        </div>
+      </aside>
+      <div class="workspace">
+        <header class="topbar">
+          <div class="top-left">
+            <button
+              id="menu-toggle"
+              class="icon-button mobile-menu"
+              aria-label="Mở điều hướng"
+              aria-expanded="false"
+              aria-controls="sidebar"
+            >
+              ☰</button
+            ><span class="breadcrumb"
+              >Không gian làm việc <span>/</span>
+              <strong id="breadcrumb">Tổng quan</strong></span
+            >
+          </div>
+          <div class="top-actions">
+            <span id="connection" class="connection">Chưa kết nối</span
+            ><button
+              id="theme-toggle"
+              class="icon-button"
+              aria-label="Chuyển giao diện tối"
+              title="Chuyển giao diện sáng / tối"
+            >
+              ◐</button
+            ><button id="connect-button" class="button small">Kết nối</button
+            ><span id="role-chip" class="avatar" hidden></span>
+          </div>
+        </header>
+        <main id="content" tabindex="-1">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">TRUNG TÂM ĐIỀU HÀNH MẠNG</p>
+              <h1 id="page-title">Tổng quan</h1>
+              <p id="page-description" class="muted">
+                Nắm bắt sức khỏe mạng và những việc cần ưu tiên.
+              </p>
+            </div>
+            <div class="heading-actions">
+              <span id="updated-at" class="muted">Chưa đồng bộ</span
+              ><button id="refresh" class="button" disabled>↻ Làm mới</button
+              ><button id="add-device" class="button primary" hidden>
+                ＋ Thêm thiết bị
+              </button>
+            </div>
+          </div>
+          <div id="global-message" class="notice" role="alert" hidden></div>
+          <div id="view" aria-live="polite"></div>
+          <footer>
+            NETOPS ASSISTANT V2
+            <span>Quyết định dựa trên bằng chứng đo thực tế.</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+    <div id="toast" role="status" class="toast" hidden></div>
+  </body>
+</html>

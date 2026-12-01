@@ -20,3 +20,14 @@ Base URL local: `http://127.0.0.1:8010`. Tất cả `/api/v2/*` yêu cầu `Auth
 MCP V2: `http://monitor-mcp:8011/mcp` chỉ trong Docker network, Bearer `MONITOR_MCP_TOKEN`. Tools: `list_devices()`, `get_metrics(device_id,limit)`, `get_incident_history(device_id)`, `get_http_status(device_id)`, `get_tls_certificate(device_id)`. Chúng chỉ đọc DB, yêu cầu device đang enabled+authorized và không thực hiện network probe hay thay cấu hình.
 
 V1 `/api/v1/chat`, `/v1/plan`, `/v1/answer` và MCP Lab 7.2 không đổi. V2 không nhận định lượng packet loss từ V1/fixture.
+## Bổ sung cổng quản trị
+
+`GET /api/v2/session` yêu cầu Bearer token hợp lệ (ít nhất Viewer), trả
+`{"role":"admin|operator|viewer","mode":"production|lab"}`. Vai trò được backend xác minh;
+không nhận vai trò tự khai từ client. Áp dụng cùng rate limit và lỗi 401/503 hiện có.
+
+Frontend hỗ trợ proxy cùng origin `/api/v2/*` tới `MONITOR_BASE_URL` cố định,
+giữ method/status/query/body/Authorization và SSE; không chuyển cookie, không theo redirect.
+Backend không kết nối được trả 503 với thông báo không chứa hostname nội bộ/secret.
+Monitoring tiếp tục phục vụ API V2 trực tiếp; V1 Lab qua upstream `FRONTEND_BASE_URL`.
+`/` là portal chung, `/lab/chapter7` là giao diện thực hành V1, `/lab/guide` là tài liệu.

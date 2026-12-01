@@ -62,6 +62,7 @@ services:
         condition: service_healthy
     environment:
       FRONTEND_MODE: ${NETOPS_MODE:-connected}
+      MONITOR_BASE_URL: http://monitor-api:8010
       AGENT_BASE_URL: http://agent:8000
       LLM_BASE_URL: http://llm:8001
       TOOLS_BASE_URL: http://tools:8002

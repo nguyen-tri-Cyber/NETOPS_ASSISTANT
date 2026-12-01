@@ -13,6 +13,7 @@ from shared.contracts import ChatRequest, PlanRequest, AnswerRequest, SSE_HEADER
 from shared.mock_stream import local_events as original_local_events
 from shared.fixtures import TOOLS, plan, call_tool, answer, HOST
 from shared.config import read_mode
+from services.frontend.portal_routes import install_portal, portal_html
 
 app = FastAPI(title="NetOps Assistant - Intelligent Network Operations AI", version=VERSION)
 STATIC_DIR = Path(__file__).parent / "static"
@@ -23,6 +24,7 @@ AGENT_URL = os.getenv("AGENT_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 LLM_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
 TOOLS_URL = os.getenv("TOOLS_BASE_URL", "http://127.0.0.1:8002").rstrip("/")
 ALLOWED = [t["name"] for t in TOOLS]
+install_portal(app)
 
 async def realistic_streaming_events(req: ChatRequest):
     """Generates realistic step-by-step tool executions and streaming AI response."""
@@ -143,7 +145,7 @@ async def service_status():
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    return Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+    return portal_html()
 
 @app.post("/api/v1/chat")
 async def chat(req: ChatRequest, request: Request):
