@@ -25,6 +25,8 @@ def save_check(session, device: Device, result):
         session.add(Metric(device_id=device.id, measured_at=checked, name="latency", value=result.latency_ms, unit="ms"))
     device.status = "online" if result.ok else "offline"
     device.next_check_at = checked + timedelta(seconds=device.interval_seconds)
+    from services.monitoring.incidents import process_check
+    process_check(session, device, check)
     session.commit()
     return check
 

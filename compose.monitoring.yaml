@@ -24,7 +24,7 @@ services:
     environment:
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
       MONITOR_ADMIN_TOKEN: ${MONITOR_ADMIN_TOKEN:?Set MONITOR_ADMIN_TOKEN}
-      ALLOWED_NETWORKS: ${ALLOWED_NETWORKS:-127.0.0.1/32,::1/128}
+      ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-127.0.0.1/32,::1/128,172.30.44.0/24}
     depends_on:
       monitor-db:
         condition: service_healthy
@@ -39,8 +39,22 @@ services:
     command: ["python", "-m", "services.monitoring.worker"]
     environment:
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
-      ALLOWED_NETWORKS: ${ALLOWED_NETWORKS:-127.0.0.1/32,::1/128}
+      ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-127.0.0.1/32,::1/128,172.30.44.0/24}
       MONITOR_CONCURRENCY: ${MONITOR_CONCURRENCY:-8}
+    depends_on:
+      monitor-api:
+        condition: service_started
+    networks: [monitor-internal]
+
+  monitor-notify:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    command: ["python", "-m", "services.monitoring.notify"]
+    environment:
+      MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     depends_on:
       monitor-api:
         condition: service_started
@@ -51,3 +65,6 @@ volumes:
 
 networks:
   monitor-internal:
+    ipam:
+      config:
+        - subnet: 172.30.44.0/24

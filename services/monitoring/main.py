@@ -3,11 +3,14 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi.responses import HTMLResponse
+from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from services.monitoring.db import make_engine, make_session_factory
-from services.monitoring.models import Device, CheckResult, Metric, AuditLog
+from services.monitoring.models import Device, CheckResult, Metric, AuditLog, Incident, Notification, utcnow
+from services.monitoring.incidents import serialize_incident
 from services.monitoring.schemas import DeviceInput
 from services.monitoring.repository import add_device, save_check, serialize_device, serialize_check
 from services.monitoring.probe import probe
@@ -33,6 +36,10 @@ def create_app(engine=None):
     @app.get("/health")
     def health():
         return {"status": "ok", "service": "monitoring", "mode": "real"}
+
+    @app.get("/", response_class=HTMLResponse)
+    def dashboard():
+        return Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8")
 
     @app.get("/api/v2/devices")
     def list_devices(session: Session = Depends(get_session), actor: str = Depends(admin)):
@@ -111,6 +118,38 @@ def create_app(engine=None):
                                .order_by(Metric.id.desc()).limit(limit)).all()
         return [{"id": x.id, "device_id": x.device_id, "measured_at": x.measured_at,
                  "name": x.name, "value": x.value, "unit": x.unit} for x in rows]
+
+    @app.get("/api/v2/incidents")
+    def list_incidents(open_only: bool = False, limit: int = 100,
+                       session: Session = Depends(get_session), actor: str = Depends(admin)):
+        if not 1 <= limit <= 500:
+            raise HTTPException(422, "limit must be 1..500")
+        query = select(Incident)
+        if open_only:
+            query = query.where(Incident.recovered_at.is_(None))
+        return [serialize_incident(x) for x in session.scalars(query.order_by(Incident.id.desc()).limit(limit)).all()]
+
+    @app.post("/api/v2/incidents/{incident_id}/acknowledge")
+    def acknowledge(incident_id: int, session: Session = Depends(get_session), actor: str = Depends(admin)):
+        incident = session.get(Incident, incident_id)
+        if not incident:
+            raise HTTPException(404, "Incident not found")
+        if incident.acknowledged_at is None:
+            incident.acknowledged_at = utcnow()
+            incident.acknowledged_by = actor
+            session.add(AuditLog(actor=actor, action="incident.acknowledge", object_type="incident",
+                                 object_id=incident_id, detail={}))
+            session.commit()
+        return serialize_incident(incident)
+
+    @app.get("/api/v2/notifications")
+    def list_notifications(limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(admin)):
+        if not 1 <= limit <= 500:
+            raise HTTPException(422, "limit must be 1..500")
+        rows = session.scalars(select(Notification).order_by(Notification.id.desc()).limit(limit)).all()
+        return [{"id": x.id, "incident_id": x.incident_id, "event": x.event, "channel": x.channel,
+                 "status": x.status, "attempts": x.attempts, "created_at": x.created_at, "sent_at": x.sent_at}
+                for x in rows]
 
     return app
 

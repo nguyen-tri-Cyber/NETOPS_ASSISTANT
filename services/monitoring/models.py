@@ -1,6 +1,6 @@
 """Persistent V2 entities. Timestamps are UTC."""
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from services.monitoring.db import Base
 
@@ -61,6 +61,10 @@ class Incident(Base):
     failure_count: Mapped[int] = mapped_column(Integer, default=0)
     recovery_count: Mapped[int] = mapped_column(Integer, default=0)
     summary: Mapped[str] = mapped_column(String(240))
+
+
+Index("uq_open_incident_per_device", Incident.device_id, unique=True,
+      postgresql_where=Incident.recovered_at.is_(None), sqlite_where=Incident.recovered_at.is_(None))
 
 
 class Notification(Base):

@@ -86,3 +86,58 @@ def test_worker_persists_real_tcp_result(monkeypatch):
         assert asyncio.run(run_once(sessions)) == []
     finally:
         server.close()
+
+
+def test_incident_opens_after_three_real_failures_and_recovers_after_two_successes(monkeypatch):
+    api, engine = client(monkeypatch)
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    listener.close()
+    data = {"name": "Fault lab", "host": "127.0.0.1", "service_type": "tcp", "port": port, "authorized": True}
+    did = api.post("/api/v2/devices", json=data, headers=headers()).json()["id"]
+    for _ in range(2):
+        assert api.post(f"/api/v2/devices/{did}/check", headers=headers()).json()["ok"] is False
+    assert api.get("/api/v2/incidents", headers=headers()).json() == []
+    api.post(f"/api/v2/devices/{did}/check", headers=headers())
+    incidents = api.get("/api/v2/incidents", headers=headers()).json()
+    assert len(incidents) == 1 and incidents[0]["recovered_at"] is None
+    iid = incidents[0]["id"]
+    assert api.post(f"/api/v2/incidents/{iid}/acknowledge", headers=headers()).json()["acknowledged_by"] == "admin"
+    server = socket.socket()
+    server.bind(("127.0.0.1", port))
+    server.listen(5)
+    try:
+        for _ in range(2):
+            assert api.post(f"/api/v2/devices/{did}/check", headers=headers()).json()["ok"] is True
+        assert api.get("/api/v2/incidents?open_only=true", headers=headers()).json() == []
+        assert api.get("/api/v2/incidents", headers=headers()).json()[0]["recovered_at"] is not None
+    finally:
+        server.close()
+
+
+def test_telegram_notification_is_queued_once_and_sent_with_mock_transport(monkeypatch):
+    import asyncio
+    import httpx
+    from services.monitoring.db import make_session_factory
+    from services.monitoring.notify import send_pending
+    api, engine = client(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-only-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "test-chat")
+    data = {"name": "Alert lab", "host": "127.0.0.1", "service_type": "tcp", "port": 1, "authorized": True}
+    did = api.post("/api/v2/devices", json=data, headers=headers()).json()["id"]
+    for _ in range(4):
+        api.post(f"/api/v2/devices/{did}/check", headers=headers())
+    assert len(api.get("/api/v2/notifications", headers=headers()).json()) == 1
+    seen = []
+    def responder(request):
+        seen.append(request)
+        return httpx.Response(200, json={"ok": True})
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as client:
+            sessions = make_session_factory(engine)
+            assert await send_pending(sessions, client) == 1
+            assert await send_pending(sessions, client) == 0
+    asyncio.run(run())
+    assert len(seen) == 1
+    assert api.get("/api/v2/notifications", headers=headers()).json()[0]["status"] == "sent"
