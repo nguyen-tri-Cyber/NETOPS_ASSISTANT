@@ -50,6 +50,24 @@ test(
         await context.request.get(base + "/api/v2/session")
       ).json();
       csrf = session.csrf_token;
+      await page.locator('#navigation a[href="#ai"]').click();
+      await page.locator("#chat-question").fill("hi");
+      await page.locator("#chat-form button[type=submit]").click();
+      await page.waitForFunction(
+        () =>
+          document
+            .getElementById("ai-status")
+            ?.textContent.includes("Phân tích hoàn tất"),
+        null,
+        { timeout: 60000 },
+      );
+      const greeting = await page.locator("#ai-answer").innerText();
+      assert.ok(greeting.length < 300, "Greeting should remain concise");
+      assert.doesNotMatch(
+        greeting,
+        /Dữ kiện đã đo|Giả thuyết|Dữ liệu thiếu|\*\*/,
+      );
+      assert.equal(await page.locator("#ai-tools .tool-card").count(), 0);
       const created = await context.request.post(base + "/api/v2/devices", {
         headers: { "X-CSRF-Token": csrf },
         data: {

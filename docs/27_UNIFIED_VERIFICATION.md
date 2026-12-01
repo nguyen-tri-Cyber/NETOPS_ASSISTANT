@@ -60,3 +60,11 @@ xin quyền áp dụng cho stack hiện hữu.
 Topology chưa có nguồn liên kết vật lý; CPU/bandwidth không có collector thì không hiển thị.
 MCP read_log chỉ bật khi có mapping nguồn thật; không tự dùng nhật ký Lab. Telegram thật
 không được gửi trong đợt kiểm chứng. Axe không thay thế kiểm thử screen reader bởi người dùng.
+
+## Hồi quy hội thoại trợ lý · 02/12/2026
+
+Lời chào ngắn như “hi” được tách khỏi luồng phân tích mạng: không gọi công cụ,
+không liệt kê snapshot PostgreSQL và Gemini trả lời ngắn bằng tiếng Việt.
+Phản hồi kỹ thuật được hiển thị Markdown an toàn; nội dung HTML do model trả về
+được escape trước khi render. Kiểm chứng: 4 test AI, 5 test portal core và
+browser E2E với Gemini thật đều đạt.

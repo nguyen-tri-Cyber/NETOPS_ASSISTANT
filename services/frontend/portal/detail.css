@@ -79,7 +79,7 @@
   padding-left: 18px;
 }
 .ai-answer {
-  white-space: pre-wrap;
+  white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.8;
   font-size: 14px;
@@ -88,6 +88,8 @@
   max-height: 650px;
   overflow: auto;
 }
+.ai-answer p { margin: 0 0 12px; }
+.ai-answer ul, .ai-answer ol { padding-left: 22px; }
 .ai-toolbar {
   display: flex;
   align-items: center;

@@ -108,3 +108,14 @@ test("history filters use actual timestamps and CSV defuses spreadsheet formulas
     "&lt;img onerror=&quot;x&quot;&gt;",
   );
 });
+
+test("AI markdown renders common formatting while escaping untrusted HTML", async () => {
+  const { renderMarkdown } = await load();
+  const html = renderMarkdown(
+    "**Dữ kiện**\n\n- TCP mở\n- <img src=x onerror=alert(1)>",
+  );
+  assert.match(html, /<strong>Dữ kiện<\/strong>/);
+  assert.match(html, /<ul><li>TCP mở<\/li>/);
+  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(html, /<img/);
+});

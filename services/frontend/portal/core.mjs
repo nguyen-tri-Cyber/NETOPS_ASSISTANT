@@ -6,6 +6,27 @@ export const escapeHTML = (value) =>
         c
       ],
   );
+export function renderMarkdown(value) {
+  const inline = (text) =>
+    escapeHTML(text)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
+  return String(value ?? "")
+    .trim()
+    .split(/\n\s*\n/)
+    .filter(Boolean)
+    .map((block) => {
+      const lines = block.split("\n");
+      const heading = lines.length === 1 && lines[0].match(/^#{1,3}\s+(.+)$/);
+      if (heading) return `<h3>${inline(heading[1])}</h3>`;
+      if (lines.every((line) => /^\s*[-*]\s+/.test(line)))
+        return `<ul>${lines.map((line) => `<li>${inline(line.replace(/^\s*[-*]\s+/, ""))}</li>`).join("")}</ul>`;
+      if (lines.every((line) => /^\s*\d+[.)]\s+/.test(line)))
+        return `<ol>${lines.map((line) => `<li>${inline(line.replace(/^\s*\d+[.)]\s+/, ""))}</li>`).join("")}</ol>`;
+      return `<p>${lines.map(inline).join("<br>")}</p>`;
+    })
+    .join("");
+}
 export const formatTime = (value) =>
   value ? new Date(value).toLocaleString("vi-VN") : "Chưa có";
 export const number = (value) =>

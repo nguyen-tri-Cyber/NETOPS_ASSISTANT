@@ -1,5 +1,5 @@
 import { state as s, request, requestList } from "./state.js";
-import { SSEParser } from "./core.mjs";
+import { SSEParser, renderMarkdown } from "./core.mjs";
 import { toolCards, usageView } from "./chat-view.js";
 
 let historyVersion = 0,
@@ -152,7 +152,7 @@ export async function diagnose(render, question = null) {
       const answer = document.getElementById("ai-answer"),
         status = document.getElementById("ai-status");
       if (answer) {
-        answer.textContent = s.answer;
+        answer.innerHTML = renderMarkdown(s.answer);
         answer.hidden = !s.answer;
       }
       if (status) {
