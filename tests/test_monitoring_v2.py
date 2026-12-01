@@ -163,3 +163,55 @@ def test_notification_failure_never_marks_sent(monkeypatch):
     asyncio.run(run())
     note = api.get("/api/v2/notifications", headers=headers()).json()[0]
     assert note["status"] == "failed" and note["attempts"] == 1 and note["sent_at"] is None
+
+
+def test_ai_evidence_is_measured_redacted_and_gateway_failure_is_explicit(monkeypatch):
+    api, engine = client(monkeypatch)
+    data = {"name": "Private hostname", "host": "127.0.0.1", "service_type": "tcp", "port": 1, "authorized": True}
+    did = api.post("/api/v2/devices", json=data, headers=headers()).json()["id"]
+    api.post(f"/api/v2/devices/{did}/check", headers=headers())
+    evidence = api.get(f"/api/v2/devices/{did}/evidence", headers=headers()).json()
+    assert evidence["evidence"]["checks"][0]["ok"] is False
+    assert evidence["assessment"]["confirmed"] and evidence["assessment"]["missing"]
+    assert "127.0.0.1" not in str(evidence) and "Private hostname" not in str(evidence)
+    monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:1")
+    response = api.post(f"/api/v2/devices/{did}/diagnose", headers=headers())
+    assert "LLM_UNAVAILABLE" in response.text and '"status":"error"' in response.text
+    assert "simulated" not in response.text
+
+
+def test_mcp_tools_read_only_and_reject_unauthorized_device(monkeypatch):
+    import asyncio
+    from services.monitoring.db import make_session_factory
+    from services.monitoring.mcp_server import create_server
+    api, engine = client(monkeypatch)
+    allowed = {"name": "Allowed", "host": "127.0.0.1", "service_type": "tcp", "port": 1, "authorized": True}
+    blocked = {**allowed, "name": "Blocked", "authorized": False}
+    did = api.post("/api/v2/devices", json=allowed, headers=headers()).json()["id"]
+    bid = api.post("/api/v2/devices", json=blocked, headers=headers()).json()["id"]
+    server = create_server(make_session_factory(engine))
+    async def run():
+        names = {tool.name for tool in await server.list_tools()}
+        assert names == {"list_devices", "get_metrics", "get_incident_history", "get_http_status", "get_tls_certificate"}
+        result = await server.call_tool("list_devices", {})
+        assert str(did) in result.content[0].text and str(bid) not in result.content[0].text
+        result = await server.call_tool("get_metrics", {"device_id": did})
+        assert result.structured_content["device_id"] == did
+        try:
+            await server.call_tool("get_metrics", {"device_id": bid})
+        except Exception as exc:
+            assert "not authorized" in str(exc)
+            return
+        assert False, "unauthorized device must be rejected"
+    asyncio.run(run())
+
+
+def test_mcp_http_requires_token(monkeypatch, tmp_path):
+    import importlib
+    monkeypatch.setenv("MONITOR_DATABASE_URL", "sqlite:///" + str(tmp_path / "mcp.db"))
+    monkeypatch.setenv("MONITOR_MCP_TOKEN", "mcp-test-token")
+    from services.monitoring import mcp_app
+    importlib.reload(mcp_app)
+    api = TestClient(mcp_app.app)
+    assert api.get("/mcp").status_code == 401
+    assert api.get("/mcp", headers={"Authorization": "Bearer wrong"}).status_code == 401

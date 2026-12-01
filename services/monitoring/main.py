@@ -3,7 +3,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Header, HTTPException, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +11,10 @@ from sqlalchemy.orm import Session
 from services.monitoring.db import make_engine, make_session_factory
 from services.monitoring.models import Device, CheckResult, Metric, AuditLog, Incident, Notification, utcnow
 from services.monitoring.incidents import serialize_incident
+from services.monitoring.evidence import device_evidence, classify_evidence
+from shared.contracts import sse, SSE_HEADERS
+import json
+import httpx
 from services.monitoring.schemas import DeviceInput
 from services.monitoring.repository import add_device, save_check, serialize_device, serialize_check
 from services.monitoring.probe import probe
@@ -150,6 +154,46 @@ def create_app(engine=None):
         return [{"id": x.id, "incident_id": x.incident_id, "event": x.event, "channel": x.channel,
                  "status": x.status, "attempts": x.attempts, "created_at": x.created_at, "sent_at": x.sent_at}
                 for x in rows]
+
+    @app.get("/api/v2/devices/{device_id}/evidence")
+    def get_evidence(device_id: int, session: Session = Depends(get_session), actor: str = Depends(admin)):
+        try:
+            evidence = device_evidence(session, device_id)
+        except ValueError:
+            raise HTTPException(404, "Authorized device not found")
+        return {"evidence": evidence, "assessment": classify_evidence(evidence)}
+
+    @app.post("/api/v2/devices/{device_id}/diagnose")
+    async def diagnose(device_id: int, session: Session = Depends(get_session), actor: str = Depends(admin)):
+        try:
+            evidence = device_evidence(session, device_id)
+        except ValueError:
+            raise HTTPException(404, "Authorized device not found")
+        assessment = classify_evidence(evidence)
+        gateway = os.getenv("LLM_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
+
+        async def events():
+            yield sse("evidence", {"evidence": evidence, "assessment": assessment})
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=3), trust_env=False) as client:
+                    health = await client.get(gateway + "/health", timeout=3)
+                    health.raise_for_status()
+                    if health.json().get("mode") != "gemini":
+                        raise ValueError("Gateway is not in Gemini mode")
+                    prompt = ("Phân tích bằng tiếng Việt. Chỉ các mục assessment.confirmed là sự thật đã đo. "
+                              "Nêu nguyên nhân tiềm năng ở mục giả thuyết, không khẳng định root cause chưa kiểm chứng. "
+                              "Nêu dữ liệu thiếu. Không đề xuất tự sửa cấu hình. Dữ liệu: "
+                              + json.dumps({"assessment": assessment, "evidence": evidence}, ensure_ascii=False))
+                    async with client.stream("POST", gateway + "/v1/answer",
+                                             json={"question": prompt, "results": []}) as response:
+                        response.raise_for_status()
+                        async for chunk in response.aiter_text():
+                            yield chunk
+            except (httpx.HTTPError, ValueError):
+                yield sse("error", {"code": "LLM_UNAVAILABLE", "message": "Gemini unavailable; measured evidence remains available."})
+                yield sse("done", {"status": "error"})
+
+        return StreamingResponse(events(), media_type="text/event-stream", headers=SSE_HEADERS)
 
     return app
 
