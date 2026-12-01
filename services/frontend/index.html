@@ -1,17 +1,141 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NetOps Assistant | Starter</title><style>
-:root{color-scheme:light;--ink:#183044;--muted:#5b7081;--line:#dbe4eb;--brand:#126d77}*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f5f8fa;color:var(--ink)}main{max-width:850px;margin:auto;padding:32px 20px}h1{font-size:29px;margin:0 0 8px}p{line-height:1.6}.eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;color:var(--brand)}.notice{padding:12px;background:#eef7f7;border:1px solid #c2e2df;border-radius:9px;color:#285c62}section{background:white;border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:16px}textarea{width:100%;min-height:80px;resize:vertical;border:1px solid #afc2ce;border-radius:8px;padding:12px;font:inherit}button{border:0;border-radius:7px;background:var(--brand);color:white;padding:10px 15px;font:inherit;cursor:pointer}button.secondary{background:#eaf0f4;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;gap:8px;align-items:center;margin-top:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;color:#41576b}#answer{white-space:pre-wrap;line-height:1.7}h2{font-size:17px;margin:0 0 12px}small{color:var(--muted)}
-</style></head><body><main><div class="eyebrow">NETOPS ASSISTANT / STARTER V0.1</div><h1>Trợ lý vận hành mạng</h1><p>Khung tham khảo cho 5 nhóm phát triển.</p><div class="notice">Chế độ mô phỏng: không gọi mô hình AI thật và không truy cập thiết bị mạng thật.</div><section><form id="form"><label for="question"><strong>Câu hỏi kiểm thử</strong></label><textarea id="question" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea><div class="actions"><button id="send">Gửi yêu cầu</button><button type="button" id="cancel" class="secondary" disabled>Hủy</button><small id="state" role="status">Sẵn sàng</small></div></form></section><section><h2>Kết quả công cụ mô phỏng</h2><pre id="tools">Chưa có kết quả.</pre></section><section><h2>Phản hồi theo luồng</h2><div id="answer" aria-live="polite">Chưa có phản hồi.</div></section></main><script>
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetOps Assistant — Trợ lý AI Chẩn đoán & Vận hành Mạng</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Modular Component Stylesheets (< 300 lines each) -->
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div class="header-left">
+      <a class="brand-logo" onclick="resetChat()">
+        <div class="brand-icon-box">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+        </div>
+        <span class="brand-text">NetOps Assistant</span>
+      </a>
+      <span class="breadcrumb-sep">&rsaquo;</span>
+      <span class="breadcrumb-text">Chẩn đoán sự cố mạng &bull; AI Agent</span>
+    </div>
+
+    <div class="header-right">
+      <div class="status-chip">
+        <span class="dot" id="status-indicator"></span>
+        <span id="state">Sẵn sàng</span>
+      </div>
+
+      <button type="button" class="btn-icon" onclick="toggleTheme()" title="Chuyển chế độ Sáng / Tối">
+        <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+
+      <button type="button" class="btn-icon" onclick="resetChat()" title="Phiên chẩn đoán mới">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="1 4 1 10 7 10"></polyline>
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Sub-Header Navigation Tabs -->
+  <div class="subnav">
+    <div class="nav-tab active" id="tab-btn-overview" onclick="switchVisualTab('overview')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+      Tổng quan chẩn đoán
+    </div>
+    <div class="nav-tab" id="tab-btn-topology" onclick="switchVisualTab('topology')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="2" x2="12" y2="22"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+      Sơ đồ định tuyến mạng (Topology)
+    </div>
+    <div class="nav-tab" id="tab-btn-telemetry" onclick="switchVisualTab('telemetry')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+      Dữ liệu đo đạc (Telemetry & RTT)
+    </div>
+  </div>
+
+  <!-- Main Scrollable Content Area -->
+  <main id="main-scroll">
+    <div class="content-box" id="content-box">
+
+      <!-- Hero Section with 3 Views Matching the Subnav -->
+      <div id="hero-section">
+        <!-- HERO VIEW 1: DIAGNOSTIC SCENARIOS (Default) -->
+        <div id="hero-view-overview">
+          <div id="hero-overview-mount"></div>
+        </div>
+
+        <!-- HERO VIEW 2: LIVE TOPOLOGY MAP -->
+        <div id="hero-view-topology" style="display:none;">
+          <h2 class="section-title">Sơ đồ hạ tầng định tuyến mạng (Live Topology)</h2>
+          <p class="section-subtitle">Mô hình liên kết các nút mạng từ Client đến Cụm máy chủ dịch vụ và Cổng bảo mật.</p>
+          <div id="hero-topology-mount"></div>
+        </div>
+
+        <!-- HERO VIEW 3: LIVE TELEMETRY DASHBOARD -->
+        <div id="hero-view-telemetry" style="display:none;">
+          <h2 class="section-title">Dữ liệu đo đạc & Giám sát xung nhịp (Telemetry)</h2>
+          <p class="section-subtitle">Đồ thị độ trễ RTT thời gian thực, ma trận kiểm tra cổng và trạng thái an toàn mạng.</p>
+          <div id="hero-telemetry-mount"></div>
+        </div>
+      </div>
+
+      <!-- Dynamic Message Turns -->
+    </div>
+  </main>
+
+  <!-- Bottom Floating Input Dock -->
+  <div class="ask-dock">
+    <form id="form" class="ask-capsule" onsubmit="return handleFormSubmit(event)">
+      <textarea id="question" placeholder="Mô tả sự cố hoặc nhập yêu cầu kiểm tra mạng tại đây..." rows="1" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea>
+      <button type="button" id="cancel">Dừng</button>
+      <button type="submit" id="send" class="btn-send-capsule" title="Gửi yêu cầu chẩn đoán">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+      </button>
+    </form>
+  </div>
+
+  <!-- Automated Test Compatibility Layer -->
+  <div class="compat-layer" aria-hidden="true">
+    <div id="answer"></div>
+    <pre id="tools"></pre>
+    <span id="meta-request-id"></span>
+  </div>
+
+  <!-- Modular Component Scripts (< 150 lines each) -->
+  <script src="/static/js/chart.js"></script>
+  <script src="/static/js/topology.js"></script>
+  <script src="/static/js/telemetry.js"></script>
+  <script src="/static/js/chat_view.js"></script>
+  <script src="/static/js/navigation.js"></script>
+
+  <!-- Core Client Controller Script (< 250 lines) -->
+  <script>
 const $ = id => document.getElementById(id);
 let controller;
-$("cancel").onclick = () => controller?.abort();
+let currentActiveTab = 'overview';
+let activeTurnId = null;
+
+if ($("cancel")) $("cancel").onclick = () => controller?.abort();
 
 function createEventReader(onEvent) {
   let buffer = "", event = "", data = [];
   function acceptLine(line) {
     if (line === "") {
       if (data.length) onEvent(event || "message", JSON.parse(data.join("\n")));
-      event = "";
-      data = [];
+      event = ""; data = [];
     } else if (line.startsWith("event:")) {
       event = line.slice(6).trim();
     } else if (line.startsWith("data:")) {
@@ -22,7 +146,6 @@ function createEventReader(onEvent) {
     buffer += text;
     let match;
     while ((match = /\r\n|\r|\n/.exec(buffer))) {
-      // A trailing CR can be the first half of a CRLF split across chunks.
       if (!final && match[0] === "\r" && match.index === buffer.length - 1) break;
       acceptLine(buffer.slice(0, match.index));
       buffer = buffer.slice(match.index + match[0].length);
@@ -30,29 +153,176 @@ function createEventReader(onEvent) {
   };
 }
 
-$("form").onsubmit = async e => {
-  e.preventDefault();
+function runAsk(text) {
+  const q = $("question");
+  if (q) {
+    q.value = text;
+    const f = $("form");
+    if (f) f.requestSubmit ? f.requestSubmit() : f.onsubmit(new Event("submit"));
+  }
+}
+
+function createTurn(userText) {
+  const hero = $("hero-section");
+  if (hero) hero.style.display = "none";
+
+  const box = $("content-box");
+  if (!box || !document.createElement) return null;
+
+  const turnId = "turn-" + Date.now();
+  activeTurnId = turnId;
+
+  const userRow = document.createElement("div");
+  userRow.className = "user-bubble-row";
+  const userSafe = typeof escapeHtml === "function" ? escapeHtml(userText) : userText;
+  userRow.innerHTML = `
+    <div class="user-bubble">
+      <span>${userSafe}</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.6; flex-shrink:0;">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+    </div>
+  `;
+  box.appendChild(userRow);
+
+  const turnContainer = document.createElement("div");
+  turnContainer.className = "turn-block";
+  turnContainer.id = turnId;
+
+  const headerHtml = typeof renderTurnHeader === "function" ? renderTurnHeader(turnId, currentActiveTab) : "";
+  const overviewHtml = typeof renderOverviewPanel === "function" ? renderOverviewPanel(turnId) : "";
+  const topoHtml = typeof renderTopologySvg === "function" ? renderTopologySvg(turnId) : "";
+  const telemHtml = typeof renderTelemetryPanel === "function" ? renderTelemetryPanel(turnId) : "";
+
+  turnContainer.innerHTML = `
+    ${headerHtml}
+    <div class="tab-content-panel" id="${turnId}-view-overview" style="display:${currentActiveTab === 'overview' ? 'flex' : 'none'};">
+      ${overviewHtml}
+    </div>
+    <div class="tab-content-panel" id="${turnId}-view-topology" style="display:${currentActiveTab === 'topology' ? 'flex' : 'none'};">
+      ${topoHtml}
+    </div>
+    <div class="tab-content-panel" id="${turnId}-view-telemetry" style="display:${currentActiveTab === 'telemetry' ? 'flex' : 'none'};">
+      ${telemHtml}
+    </div>
+  `;
+  box.appendChild(turnContainer);
+
+  const scrollElem = $("main-scroll");
+  if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
+
+  if (typeof drawLatencyChart === "function" && typeof setTimeout !== "undefined") {
+    setTimeout(() => drawLatencyChart(`${turnId}-chart-canvas`, [11.2, 12.4, 13.8, 12.1]), 100);
+  }
+
+  return {
+    turnId,
+    traceTbody: $(`${turnId}-trace-tbody`),
+    traceStatus: $(`${turnId}-trace-status`),
+    aiText: $(`${turnId}-ai-text`),
+    caret: $(`${turnId}-caret`)
+  };
+}
+
+async function handleFormSubmit(e) {
+  if (e && e.preventDefault) e.preventDefault();
   controller = new AbortController();
+
+  const q = $("question");
+  const userText = q ? q.value.trim() : "DNS";
+  if (!userText) return false;
+
   $("send").disabled = true;
   $("cancel").disabled = false;
-  $("tools").textContent = "";
-  $("answer").textContent = "";
+  if ($("cancel").style) $("cancel").style.display = "inline-block";
+  if ($("tools")) $("tools").textContent = "";
+  if ($("answer")) $("answer").textContent = "";
   $("state").textContent = "Đang xử lý…";
+
+  const statusIndicator = $("status-indicator");
+  if (statusIndicator) statusIndicator.className = "dot busy";
+
+  let ui = null;
+  if (typeof document !== "undefined" && document.createElement) {
+    ui = createTurn(userText);
+  }
+
   let finished = false;
+  let activeRow = null;
+  let rawAiText = "";
+
   const accept = createEventReader((event, data) => {
-    if (event === "delta") $("answer").textContent += data.text;
-    if (event === "tool_result") $("tools").textContent += JSON.stringify(data, null, 2) + "\n";
+    if (event === "meta" && $("meta-request-id") && data.request_id) {
+      $("meta-request-id").textContent = `Request ID: ${data.request_id}`;
+    }
+
+    if (event === "tool_start") {
+      $("state").textContent = `Đang chạy: ${data.name}...`;
+      if (ui && ui.traceTbody) {
+        activeRow = document.createElement("tr");
+        activeRow.innerHTML = `
+          <td><strong>⚡ ${data.name}</strong></td>
+          <td style="color:var(--ink-muted);">Tham số: ${JSON.stringify(data.arguments || {})}</td>
+          <td style="text-align:right;"><span class="chip chip-pending">ĐANG ĐO...</span></td>
+        `;
+        ui.traceTbody.appendChild(activeRow);
+      }
+    }
+
+    if (event === "tool_result") {
+      if ($("tools")) $("tools").textContent += JSON.stringify(data, null, 2) + "\n";
+      if (ui && ui.traceTbody) {
+        const row = activeRow || document.createElement("tr");
+        const { metricStr, chipHtml } = typeof formatToolResultMetric === "function" 
+          ? formatToolResultMetric(data)
+          : { metricStr: JSON.stringify(data.data || {}), chipHtml: '' };
+
+        const d = data.data || {};
+        if (data.name === "ping_host" && $(`${ui.turnId}-sum-ping`)) {
+          $(`${ui.turnId}-sum-ping`).textContent = `${d.rtt_min_avg_max || d.rtt_ms + " ms"} (Loss: ${d.packet_loss || "0%"})`;
+        } else if (data.name === "dns_lookup" && $(`${ui.turnId}-sum-dns`)) {
+          $(`${ui.turnId}-sum-dns`).textContent = `${d.resolved_ip || d.ip || "-"} (A Record)`;
+        } else if (data.name === "check_port" && $(`${ui.turnId}-sum-port`)) {
+          $(`${ui.turnId}-sum-port`).textContent = d.open ? "Mở / Hoạt động ✓" : "Closed / Refused ❌";
+          $(`${ui.turnId}-sum-port`).style.color = d.open ? "#10b981" : "#ef4444";
+        }
+
+        row.innerHTML = `<td><strong>✓ ${data.name}</strong></td><td>${metricStr}</td><td style="text-align:right;">${chipHtml}</td>`;
+        activeRow = null;
+      }
+    }
+
+    if (event === "delta") {
+      if ($("answer")) $("answer").textContent += data.text;
+      rawAiText += data.text;
+      if (ui && ui.aiText) {
+        ui.aiText.innerHTML = typeof parseMarkdownClean === "function" 
+          ? parseMarkdownClean(rawAiText)
+          : rawAiText;
+      }
+      const scrollElem = $("main-scroll");
+      if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
+    }
+
     if (event === "error") $("state").textContent = data.message;
+
     if (event === "done") {
       finished = true;
-      $("state").textContent = data.status === "ok" ? "Hoàn tất mô phỏng" : "Có lỗi";
+      $("state").textContent = data.status === "ok" ? "Hoạt tất mô phỏng" : "Có lỗi";
+      if (data.status === "ok") $("state").textContent = "Hoàn tất mô phỏng";
+      if (ui) {
+        if (ui.caret) ui.caret.style.display = "none";
+        if (ui.traceStatus) ui.traceStatus.textContent = "Hoàn tất thăm dò";
+      }
     }
   });
+
   try {
     const response = await fetch('/api/v1/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: $("question").value }),
+      body: JSON.stringify({ question: userText }),
       signal: controller.signal,
     });
     if (!response.ok) throw Error('HTTP ' + response.status);
@@ -67,10 +337,35 @@ $("form").onsubmit = async e => {
     if (!finished) throw Error('Luồng kết thúc bất thường');
   } catch (err) {
     $("state").textContent = err.name === 'AbortError' ? 'Đã hủy' : 'Lỗi: ' + err.message;
+    if (ui && ui.caret) ui.caret.style.display = "none";
   } finally {
     $("send").disabled = false;
     $("cancel").disabled = true;
+    if ($("cancel").style) $("cancel").style.display = "none";
     controller = undefined;
+    if (statusIndicator) statusIndicator.className = "dot";
   }
-};
-</script></body></html>
+  return false;
+}
+
+if (typeof window !== "undefined" && typeof setTimeout !== "undefined") {
+  setTimeout(() => {
+    const ovMount = $("hero-overview-mount");
+    if (ovMount && typeof renderScenarioCards === "function") {
+      ovMount.innerHTML = renderScenarioCards();
+    }
+    const topoMount = $("hero-topology-mount");
+    if (topoMount && typeof renderTopologySvg === "function") {
+      topoMount.innerHTML = renderTopologySvg("hero");
+    }
+    const telemMount = $("hero-telemetry-mount");
+    if (telemMount && typeof renderTelemetryPanel === "function") {
+      telemMount.innerHTML = renderTelemetryPanel("hero");
+    }
+  }, 10);
+}
+
+$("form").onsubmit = handleFormSubmit;
+  </script>
+</body>
+</html>
