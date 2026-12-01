@@ -100,7 +100,7 @@
   <!-- Bottom Floating Input Dock -->
   <div class="ask-dock">
     <form id="form" class="ask-capsule" onsubmit="return handleFormSubmit(event)">
-      <textarea id="question" placeholder="Mô tả sự cố hoặc nhập yêu cầu kiểm tra mạng tại đây..." rows="1" required maxlength="2000">Tại sao máy chủ LMS không truy cập được?</textarea>
+      <textarea id="question" placeholder="Mô tả sự cố hoặc nhập yêu cầu kiểm tra mạng tại đây..." rows="1" required maxlength="2000">Kiểm tra kết nối tới 127.0.0.1</textarea>
       <button type="button" id="cancel">Dừng</button>
       <button type="submit" id="send" class="btn-send-capsule" title="Gửi yêu cầu chẩn đoán">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
@@ -348,10 +348,14 @@ async function handleFormSubmit(e) {
       if (ui && data.ok === false) {
         const secBanner = $(`${ui.turnId}-security-banner`);
         if (secBanner) {
-          const errObj = data.error || {};
-          const msg = errObj.message || JSON.stringify(errObj) || "Thao tác không hợp lệ hoặc bị chặn bởi allowlist.";
+          const errObj = data.error;
+          const errCode = typeof errObj === "object" && errObj ? String(errObj.code || "") : "";
+          const msg = typeof errObj === "string"
+            ? errObj
+            : ((errObj && errObj.message) || JSON.stringify(errObj || {}) || "Thao tác không hợp lệ hoặc gặp lỗi.");
+          const isSec = /OUT_OF_ALLOWLIST|INVALID_|PATH_TRAVERSAL|TOOL_NOT_ALLOWED|BLOCKED|nằm ngoài dải mạng|chèn lệnh|không hợp lệ|chỉ được phép|từ chối/i.test(`${errCode} ${msg}`);
           if (secBanner.style) secBanner.style.display = "block";
-          secBanner.textContent = `🛡 Cảnh báo / Chặn bảo mật (${data.name}): ${errObj.code ? "[" + errObj.code + "] " : ""}${msg}`;
+          secBanner.textContent = `${isSec ? "🛡 Chặn bảo mật" : "⚠ Lỗi thực thi"} (${data.name}): ${errCode ? "[" + errCode + "] " : ""}${msg}`;
         }
       }
       if (ui && ui.traceTbody) {

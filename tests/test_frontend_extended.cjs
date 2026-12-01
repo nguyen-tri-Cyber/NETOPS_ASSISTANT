@@ -211,9 +211,21 @@ test('renders real usage metrics, read_log summary, and escaped security block n
 
   const ui2 = await runRichTurn(blockedPayload);
   assert.equal(ui2['turn-1000000-security-banner'].style.display, 'block');
+  assert.match(ui2['turn-1000000-security-banner'].textContent, /Chặn bảo mật/);
   assert.match(ui2['turn-1000000-security-banner'].textContent, /OUT_OF_ALLOWLIST/);
   assert.equal(ui2.state.textContent, 'Đã chặn vì bảo mật');
   assert.equal(appendedLiveCards.length, 1);
   assert.doesNotMatch(appendedLiveCards[0].innerHTML, /<img/);
   assert.match(appendedLiveCards[0].innerHTML, /&lt;img/);
+
+  const dnsErrPayload = [
+    'event: meta', 'data: {"request_id":"req-dns-1","simulated":false,"contract_version":"0.1"}', '',
+    'event: tool_result', 'data: {"call_id":"c3","name":"ping_host","ok":false,"simulated":false,"data":{},"error":"Không phân giải được tên miền \'lms.demo.local\': [Errno 11001] getaddrinfo failed"}', '',
+    'event: done', 'data: {"status":"ok"}', '', ''
+  ].join('\n');
+
+  const ui3 = await runRichTurn(dnsErrPayload);
+  assert.equal(ui3['turn-1000000-security-banner'].style.display, 'block');
+  assert.match(ui3['turn-1000000-security-banner'].textContent, /Lỗi thực thi/);
+  assert.doesNotMatch(ui3['turn-1000000-security-banner'].textContent, /Chặn bảo mật/);
 });
