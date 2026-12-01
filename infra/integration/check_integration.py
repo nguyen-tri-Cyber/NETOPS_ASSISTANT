@@ -295,7 +295,7 @@ def run_live_checks(
 ) -> list[CheckResult]:
     """Verify already-running services from Groups 1-4 during live integration."""
     results: list[CheckResult] = []
-    with httpx.Client(timeout=30.0, trust_env=False) as client:
+    with httpx.Client(timeout=180.0, trust_env=False) as client:
         # Check health endpoints of all 4 services.
         for cid, label, url in [
             ("LIVE-01", "Frontend /health", frontend_url),
@@ -332,7 +332,11 @@ def run_live_checks(
             deltas = "".join(str(d.get("text", "")) for t, d in events if t == "delta")
             is_sim = bool(meta.get("simulated", True)) or any(bool(tr.get("simulated", False)) for tr in tool_results)
             mode_tag = "LIVE (SIMULATED)" if is_sim else "LIVE (REAL)"
-            ok = len(tool_results) >= 1 and len(deltas.strip()) > 0 and events[-1] == ("done", {"status": "ok"})
+            usage = [d for t, d in events if t == "usage"]
+            ok = (not is_sim and len(tool_results) >= 1
+                  and any(tr.get("ok") is True for tr in tool_results)
+                  and bool(usage) and all(d.get("simulated") is False for d in usage)
+                  and len(deltas.strip()) > 0 and events[-1] == ("done", {"status": "ok"}))
             results.append(
                 CheckResult(
                     check_id="T10",

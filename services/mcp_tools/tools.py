@@ -178,9 +178,15 @@ async def check_port_impl(
         writer.close()
         await writer.wait_closed()
         status = "open"
-    except (asyncio.TimeoutError, OSError):
+    except ConnectionRefusedError:
         rtt_ms = round((time.perf_counter() - started) * 1000, 2)
-        status = "closed/filtered"
+        status = "closed"
+    except asyncio.TimeoutError:
+        rtt_ms = round((time.perf_counter() - started) * 1000, 2)
+        status = "timeout"
+    except OSError:
+        rtt_ms = round((time.perf_counter() - started) * 1000, 2)
+        status = "unreachable"
 
     audit_log(
         "check_port",

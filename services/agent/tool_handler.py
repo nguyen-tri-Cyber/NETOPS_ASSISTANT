@@ -25,12 +25,23 @@ class ToolValidationError(Exception):
         super().__init__(message)
 
 
-def validate_tool_plan(calls):
+def validate_tool_plan(calls, real=False):
     if len(calls) > MAX_TOOL_CALLS:
         raise ToolValidationError("TOO_MANY_TOOL_CALLS", "Tối đa 3 công cụ mỗi lượt.")
     for call in calls:
-        if call.name not in ALLOWED_TOOLS:
+        from shared.lab_tools import LAB_TOOLS, validate_lab_call
+        allowed = [t["name"] for t in LAB_TOOLS] if real else ALLOWED_TOOLS
+        if call.name not in allowed:
             raise ToolValidationError(ERR_NOT_ALLOWED, "Công cụ không được phép.")
+        if real:
+            try:
+                validate_lab_call(call.name, call.arguments)
+            except ValueError as exc:
+                raise ToolValidationError(ERR_INVALID_ARGS, str(exc)) from exc
+        else:
+            ok, code = validate_call({"name": call.name, "arguments": call.arguments})
+            if not ok:
+                raise ToolValidationError(code, "Tham số fixture không hợp lệ.")
     return calls
 
 MAX_CALLS = 3  # PlanResponse.calls tối đa 3

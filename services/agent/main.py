@@ -11,7 +11,8 @@ from shared.config import read_mode
 
 from services.agent.llm_client import request_plan, stream_answer, LLMGatewayError
 from services.agent.tool_handler import ALLOWED_TOOLS, validate_tool_plan, ToolValidationError
-from services.agent.mcp_client import execute_mcp_tool, MCPExecutionError
+from services.agent.mcp_client import execute_mcp_tool, execute_real_mcp_tool, MCPExecutionError
+from shared.lab_tools import LAB_TOOLS
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("netops.agent")
@@ -32,15 +33,23 @@ def health():
 
 async def integrated_events(req: ChatRequest, request: Request):
     rid = str(uuid.uuid4())
-    yield sse("meta", {"request_id": rid, "simulated": True, "contract_version": VERSION})
+    real = MODE == "real"
+    yield sse("meta", {"request_id": rid, "simulated": not real, "contract_version": VERSION})
 
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(trust_env=False) as client:
+            if real:
+                from services.agent.llm_client import LLM_BASE_URL
+                response = await client.get(f"{LLM_BASE_URL}/health", timeout=5)
+                response.raise_for_status()
+                if response.json().get("mode") != "gemini":
+                    raise LLMGatewayError("REAL_REQUIRES_GEMINI", "Chế độ thật yêu cầu Gateway Gemini.")
             # Bước 1: Lấy kế hoạch gọi tool từ LLM Gateway
-            plan = await request_plan(client, req.question, ALLOWED_TOOLS)
+            allowed = [t["name"] for t in LAB_TOOLS] if real else ALLOWED_TOOLS
+            plan = await request_plan(client, req.question, allowed)
 
             # Bước 2: Kiểm tra whitelist và giới hạn số lượng tool
-            validated_calls = validate_tool_plan(plan.calls)
+            validated_calls = validate_tool_plan(plan.calls, real=real)
 
             # Bước 3: Thực thi tuần tự từng tool qua MCP Server
             results: list[ToolResult] = []
@@ -52,13 +61,17 @@ async def integrated_events(req: ChatRequest, request: Request):
                 cid = f"call-{idx + 1}"
                 yield sse("tool_start", {"call_id": cid, **call.model_dump()})
 
-                tool_result = await execute_mcp_tool(client, cid, call)
+                executor = execute_real_mcp_tool if real else execute_mcp_tool
+                try:
+                    tool_result = await executor(client, cid, call)
+                except MCPExecutionError as err:
+                    tool_result = ToolResult(name=call.name, ok=False, simulated=not real, error=err.message)
                 results.append(tool_result)
 
                 yield sse("tool_result", {"call_id": cid, **tool_result.model_dump()})
 
             # Bước 4: Gửi kết quả tool cho LLM Gateway và stream câu trả lời về Frontend
-            async for chunk in stream_answer(client, req.question, results, request):
+            async for chunk in stream_answer(client, req.question, results, request, real=real):
                 if await request.is_disconnected():
                     logger.info("[%s] Client ngắt kết nối khi đang stream câu trả lời.", rid)
                     return
@@ -78,5 +91,5 @@ async def integrated_events(req: ChatRequest, request: Request):
 
 @app.post("/api/v1/chat")
 async def chat(req: ChatRequest, request: Request):
-    generator = integrated_events(req, request) if MODE == "connected" else local_events(req)
+    generator = integrated_events(req, request) if MODE in ("connected", "real") else local_events(req)
     return StreamingResponse(generator, media_type="text/event-stream", headers=SSE_HEADERS)

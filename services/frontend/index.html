@@ -213,7 +213,7 @@ function createTurn(userText) {
   if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
 
   if (typeof drawLatencyChart === "function" && typeof setTimeout !== "undefined") {
-    setTimeout(() => drawLatencyChart(`${turnId}-chart-canvas`, [11.2, 12.4, 13.8, 12.1]), 100);
+    setTimeout(() => drawLatencyChart(`${turnId}-chart-canvas`, [11.2, 12.4, 13.8, 12.1]), 100); // Illustration only; panel is labeled.
   }
 
   return {
@@ -249,10 +249,17 @@ async function handleFormSubmit(e) {
   }
 
   let finished = false;
+  let simulated = true;
   let activeRow = null;
   let rawAiText = "";
 
   const accept = createEventReader((event, data) => {
+    if (event === "meta") {
+      simulated = data.simulated !== false;
+      const label = simulated ? "MÔ PHỎNG" : "CHẾ ĐỘ THẬT";
+      $("state").textContent = label + " — đang xử lý";
+      if (ui && $(`${ui.turnId}-source`)) $(`${ui.turnId}-source`).textContent = label;
+    }
     if (event === "meta" && $("meta-request-id") && data.request_id) {
       $("meta-request-id").textContent = `Request ID: ${data.request_id}`;
     }
@@ -262,8 +269,8 @@ async function handleFormSubmit(e) {
       if (ui && ui.traceTbody) {
         activeRow = document.createElement("tr");
         activeRow.innerHTML = `
-          <td><strong>⚡ ${data.name}</strong></td>
-          <td style="color:var(--ink-muted);">Tham số: ${JSON.stringify(data.arguments || {})}</td>
+          <td><strong>⚡ ${escapeHtml(data.name)}</strong></td>
+          <td style="color:var(--ink-muted);">Tham số: ${escapeHtml(JSON.stringify(data.arguments || {}))}</td>
           <td style="text-align:right;"><span class="chip chip-pending">ĐANG ĐO...</span></td>
         `;
         ui.traceTbody.appendChild(activeRow);
@@ -280,15 +287,15 @@ async function handleFormSubmit(e) {
 
         const d = data.data || {};
         if (data.name === "ping_host" && $(`${ui.turnId}-sum-ping`)) {
-          $(`${ui.turnId}-sum-ping`).textContent = `${d.rtt_min_avg_max || d.rtt_ms + " ms"} (Loss: ${d.packet_loss || "0%"})`;
+          $(`${ui.turnId}-sum-ping`).textContent = data.ok === false ? "Lỗi / thiếu dữ liệu" : (d.reachable === false ? "Không phản hồi" : (d.rtt_min_avg_max || (d.rtt_ms != null ? d.rtt_ms + " ms" : "Có phản hồi; chưa đo RTT")));
         } else if (data.name === "dns_lookup" && $(`${ui.turnId}-sum-dns`)) {
-          $(`${ui.turnId}-sum-dns`).textContent = `${d.resolved_ip || d.ip || "-"} (A Record)`;
+          $(`${ui.turnId}-sum-dns`).textContent = data.ok === false ? "Lỗi / thiếu dữ liệu" : (d.addresses || [d.resolved_ip || d.ip || "Chưa có dữ liệu"]).join(", ");
         } else if (data.name === "check_port" && $(`${ui.turnId}-sum-port`)) {
-          $(`${ui.turnId}-sum-port`).textContent = d.open ? "Mở / Hoạt động ✓" : "Closed / Refused ❌";
+          $(`${ui.turnId}-sum-port`).textContent = data.ok === false ? "Lỗi / thiếu dữ liệu" : (d.status || (d.open ? "Mở" : "Đóng"));
           $(`${ui.turnId}-sum-port`).style.color = d.open ? "#10b981" : "#ef4444";
         }
 
-        row.innerHTML = `<td><strong>✓ ${data.name}</strong></td><td>${metricStr}</td><td style="text-align:right;">${chipHtml}</td>`;
+        row.innerHTML = `<td><strong>✓ ${escapeHtml(data.name)}</strong></td><td>${metricStr}</td><td style="text-align:right;">${chipHtml}</td>`;
         activeRow = null;
       }
     }
@@ -309,8 +316,7 @@ async function handleFormSubmit(e) {
 
     if (event === "done") {
       finished = true;
-      $("state").textContent = data.status === "ok" ? "Hoạt tất mô phỏng" : "Có lỗi";
-      if (data.status === "ok") $("state").textContent = "Hoàn tất mô phỏng";
+      $("state").textContent = data.status === "ok" ? (simulated ? "Hoàn tất mô phỏng" : "Hoàn tất chế độ thật") : "Có lỗi";
       if (ui) {
         if (ui.caret) ui.caret.style.display = "none";
         if (ui.traceStatus) ui.traceStatus.textContent = "Hoàn tất thăm dò";

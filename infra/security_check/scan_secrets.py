@@ -146,7 +146,7 @@ def scan_repository(repo_root: Path = ROOT, include_git_tracked_check: bool = Tr
     if include_git_tracked_check:
         for tracked in _list_git_tracked_files(repo_root):
             normalized = tracked.replace("\\", "/")
-            if normalized in ALLOWED_GIT_FILES:
+            if normalized in ALLOWED_GIT_FILES or Path(normalized).name == ".env.example":
                 continue
             for pat in FORBIDDEN_GIT_PATTERNS:
                 if pat.search(normalized):

@@ -78,7 +78,7 @@ def test_chat_connected_mode_full_flow(monkeypatch):
 
     valid_tool_name = agent_main.ALLOWED_TOOLS[0]
     fake_plan = PlanResponse(
-        calls=[ToolCall(name=valid_tool_name, arguments={"host": "8.8.8.8"})]
+        calls=[ToolCall(name=valid_tool_name, arguments={"host": "lms.demo.local"})]
     )
     # Khởi tạo ToolResult đúng chuẩn schema của shared/contracts.py
     fake_tool_result = ToolResult.model_construct(

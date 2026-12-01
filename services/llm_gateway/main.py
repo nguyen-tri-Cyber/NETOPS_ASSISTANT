@@ -14,6 +14,7 @@ from shared.contracts import (
     SSE_HEADERS, VERSION, AnswerRequest, PlanRequest, PlanResponse, sse,
 )
 from shared.fixtures import answer, plan
+from shared.lab_tools import LAB_TOOLS, validate_lab_call
 
 app = FastAPI(title="NetOps LLM Gateway", version=VERSION)
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -25,22 +26,27 @@ class ProviderError(Exception):
 
 
 def mode():
-    return os.getenv("LLM_MODE", "mock").strip().lower()
+    value = os.getenv("LLM_MODE", "mock").strip().lower()
+    if value not in ("mock", "gemini"):
+        raise ValueError("LLM_MODE must be mock or gemini")
+    return value
 
 
 def provider_config():
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if mode() != "gemini" or not key:
         raise HTTPException(503, "Cần đặt LLM_MODE=gemini và GEMINI_API_KEY.")
+    if not os.getenv("GEMINI_MODEL", "").strip():
+        raise HTTPException(503, "GEMINI_MODEL is required; choose a model available to your key.")
     return {"Authorization": f"Bearer {key}"}
 
 
 @asynccontextmanager
 async def provider_response(headers, messages, **options):
     payload = {
-        "model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+        "model": os.environ["GEMINI_MODEL"],
         "messages": messages,
-        "max_tokens": 400,
+        "max_tokens": max(1, min(4096, int(os.getenv("LLM_MAX_TOKENS", "1024")))),
         **options,
     }
     async with httpx.AsyncClient(timeout=httpx.Timeout(20, connect=5)) as client:
@@ -86,31 +92,18 @@ async def generate_plan(req: PlanRequest):
         return plan(req)
 
     headers = provider_config()
-    fixture_plan = PlanResponse.model_validate(plan(req))
-    candidates = [call for call in fixture_plan.calls if call.name in req.allowed_tools]
-    if not candidates:
+    tools = [{"type": "function", "function": {
+        "name": t["name"], "description": t["description"], "parameters": t["inputSchema"]}}
+        for t in LAB_TOOLS if t["name"] in req.allowed_tools]
+    if not tools:
         return PlanResponse(calls=[])
-
-    # The model may select an existing lab check. It cannot invent target arguments.
-    tools = [{
-        "type": "function",
-        "function": {
-            "name": "select_lab_check",
-            "description": "Select one candidate lab check by index when relevant.",
-            "parameters": {
-                "type": "object",
-                "properties": {"index": {"type": "integer", "enum": list(range(len(candidates)))}},
-                "required": ["index"],
-                "additionalProperties": False,
-            },
-        },
-    }]
     messages = [
-        {"role": "system", "content": "Select a check only if it is relevant to the question."},
-        {"role": "user", "content": json.dumps({
-            "question": req.question,
-            "candidates": [call.model_dump() for call in candidates],
-        }, ensure_ascii=False)},
+        {"role": "system", "content": (
+            "You diagnose a permitted network lab using only the supplied read-only tools. "
+            "At most 3 calls. Use the target and port in the question; if absent use localhost "
+            "and port 8002. Never use fixture lms.demo.local or invent measurements. "
+            "No network configuration changes. Server enforces the lab allowlist.")},
+        {"role": "user", "content": req.question},
     ]
 
     try:
@@ -121,13 +114,17 @@ async def generate_plan(req: PlanRequest):
         calls = choice["message"].get("tool_calls") or []
         if not calls and choice["finish_reason"] == "stop":
             return PlanResponse(calls=[])
-        if len(calls) != 1 or choice["finish_reason"] != "tool_calls":
-            raise ProviderError("Đề xuất công cụ không hợp lệ.")
-        function = calls[0]["function"]
-        index = json.loads(function["arguments"])["index"]
-        if function["name"] != "select_lab_check" or type(index) is not int or not 0 <= index < len(candidates):
-            raise ProviderError("Đề xuất công cụ không hợp lệ.")
-        return PlanResponse(calls=[candidates[index]])
+        if len(calls) > 3 or choice["finish_reason"] != "tool_calls":
+            raise ProviderError("Invalid tool plan from provider.")
+        output = []
+        for raw in calls:
+            function = raw["function"]
+            name, arguments = function["name"], json.loads(function["arguments"])
+            if name not in req.allowed_tools:
+                raise ProviderError("Provider selected a disallowed tool.")
+            validate_lab_call(name, arguments)
+            output.append({"name": name, "arguments": arguments})
+        return PlanResponse(calls=output)
     except ProviderError as exc:
         raise HTTPException(502, str(exc)) from exc
     except (httpx.HTTPError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
@@ -158,7 +155,7 @@ async def generate_answer(req: AnswerRequest):
             try:
                 async with asyncio.timeout(50):
                     async with provider_response(
-                        headers, messages, stream=True
+                        headers, messages, stream=True, stream_options={"include_usage": True}
                     ) as response:
                         async for line in response.aiter_lines():
                             if not line.startswith("data:"):
@@ -171,7 +168,7 @@ async def generate_answer(req: AnswerRequest):
                             if counts:
                                 usage["input_tokens"] = counts.get("prompt_tokens")
                                 usage["output_tokens"] = counts.get("completion_tokens")
-                            for choice in chunk["choices"]:
+                            for choice in chunk.get("choices", []):
                                 finish_reason = choice.get("finish_reason") or finish_reason
                                 content = choice["delta"].get("content")
                                 if content:
@@ -179,6 +176,7 @@ async def generate_answer(req: AnswerRequest):
                 if finish_reason != "stop":
                     raise ProviderError("Luồng phản hồi kết thúc trước khi hoàn thành.")
             except (ProviderError, httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError):
+                yield sse("error", {"code": "LLM_PROVIDER_ERROR", "message": "AI stream failed or timed out; no mock fallback."})
                 yield sse("done", {"status": "error"})
                 return
 

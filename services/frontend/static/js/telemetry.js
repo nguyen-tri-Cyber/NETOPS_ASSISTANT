@@ -4,23 +4,14 @@
  */
 
 function formatToolResultMetric(data) {
+  const safe = value => escapeHtml(value == null ? "Chưa đo" : String(value));
   const d = data.data || {};
-  let metricStr = "", chipHtml = "";
-
-  if (data.name === "ping_host") {
-    metricStr = `Đích: <strong>${d.host || "-"}</strong> &bull; RTT: <strong>${d.rtt_min_avg_max || d.rtt_ms + " ms"}</strong> &bull; Mất gói: <strong>${d.packet_loss || "0%"}</strong>`;
-    chipHtml = '<span class="chip chip-ok">✓ PHẢN HỒI</span>';
-  } else if (data.name === "dns_lookup") {
-    metricStr = `Tên miền: <strong>${d.host || "-"}</strong> &bull; IP: <strong>${d.resolved_ip || d.ip || "-"}</strong> &bull; DNS: <strong>${d.dns_server || "8.8.8.8"}</strong>`;
-    chipHtml = '<span class="chip chip-ok">✓ PHÂN GIẢI</span>';
-  } else if (data.name === "check_port") {
-    const isOpen = d.open === true;
-    metricStr = `Cổng: <strong>${d.port || "443"} (${d.service_name || "HTTPS"})</strong> &bull; Trạng thái: <strong>${isOpen ? "MỞ" : "ĐÓNG (CONNECTION REFUSED)"}</strong>`;
-    chipHtml = isOpen ? '<span class="chip chip-ok">✓ CỔNG MỞ</span>' : '<span class="chip chip-err">✗ ĐÓNG / TỪ CHỐI</span>';
-  } else {
-    metricStr = `Dữ liệu log: <strong>${JSON.stringify(d)}</strong>`;
-    chipHtml = data.ok !== false ? '<span class="chip chip-ok">✓ ĐÃ TRÍCH XUẤT</span>' : '<span class="chip chip-err">✗ LỖI</span>';
-  }
+  const source = data.simulated === false ? "THẬT" : "MÔ PHỎNG";
+  const metricStr = `<strong>${source}</strong> &bull; ${safe(JSON.stringify(d))}`;
+  const failed = data.ok === false;
+  const chipHtml = failed
+    ? `<span class="chip chip-err">${safe(data.error || "Lỗi công cụ")}</span>`
+    : `<span class="chip chip-ok">${safe(d.status || (d.reachable === false ? "Không phản hồi" : "Đã kiểm tra"))}</span>`;
   return { metricStr, chipHtml };
 }
 
@@ -32,7 +23,7 @@ function renderTelemetryPanel(turnId) {
         <div class="card-top-header">
           <div class="card-top-title">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-            Biểu đồ độ trễ Ping RTT thời gian thực (Latency Waveform)
+            Biểu đồ MINH HỌA — số liệu mẫu, không phải RTT đã đo
           </div>
           <span class="pill-badge">Avg: 12.4 ms &bull; Loss: 0%</span>
         </div>
@@ -45,7 +36,7 @@ function renderTelemetryPanel(turnId) {
       <div class="chart-card">
         <div class="card-top-title" style="margin-bottom:8px;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-          Ma trận quét cổng dịch vụ (Port Security Matrix)
+          Ma trận MINH HỌA — chưa quét các cổng bên dưới
         </div>
         <div class="port-matrix-grid">
           <div class="port-cell">

@@ -4,9 +4,8 @@ import os
 
 def read_mode(variable: str) -> str:
     mode = os.getenv(variable, "mock")
-    if mode not in ("mock", "connected"):
+    if mode not in ("mock", "connected", "real"):
         raise ValueError(
-            f"{variable}={mode!r} is unsupported. Use 'mock' or 'connected'; "
-            "real adapters are not implemented in this starter."
+            f"{variable}={mode!r} is unsupported. Use mock, connected or real."
         )
     return mode

@@ -7,7 +7,7 @@ from fastapi import Request
 from shared.contracts import PlanRequest, PlanResponse, AnswerRequest, ToolResult
 
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
-LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT_SECONDS", "15.0"))
+LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT_SECONDS", "60.0"))
 
 
 class LLMGatewayError(Exception):
@@ -34,7 +34,7 @@ async def request_plan(
     except httpx.TimeoutException as exc:
         raise LLMGatewayError("LLM_TIMEOUT", "LLM Gateway phản hồi quá thời gian cho phép khi lập kế hoạch.") from exc
     except (httpx.HTTPError, ValueError, TypeError) as exc:
-        raise LLMGatewayError("LLM_PLAN_ERROR", f"Lỗi nhận kế hoạch từ LLM Gateway: {exc}") from exc
+        raise LLMGatewayError("LLM_PLAN_ERROR", "Không nhận được kế hoạch hợp lệ từ LLM Gateway.") from exc
 
 
 async def stream_answer(
@@ -42,6 +42,7 @@ async def stream_answer(
     question: str,
     results: List[ToolResult],
     request: Request,
+    real: bool = False,
 ) -> AsyncGenerator[Dict[str, Any], None]:
     """Gọi /v1/answer và đọc luồng SSE trả về từng event chuẩn hóa."""
     payload = AnswerRequest(question=question, results=results).model_dump()
@@ -77,6 +78,8 @@ async def stream_answer(
                             msg = parsed_data.get("message", "Lỗi từ luồng sinh câu trả lời của LLM.")
                             raise LLMGatewayError("LLM_STREAM_ERROR", msg)
                         if event in ("delta", "usage"):
+                            if event == "usage" and real and parsed_data.get("simulated") is not False:
+                                raise LLMGatewayError("LLM_MOCK_RESULT", "Gateway trả usage mô phỏng trong chế độ thật.")
                             yield {"event": event, "data": parsed_data}
                     event = ""
                     data_lines = []
@@ -88,4 +91,4 @@ async def stream_answer(
     except LLMGatewayError:
         raise
     except (httpx.HTTPError, json.JSONDecodeError, ValueError, TypeError) as exc:
-        raise LLMGatewayError("LLM_ANSWER_ERROR", f"Lỗi đọc luồng câu trả lời từ LLM Gateway: {exc}") from exc
+        raise LLMGatewayError("LLM_ANSWER_ERROR", "Không đọc được luồng trả lời từ LLM Gateway.") from exc

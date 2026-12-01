@@ -1,4 +1,16 @@
-﻿# NetOps Assistant – Starter Kit v0.1
+# NetOps Assistant — demo tích hợp Chương 7
+
+**Cập nhật 01/12/2026:** đọc [hướng dẫn demo hiện hành](docs/10_DEMO_GUIDE.md) và [báo cáo nghiệm thu](docs/09_INTEGRATION_REPORT.md). Có đường chạy Gemini + MCP SDK thật. Python 3.12+; cài `requirements-dev.txt`. Phần starter bên dưới được giữ để tham khảo chế độ mock.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe scripts/run_demo.py
+# Khi Gemini key/model đã đặt trong môi trường backend:
+.venv\Scripts\python.exe scripts/run_demo.py --mode real
+```
+
+Mở http://127.0.0.1:3000. MCP thật đã kiểm chứng Ping/DNS/TCP loopback; Gemini thật, Inspector và Wireshark **chưa kiểm chứng** trong lượt này.
 
 Bộ khung giao việc cho 5 nhóm, thực hiện từ **30/11 đến 04/12/2026**. Mục tiêu là hiểu công nghệ, thực hành và ghép một demo chung.
 
@@ -7,9 +19,9 @@ Bộ khung giao việc cho 5 nhóm, thực hiện từ **30/11 đến 04/12/2026
 ## Trạng thái bộ khung
 
 - Có 4 service tham khảo, giao diện HTML/CSS/JavaScript, fixture độc lập và kiểm thử kết nối.
-- Mọi câu trả lời AI và kết quả công cụ hiện đều là **MÔ PHỎNG**. Không gọi LLM, ping, DNS hay TCP probe thật.
+- Mặc định runner dùng **MÔ PHỎNG**. `--mode real` dùng Gateway Gemini và MCP Streamable HTTP thật.
 - `/mock/rpc` là JSON-RPC giả lập, **chưa phải MCP Server chuẩn**.
-- LLM thật, MCP SDK/Inspector thật và bài thực hành TLS là phần các nhóm sẽ làm.
+- MCP SDK và bài TLS đã có code/kiểm thử; Gemini thật, Inspector và Wireshark cần bổ sung bằng chứng.
 - Không yêu cầu React, database, đăng nhập, CI/CD, cloud hoặc Docker/HTTPS cho sản phẩm chung. Docker Compose có sẵn để tham khảo.
 - Chỉ chạy trên máy cá nhân/môi trường lab được phép; không public bộ khung ra Internet.
 

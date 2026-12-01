@@ -1,4 +1,6 @@
-﻿# API Contract v0.1 – Phạm vi demo 30/11–04/12/2026
+# API Contract v0.1 – Phạm vi demo 30/11–04/12/2026
+
+> Bổ sung 01/12/2026: endpoint/SSE/ToolResult v0.1 giữ nguyên. Frontend/Agent hỗ trợ thêm `real`; `LLM_MODE=mock|gemini`. Real không dùng `/mock/rpc` hoặc quảng bá `read_log`. Schema thật ở `contracts/lab_tool_schemas.json` / `shared/lab_tools.py`, tách enum fixture. Ping nhận count 1..4, Check Port nhận timeout_sec 0.5..5 hoặc null. SDK 2.3.0 dùng structured_content trên Python và structuredContent trên wire. TCP data.status là open/closed/timeout/unreachable; open=false khi timeout không chứng minh cổng đóng. Meta simulated=false biểu thị mode thật đã chọn; tool_result/usage phản ánh từng kết quả. Không fallback khi lỗi dịch vụ thật. Các đoạn starter bên dưới là baseline lịch sử.
 
 Nguồn chuẩn: shared/contracts.py, contracts/*.openapi.json, contracts/tool_schemas.json và tài liệu này. Các endpoint/schema v0.1 được giữ tương thích; đây là cập nhật phạm vi giao việc, không công bố đã có adapter thật.
 

@@ -15,7 +15,7 @@ class ModeConfigurationTests(unittest.TestCase):
             ("services.frontend.main", "FRONTEND_MODE"),
             ("services.agent.main", "AGENT_MODE"),
         ):
-            for value in ("real", "conected"):
+            for value in ("invalid", "conected"):
                 with self.subTest(service=service, value=value):
                     env = {**os.environ, "FRONTEND_MODE": "mock", "AGENT_MODE": "mock"}
                     env[variable] = value

@@ -90,4 +90,5 @@ async def test_check_port_open_and_closed() -> None:
 
     # Now port is closed
     closed_res = await check_port_impl("127.0.0.1", open_port, timeout_sec=0.5, settings=cfg)
-    assert closed_res["status"] == "closed/filtered"
+    # Some Windows/firewall stacks silently drop SYNs to a closed socket.
+    assert closed_res["status"] in {"closed", "timeout"}

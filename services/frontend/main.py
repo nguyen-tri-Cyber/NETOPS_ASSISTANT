@@ -100,7 +100,7 @@ def index():
 async def chat(req: ChatRequest, request: Request):
     async def proxy():
         try:
-            async with httpx.AsyncClient(timeout=25.0) as client:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(180, connect=5), trust_env=False) as client:
                 async with client.stream("POST", AGENT_URL + "/api/v1/chat", json=req.model_dump()) as res:
                     res.raise_for_status()
                     async for chunk in res.aiter_bytes():
@@ -112,7 +112,7 @@ async def chat(req: ChatRequest, request: Request):
             yield sse("done", {"status": "error"})
 
     return StreamingResponse(
-        proxy() if MODE == "connected" else realistic_streaming_events(req),
+        proxy() if MODE in ("connected", "real") else realistic_streaming_events(req),
         media_type="text/event-stream",
         headers=SSE_HEADERS,
     )

@@ -11,7 +11,7 @@ function escapeHtml(str) {
 }
 
 function parseMarkdownClean(text) {
-  return text
+  return escapeHtml(text)
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\n\n/g, '<br><br>')
@@ -64,7 +64,7 @@ function renderTurnHeader(turnId, currentTab) {
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
         </div>
         <span style="font-weight:600; font-size:13px; color:var(--ink-heading);">NetOps AI Agent</span>
-        <span style="font-size:11px; color:var(--ink-subtle);">&bull; Chẩn đoán hoàn tất</span>
+        <span id="${turnId}-source" role="status" style="font-size:11px; color:var(--ink-subtle);">Đang xác định nguồn dữ liệu</span>
       </div>
 
       <div class="turn-tab-bar">
@@ -99,15 +99,15 @@ function renderOverviewPanel(turnId) {
     <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:12px;">
       <div class="scenario-card" style="padding:14px 16px;">
         <div style="font-size:11px; color:var(--ink-muted); text-transform:uppercase;">Ping Reachability</div>
-        <div style="font-size:14px; font-weight:700; color:#10b981;" id="${turnId}-sum-ping">12.4 ms (0% Loss)</div>
+        <div style="font-size:14px; font-weight:700; color:#10b981;" id="${turnId}-sum-ping">Chưa có dữ liệu</div>
       </div>
       <div class="scenario-card" style="padding:14px 16px;">
         <div style="font-size:11px; color:var(--ink-muted); text-transform:uppercase;">DNS Resolution</div>
-        <div style="font-size:14px; font-weight:700; color:#10b981;" id="${turnId}-sum-dns">192.0.2.10 (A Record)</div>
+        <div style="font-size:14px; font-weight:700; color:#10b981;" id="${turnId}-sum-dns">Chưa có dữ liệu</div>
       </div>
       <div class="scenario-card" style="padding:14px 16px;">
-        <div style="font-size:11px; color:var(--ink-muted); text-transform:uppercase;">Port 443 State</div>
-        <div style="font-size:14px; font-weight:700; color:#ef4444;" id="${turnId}-sum-port">Closed / Refused ❌</div>
+        <div style="font-size:11px; color:var(--ink-muted); text-transform:uppercase;">TCP Port State</div>
+        <div style="font-size:14px; font-weight:700; color:#ef4444;" id="${turnId}-sum-port">Chưa có dữ liệu</div>
       </div>
     </div>
   `;

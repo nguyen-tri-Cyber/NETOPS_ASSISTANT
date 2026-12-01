@@ -8,6 +8,11 @@ const { test } = require('node:test');
 const html = fs.readFileSync(path.join(__dirname, '../services/frontend/index.html'), 'utf8');
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
+test('real stream is labeled real on completion', async () => {
+  const result = await runUI('event: meta\ndata: {"simulated":false}\n\nevent: done\ndata: {"status":"ok"}\n\n');
+  assert.match(result.state.textContent, /thật/i);
+});
+
 async function runUI(payload, splitBytes = false) {
   const elements = {};
   for (const id of ['form', 'cancel', 'send', 'tools', 'answer', 'state', 'question']) {

@@ -1,4 +1,6 @@
-﻿# Kiến trúc bộ khung và demo đích
+# Kiến trúc bộ khung và demo đích
+
+> Cập nhật 01/12/2026: có đường `real`, xem `10_DEMO_GUIDE.md` và `09_INTEGRATION_REPORT.md`. Các đoạn “hiện tại/bộ khung” bên dưới là baseline v0.1. Runtime thật giữ bốn service, dùng `services.mcp_tools.http_app:app`, MCP SDK 2.3.0 và Gemini HTTPS; không thêm DB/auth. Fixture phục vụ mock/connected. MCP mặc định chỉ cho loopback; mọi địa chỉ DNS được kiểm tra rồi kết nối bằng IP đã duyệt để tránh DNS rebinding.
 
 ## Luồng sản phẩm chung
 
