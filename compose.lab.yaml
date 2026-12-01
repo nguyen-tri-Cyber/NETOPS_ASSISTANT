@@ -1,0 +1,63 @@
+# Use only with compose.monitoring.yaml in a local, isolated test environment.
+services:
+  monitor-api:
+    networks: [monitor-internal, default, lab-isolated]
+    environment:
+      MONITOR_MODE: lab
+      ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-127.0.0.1/32,::1/128,172.30.44.0/24,172.30.45.0/24}
+      MONITOR_CA_FILE: /labcerts/ca.crt
+    volumes:
+      - ./infra/tls_demo/certs/ca.crt:/labcerts/ca.crt:ro
+  monitor-worker:
+    networks: [monitor-internal, lab-isolated]
+    environment:
+      MONITOR_MODE: lab
+      ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-127.0.0.1/32,::1/128,172.30.44.0/24,172.30.45.0/24}
+      MONITOR_CA_FILE: /labcerts/ca.crt
+    volumes:
+      - ./infra/tls_demo/certs/ca.crt:/labcerts/ca.crt:ro
+  lab-web:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.lab
+    command: ["python", "-m", "labs.v2_lab.fault_web"]
+    environment: {LAB_MODE: "1", LAB_STATE_FILE: "/labstate/mode.json"}
+    networks: [lab-isolated]
+  lab-dns:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.lab
+    command: ["python", "-m", "labs.v2_lab.fault_dns"]
+    environment: {LAB_MODE: "1", LAB_STATE_FILE: "/labstate/mode.json"}
+    networks: [lab-isolated]
+  lab-host:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.lab
+    command: ["python", "-m", "labs.v2_lab.fault_web"]
+    environment: {LAB_MODE: "1", LAB_NETEM: "1", LAB_PORT: "8081", LAB_STATE_FILE: "/labstate/mode.json"}
+    cap_add: [NET_ADMIN]
+    networks: [lab-isolated]
+  lab-tls:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.lab
+    command: ["python", "-m", "labs.v2_lab.fault_tls"]
+    environment: {LAB_MODE: "1", LAB_STATE_FILE: "/labstate/mode.json"}
+    volumes:
+      - ./infra/tls_demo/certs:/labcerts:ro
+    networks: [lab-isolated]
+  lab-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: lab
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${LAB_DB_PASSWORD:?Set LAB_DB_PASSWORD}
+    networks: [lab-isolated]
+
+networks:
+  lab-isolated:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${LAB_SUBNET:-172.30.45.0/24}

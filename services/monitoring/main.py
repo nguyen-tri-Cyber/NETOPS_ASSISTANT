@@ -1,6 +1,8 @@
 """V2 API. The Chapter 7 services remain separate and unchanged."""
 import os
 import secrets
+import threading
+import time
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.responses import HTMLResponse, StreamingResponse
@@ -20,33 +22,80 @@ from services.monitoring.repository import add_device, save_check, serialize_dev
 from services.monitoring.probe import probe
 
 
+def build_diagnosis_prompt(evidence: dict, assessment: dict) -> str:
+    """Bound redacted measurements to the Chapter 7 Gateway's 2,000-char contract."""
+    safe = {"service_type": evidence["service_type"], "measured_status": evidence["measured_status"],
+            "checks": evidence["checks"][:3], "incidents": evidence["incidents"][:2]}
+    instruction = ("Phân tích bằng tiếng Việt. Chỉ assessment.confirmed là sự thật đã đo. "
+                   "Nêu giả thuyết riêng, dữ liệu còn thiếu; không khẳng định root cause chưa kiểm chứng. "
+                   "Không đề xuất tự sửa cấu hình. Dữ liệu: ")
+    prompt = instruction + json.dumps({"assessment": assessment, "evidence": safe},
+                                      ensure_ascii=False, separators=(",", ":"))
+    if len(prompt) > 2000:
+        raise ValueError("Diagnosis evidence exceeds Gateway contract")
+    return prompt
+
+
 def create_app(engine=None):
     db_engine = engine or make_engine()
     sessions = make_session_factory(db_engine)
+    monitor_mode = os.environ.get("MONITOR_MODE", "production").lower()
+    if monitor_mode not in ("production", "lab"):
+        raise RuntimeError("MONITOR_MODE must be production or lab")
     app = FastAPI(title="NetOps Monitoring V2", version="2.0")
+    rate_lock = threading.Lock()
+    rate_counts = {}
 
     def get_session():
         with sessions() as session:
             yield session
 
-    def admin(authorization: str | None = Header(default=None)):
-        token = os.environ.get("MONITOR_ADMIN_TOKEN", "")
-        if not token:
+    def identity(authorization: str | None, minimum: str):
+        configured = [(role, os.environ.get(f"MONITOR_{role.upper()}_TOKEN", ""))
+                      for role in ("admin", "operator", "viewer")]
+        available = [(role, token) for role, token in configured if token]
+        if not available or not configured[0][1]:
             raise HTTPException(503, "MONITOR_ADMIN_TOKEN is required")
-        if not authorization or not secrets.compare_digest(authorization, f"Bearer {token}"):
+        if len({token for _, token in available}) != len(available):
+            raise HTTPException(503, "Role tokens must be unique")
+        matched = next((role for role, token in available
+                        if authorization and secrets.compare_digest(authorization, f"Bearer {token}")), None)
+        if matched is None:
             raise HTTPException(401, "Unauthorized", headers={"WWW-Authenticate": "Bearer"})
-        return "admin"
+        limit = int(os.environ.get("MONITOR_RATE_LIMIT_PER_MINUTE", "120"))
+        if not 1 <= limit <= 10000:
+            raise HTTPException(503, "Invalid rate limit configuration")
+        with rate_lock:
+            now = time.monotonic()
+            count, expires = rate_counts.get(matched, (0, now + 60))
+            if now >= expires:
+                count, expires = 0, now + 60
+            if count >= limit:
+                raise HTTPException(429, "Rate limit exceeded")
+            rate_counts[matched] = (count + 1, expires)
+        if {"viewer": 0, "operator": 1, "admin": 2}[matched] < {"viewer": 0, "operator": 1, "admin": 2}[minimum]:
+            raise HTTPException(403, "Insufficient role")
+        return matched
+
+    def admin(authorization: str | None = Header(default=None)):
+        return identity(authorization, "admin")
+
+    def operator(authorization: str | None = Header(default=None)):
+        return identity(authorization, "operator")
+
+    def viewer(authorization: str | None = Header(default=None)):
+        return identity(authorization, "viewer")
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "service": "monitoring", "mode": "real"}
+        return {"status": "ok", "service": "monitoring", "mode": monitor_mode}
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard():
         return Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8")
 
     @app.get("/api/v2/devices")
-    def list_devices(session: Session = Depends(get_session), actor: str = Depends(admin)):
+    def list_devices(session: Session = Depends(get_session), actor: str = Depends(viewer)):
         return [serialize_device(x) for x in session.scalars(select(Device).order_by(Device.id)).all()]
 
     @app.post("/api/v2/devices", status_code=201)
@@ -58,7 +107,7 @@ def create_app(engine=None):
             raise HTTPException(409, "Device name already exists")
 
     @app.get("/api/v2/devices/{device_id}")
-    def get_device(device_id: int, session: Session = Depends(get_session), actor: str = Depends(admin)):
+    def get_device(device_id: int, session: Session = Depends(get_session), actor: str = Depends(viewer)):
         device = session.get(Device, device_id)
         if not device:
             raise HTTPException(404, "Device not found")
@@ -91,7 +140,7 @@ def create_app(engine=None):
         session.commit()
 
     @app.post("/api/v2/devices/{device_id}/check")
-    async def check_device(device_id: int, session: Session = Depends(get_session), actor: str = Depends(admin)):
+    async def check_device(device_id: int, session: Session = Depends(get_session), actor: str = Depends(operator)):
         device = session.get(Device, device_id)
         if not device:
             raise HTTPException(404, "Device not found")
@@ -103,7 +152,7 @@ def create_app(engine=None):
         return serialize_check(save_check(session, device, result))
 
     @app.get("/api/v2/devices/{device_id}/checks")
-    def list_checks(device_id: int, limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(admin)):
+    def list_checks(device_id: int, limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not session.get(Device, device_id):
             raise HTTPException(404, "Device not found")
         if not 1 <= limit <= 500:
@@ -113,7 +162,7 @@ def create_app(engine=None):
         return [serialize_check(x) for x in rows]
 
     @app.get("/api/v2/devices/{device_id}/metrics")
-    def list_metrics(device_id: int, limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(admin)):
+    def list_metrics(device_id: int, limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not session.get(Device, device_id):
             raise HTTPException(404, "Device not found")
         if not 1 <= limit <= 500:
@@ -125,7 +174,7 @@ def create_app(engine=None):
 
     @app.get("/api/v2/incidents")
     def list_incidents(open_only: bool = False, limit: int = 100,
-                       session: Session = Depends(get_session), actor: str = Depends(admin)):
+                       session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not 1 <= limit <= 500:
             raise HTTPException(422, "limit must be 1..500")
         query = select(Incident)
@@ -134,7 +183,7 @@ def create_app(engine=None):
         return [serialize_incident(x) for x in session.scalars(query.order_by(Incident.id.desc()).limit(limit)).all()]
 
     @app.post("/api/v2/incidents/{incident_id}/acknowledge")
-    def acknowledge(incident_id: int, session: Session = Depends(get_session), actor: str = Depends(admin)):
+    def acknowledge(incident_id: int, session: Session = Depends(get_session), actor: str = Depends(operator)):
         incident = session.get(Incident, incident_id)
         if not incident:
             raise HTTPException(404, "Incident not found")
@@ -147,7 +196,7 @@ def create_app(engine=None):
         return serialize_incident(incident)
 
     @app.get("/api/v2/notifications")
-    def list_notifications(limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(admin)):
+    def list_notifications(limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not 1 <= limit <= 500:
             raise HTTPException(422, "limit must be 1..500")
         rows = session.scalars(select(Notification).order_by(Notification.id.desc()).limit(limit)).all()
@@ -155,8 +204,16 @@ def create_app(engine=None):
                  "status": x.status, "attempts": x.attempts, "created_at": x.created_at, "sent_at": x.sent_at}
                 for x in rows]
 
+    @app.get("/api/v2/audit")
+    def list_audit(limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(admin)):
+        if not 1 <= limit <= 500:
+            raise HTTPException(422, "limit must be 1..500")
+        rows = session.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)).all()
+        return [{"id": x.id, "occurred_at": x.occurred_at, "actor": x.actor, "action": x.action,
+                 "object_type": x.object_type, "object_id": x.object_id, "detail": x.detail} for x in rows]
+
     @app.get("/api/v2/devices/{device_id}/evidence")
-    def get_evidence(device_id: int, session: Session = Depends(get_session), actor: str = Depends(admin)):
+    def get_evidence(device_id: int, session: Session = Depends(get_session), actor: str = Depends(viewer)):
         try:
             evidence = device_evidence(session, device_id)
         except ValueError:
@@ -164,7 +221,7 @@ def create_app(engine=None):
         return {"evidence": evidence, "assessment": classify_evidence(evidence)}
 
     @app.post("/api/v2/devices/{device_id}/diagnose")
-    async def diagnose(device_id: int, session: Session = Depends(get_session), actor: str = Depends(admin)):
+    async def diagnose(device_id: int, session: Session = Depends(get_session), actor: str = Depends(operator)):
         try:
             evidence = device_evidence(session, device_id)
         except ValueError:
@@ -180,10 +237,7 @@ def create_app(engine=None):
                     health.raise_for_status()
                     if health.json().get("mode") != "gemini":
                         raise ValueError("Gateway is not in Gemini mode")
-                    prompt = ("Phân tích bằng tiếng Việt. Chỉ các mục assessment.confirmed là sự thật đã đo. "
-                              "Nêu nguyên nhân tiềm năng ở mục giả thuyết, không khẳng định root cause chưa kiểm chứng. "
-                              "Nêu dữ liệu thiếu. Không đề xuất tự sửa cấu hình. Dữ liệu: "
-                              + json.dumps({"assessment": assessment, "evidence": evidence}, ensure_ascii=False))
+                    prompt = build_diagnosis_prompt(evidence, assessment)
                     async with client.stream("POST", gateway + "/v1/answer",
                                              json={"question": prompt, "results": []}) as response:
                         response.raise_for_status()

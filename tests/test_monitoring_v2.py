@@ -27,6 +27,7 @@ def headers():
 
 def test_device_crud_and_authorization(monkeypatch):
     api, engine = client(monkeypatch)
+    assert api.get("/health").json()["mode"] == "production"
     payload = {"name": "Lab web", "host": "127.0.0.1", "service_type": "tcp", "port": 9, "authorized": True}
     assert api.post("/api/v2/devices", json=payload).status_code == 401
     created = api.post("/api/v2/devices", json=payload, headers=headers())
@@ -215,3 +216,131 @@ def test_mcp_http_requires_token(monkeypatch, tmp_path):
     api = TestClient(mcp_app.app)
     assert api.get("/mcp").status_code == 401
     assert api.get("/mcp", headers={"Authorization": "Bearer wrong"}).status_code == 401
+
+
+def test_rbac_and_rate_limit(monkeypatch):
+    api, engine = client(monkeypatch)
+    monkeypatch.setenv("MONITOR_OPERATOR_TOKEN", "operator-test")
+    monkeypatch.setenv("MONITOR_VIEWER_TOKEN", "viewer-test")
+    viewer = {"Authorization": "Bearer viewer-test"}
+    operator = {"Authorization": "Bearer operator-test"}
+    data = {"name": "RBAC lab", "host": "127.0.0.1", "service_type": "tcp", "port": 1, "authorized": True}
+    assert api.get("/api/v2/devices", headers=viewer).status_code == 200
+    assert api.post("/api/v2/devices", json=data, headers=viewer).status_code == 403
+    assert api.post("/api/v2/devices", json=data, headers=operator).status_code == 403
+    did = api.post("/api/v2/devices", json=data, headers=headers()).json()["id"]
+    assert api.post(f"/api/v2/devices/{did}/check", headers=viewer).status_code == 403
+    assert api.post(f"/api/v2/devices/{did}/check", headers=operator).status_code == 200
+    assert api.get("/api/v2/audit", headers=operator).status_code == 403
+    assert api.get("/api/v2/audit", headers=headers()).status_code == 200
+    monkeypatch.setenv("MONITOR_RATE_LIMIT_PER_MINUTE", "2")
+    limited, _ = client(monkeypatch)
+    assert limited.get("/api/v2/devices", headers=viewer).status_code == 200
+    assert limited.get("/api/v2/devices", headers=viewer).status_code == 200
+    assert limited.get("/api/v2/devices", headers=viewer).status_code == 429
+
+
+def test_lab_dns_fault_and_recovery_are_real_udp_queries(monkeypatch, tmp_path):
+    import asyncio
+    import socketserver
+    from labs.v2_lab import control, fault_dns
+    from services.monitoring.schemas import DeviceInput
+    monkeypatch.setenv("LAB_MODE", "1")
+    monkeypatch.setattr(control, "STATE", tmp_path / "mode.json")
+    server = socketserver.ThreadingUDPServer(("127.0.0.1", 0), fault_dns.Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    device = Device(**DeviceInput(name="DNS lab", host="127.0.0.1", service_type="dns",
+                                  port=server.server_address[1], path="/lab.test", authorized=True).model_dump())
+    try:
+        assert asyncio.run(probe(device)).ok is True
+        control.set_fault("dns", "nxdomain")
+        failed = asyncio.run(probe(device))
+        assert failed.ok is False and failed.error_code == "DNS_RCODE_3"
+        control.set_fault("dns", "ok")
+        assert asyncio.run(probe(device)).ok is True
+    finally:
+        server.shutdown()
+
+
+def test_fault_injection_requires_lab_mode(monkeypatch, tmp_path):
+    from labs.v2_lab import control
+    monkeypatch.delenv("LAB_MODE", raising=False)
+    monkeypatch.setattr(control, "STATE", tmp_path / "mode.json")
+    import pytest
+    with pytest.raises(RuntimeError):
+        control.set_fault("web", "503")
+
+
+def test_mode_is_explicit_and_validated(monkeypatch):
+    monkeypatch.setenv("MONITOR_MODE", "lab")
+    api, engine = client(monkeypatch)
+    assert api.get("/health").json()["mode"] == "lab"
+    monkeypatch.setenv("MONITOR_MODE", "mock")
+    from services.monitoring.main import create_app
+    import pytest
+    with pytest.raises(RuntimeError):
+        create_app(engine)
+
+
+def test_lab_packet_loss_uses_fixed_netem_profiles(monkeypatch, tmp_path):
+    from labs.v2_lab import control
+    import pytest
+
+    calls = []
+    monkeypatch.setenv("LAB_MODE", "1")
+    monkeypatch.setenv("LAB_NETEM", "1")
+    monkeypatch.setattr(control, "STATE", tmp_path / "mode.json")
+    monkeypatch.setattr(control.subprocess, "run", lambda args, **kwargs: calls.append(args))
+    control.set_fault("loss", "50")
+    assert calls == [["tc", "qdisc", "replace", "dev", "eth0", "root", "netem", "loss", "50%"]]
+    assert control.current()["loss"] == "50"
+    control.set_fault("loss", "ok")
+    assert calls[-1] == ["tc", "qdisc", "del", "dev", "eth0", "root"]
+    with pytest.raises(ValueError):
+        control.set_fault("loss", "100; id")
+
+
+def test_lab_tls_profile_requires_lab_mode(monkeypatch, tmp_path):
+    from labs.v2_lab import control
+    import pytest
+
+    monkeypatch.setattr(control, "STATE", tmp_path / "mode.json")
+    monkeypatch.delenv("LAB_MODE", raising=False)
+    with pytest.raises(RuntimeError):
+        control.set_fault("tls", "expired")
+    monkeypatch.setenv("LAB_MODE", "1")
+    control.set_fault("tls", "expired")
+    assert control.current()["tls"] == "expired"
+
+
+def test_tls_certificate_error_is_not_allowlist_rejection(monkeypatch):
+    import asyncio
+    import ssl
+    from services.monitoring import probe as probe_module
+    from services.monitoring.schemas import DeviceInput
+
+    def expired(*args):
+        raise ssl.SSLCertVerificationError("certificate has expired")
+
+    monkeypatch.setattr(probe_module, "_http_or_tls", expired)
+    device = Device(**DeviceInput(name="TLS test", host="127.0.0.1", service_type="tls",
+                                  port=8443, authorized=True).model_dump())
+    result = asyncio.run(probe(device))
+    assert result.ok is False and result.error_code == "TLS_CERT_INVALID"
+
+
+def test_diagnosis_prompt_fits_gateway_contract_and_keeps_measured_status():
+    from services.monitoring.main import build_diagnosis_prompt
+    from shared.contracts import AnswerRequest
+
+    evidence = {"device_id": 1, "alias": "device-1", "service_type": "http", "measured_status": "offline",
+                "checks": [{"at": "2026-12-01T12:00:00+00:00", "ok": False, "latency_ms": 2.1,
+                            "http_status": 503, "error_code": "HTTP_STATUS", "cert_expires_at": None} for _ in range(10)],
+                "incidents": [{"id": i, "severity": "warning", "opened_at": "2026-12-01T12:00:00+00:00",
+                               "recovered_at": None} for i in range(5)]}
+    assessment = {"confirmed": ["HTTP status 503"], "hypotheses": [], "missing": ["Root cause unknown"]}
+    prompt = build_diagnosis_prompt(evidence, assessment)
+    AnswerRequest(question=prompt, results=[])
+    assert "HTTP_STATUS" in prompt and "503" in prompt and "offline" in prompt
+    assert len(prompt) <= 2000

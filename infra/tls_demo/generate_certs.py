@@ -116,7 +116,7 @@ organizationalUnitName  = optional
 basicConstraints = CA:FALSE
 keyUsage = critical, digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth
-subjectAltName = DNS:localhost,DNS:netops.local,IP:127.0.0.1
+subjectAltName = DNS:localhost,DNS:netops.local,DNS:lab-tls,IP:127.0.0.1
 """
     path.write_text(config, encoding="utf-8")
 
@@ -160,7 +160,7 @@ def generate_all_certs(certs_dir: Path = DEFAULT_CERTS_DIR, quiet: bool = False)
 
     # Step 3: Generate Valid Server Certificate (localhost / 127.0.0.1 / netops.local).
     valid_ext = certs_dir / "_valid.ext"
-    _write_ext_file(valid_ext, "DNS:localhost,DNS:netops.local,IP:127.0.0.1")
+    _write_ext_file(valid_ext, "DNS:localhost,DNS:netops.local,DNS:lab-tls,IP:127.0.0.1")
     run_openssl(openssl_bin, ["genrsa", "-out", "server.key", "2048"], certs_dir)
     run_openssl(
         openssl_bin,

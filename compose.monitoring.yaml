@@ -24,13 +24,17 @@ services:
     environment:
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
       MONITOR_ADMIN_TOKEN: ${MONITOR_ADMIN_TOKEN:?Set MONITOR_ADMIN_TOKEN}
+      MONITOR_MODE: ${MONITOR_MODE:-production}
+      MONITOR_OPERATOR_TOKEN: ${MONITOR_OPERATOR_TOKEN:-}
+      MONITOR_VIEWER_TOKEN: ${MONITOR_VIEWER_TOKEN:-}
+      MONITOR_RATE_LIMIT_PER_MINUTE: ${MONITOR_RATE_LIMIT_PER_MINUTE:-120}
       LLM_BASE_URL: http://llm:8001
       ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-127.0.0.1/32,::1/128,172.30.44.0/24}
     depends_on:
       monitor-db:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${MONITOR_HOST_PORT:-8010}:8010"
+      - "${MONITOR_BIND_IP:-127.0.0.1}:${MONITOR_HOST_PORT:-8010}:8010"
     networks: [monitor-internal, default]
 
   monitor-worker:
@@ -42,6 +46,7 @@ services:
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
       ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-127.0.0.1/32,::1/128,172.30.44.0/24}
       MONITOR_CONCURRENCY: ${MONITOR_CONCURRENCY:-8}
+      MONITOR_MODE: ${MONITOR_MODE:-production}
     depends_on:
       monitor-api:
         condition: service_started
@@ -81,4 +86,4 @@ networks:
   monitor-internal:
     ipam:
       config:
-        - subnet: 172.30.44.0/24
+        - subnet: ${MONITOR_SUBNET:-172.30.44.0/24}

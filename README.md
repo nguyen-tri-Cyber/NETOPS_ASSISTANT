@@ -153,3 +153,20 @@ node --test tests/test_frontend_stream.cjs tests/test_frontend_extended.cjs test
 | `services/mcp_tools/` | Nhóm 3 — MCP Server SDK `2.3.0`, 4 tools, Security |
 | `services/agent/` | Nhóm 4 — AI Agent Orchestrator & Guardrails |
 | `infra/`, `compose.yaml`, `labs/` | Nhóm 5 — TLS 1.3, Wireshark, Docker, E2E & Secret Audit |
+
+---
+
+## NETOPS_ASSISTANT V2 — Real Monitoring (nhánh `feature/real-monitoring`)
+
+V2 chạy như một stack riêng, dùng PostgreSQL và các phép đo mạng thật; không thay đổi luồng demo Chương 7. Xem [hướng dẫn chạy V2](docs/19_DEPLOYMENT_V2.md), [SRS V2](docs/14_SRS_V2.md), [kiến trúc](docs/15_ARCHITECTURE_V2.md), [API contract](docs/17_API_CONTRACT_V2.md), [threat model](docs/18_THREAT_MODEL_V2.md), [test report](docs/21_TEST_REPORT_V2.md) và [giới hạn](docs/20_V2_LIMITATIONS.md).
+
+Docker Lab local Phase 5 đã được kiểm chứng bằng `labs/v2_lab/verify_e2e.py`; xem phần **Cập nhật lab local Phase 5** trong hướng dẫn chạy để tạo credential thử nghiệm, chứng chỉ TLS và subnet riêng. Telegram thật và VPS/VPN chưa được kiểm chứng.
+
+```powershell
+# Đặt MONITOR_DB_PASSWORD, MONITOR_ADMIN_TOKEN, MONITOR_MCP_TOKEN
+# bằng giá trị ngẫu nhiên riêng trong .env (gitignored), rồi:
+docker compose -f compose.monitoring.yaml up --build -d --wait
+# Dashboard: http://127.0.0.1:8010
+```
+
+Chỉ thêm thiết bị bạn được phép giám sát; bật `authorized=true` sau khi xác nhận phạm vi. API/MCP/database không được public ra Internet. Telegram và Gemini thật cần cấu hình riêng; nếu không có, monitoring/incident vẫn hoạt động và UI trả lỗi rõ ràng khi gọi AI.

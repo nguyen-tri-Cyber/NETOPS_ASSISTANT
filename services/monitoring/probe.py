@@ -1,6 +1,5 @@
 """Bounded network checks. Resolve once and connect only to a validated IP."""
 import asyncio
-import http.client
 import os
 import socket
 import ssl
@@ -55,6 +54,29 @@ def _http_or_tls(host: str, ip: str, port: int, path: str, timeout: float, kind:
         sock.close()
 
 
+def _dns_server_check(ip: str, port: int, name: str, timeout: float) -> ProbeResult:
+    """Query a configured DNS server directly; no recursive OS resolver fallback."""
+    labels = name.rstrip(".").split(".")
+    if not labels or any(not label or len(label.encode("ascii")) > 63 for label in labels):
+        return ProbeResult(False, error_code="DNS_NAME_INVALID")
+    qname = b"".join(bytes([len(label)]) + label.encode("ascii") for label in labels) + b"\0"
+    txid = os.urandom(2)
+    packet = txid + b"\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00" + qname + b"\x00\x01\x00\x01"
+    started = time.perf_counter()
+    family = socket.AF_INET6 if ":" in ip else socket.AF_INET
+    with socket.socket(family, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(timeout)
+        sock.sendto(packet, (ip, port))
+        response, peer = sock.recvfrom(512)
+    if peer[0] != ip or len(response) < 12 or response[:2] != txid:
+        return ProbeResult(False, error_code="DNS_INVALID_RESPONSE")
+    rcode = response[3] & 0x0F
+    answers = int.from_bytes(response[6:8], "big")
+    ok = rcode == 0 and answers > 0
+    return ProbeResult(ok, round((time.perf_counter() - started) * 1000, 2),
+                       error_code=None if ok else f"DNS_RCODE_{rcode}" if rcode else "DNS_NO_ANSWER")
+
+
 async def probe(device, settings: Settings | None = None) -> ProbeResult:
     if not device.authorized or not device.enabled:
         return ProbeResult(False, error_code="NOT_AUTHORIZED")
@@ -66,6 +88,10 @@ async def probe(device, settings: Settings | None = None) -> ProbeResult:
         ip = str(next((a for a in addresses if a.version == 4), addresses[0]))
         kind = device.service_type
         if kind == "dns":
+            if device.port:
+                query_name = device.path.lstrip("/") or device.host
+                return await asyncio.wait_for(asyncio.to_thread(_dns_server_check, ip, device.port,
+                                                                 query_name, device.timeout_seconds), device.timeout_seconds + 1)
             await dns_lookup_impl(device.host, cfg)
             return ProbeResult(True, round((time.perf_counter() - started) * 1000, 2))
         if kind == "icmp":
@@ -83,10 +109,10 @@ async def probe(device, settings: Settings | None = None) -> ProbeResult:
                 return ProbeResult(False, round((time.perf_counter() - started) * 1000, 2), error_code="TCP_UNAVAILABLE")
         return await asyncio.wait_for(asyncio.to_thread(_http_or_tls, device.host, ip, port, device.path,
                                                        device.timeout_seconds, kind), device.timeout_seconds + 1)
-    except (ValueError, socket.gaierror) as exc:
-        return ProbeResult(False, error_code="TARGET_REJECTED", detail=str(exc)[:240])
     except ssl.SSLCertVerificationError:
         return ProbeResult(False, error_code="TLS_CERT_INVALID")
+    except (ValueError, socket.gaierror) as exc:
+        return ProbeResult(False, error_code="TARGET_REJECTED", detail=str(exc)[:240])
     except (asyncio.TimeoutError, TimeoutError, socket.timeout):
         return ProbeResult(False, error_code="TIMEOUT")
     except (OSError, ssl.SSLError):
