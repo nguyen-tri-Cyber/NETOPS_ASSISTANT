@@ -1,0 +1,42 @@
+{
+  "tool": "dns_lookup",
+  "arguments": {
+    "host": "localhost"
+  },
+  "expected_tool_error": false,
+  "exit_code": 0,
+  "result": {
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "uth-net-tools",
+        "version": ""
+      }
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"name\": \"dns_lookup\", \"ok\": true, \"simulated\": false, \"data\": {\"addresses\": [\"127.0.0.1\", \"::1\"], \"ipv4\": [\"127.0.0.1\"], \"ipv6\": [\"::1\"], \"host\": \"localhost\"}, \"error\": null}"
+      }
+    ],
+    "structuredContent": {
+      "name": "dns_lookup",
+      "ok": true,
+      "simulated": false,
+      "data": {
+        "addresses": [
+          "127.0.0.1",
+          "::1"
+        ],
+        "ipv4": [
+          "127.0.0.1"
+        ],
+        "ipv6": [
+          "::1"
+        ],
+        "host": "localhost"
+      },
+      "error": null
+    },
+    "isError": false
+  }
+}

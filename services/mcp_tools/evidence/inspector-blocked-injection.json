@@ -1,0 +1,30 @@
+{
+  "tool": "ping_host",
+  "arguments": {
+    "host": "127.0.0.1; whoami"
+  },
+  "expected_tool_error": true,
+  "exit_code": 5,
+  "result": {
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": {
+        "name": "uth-net-tools",
+        "version": ""
+      }
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"name\": \"ping_host\", \"ok\": false, \"simulated\": false, \"data\": {}, \"error\": \"Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1; whoami'\"}"
+      }
+    ],
+    "structuredContent": {
+      "name": "ping_host",
+      "ok": false,
+      "simulated": false,
+      "data": {},
+      "error": "Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1; whoami'"
+    },
+    "isError": true
+  }
+}
