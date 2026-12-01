@@ -12,6 +12,7 @@ from services.frontend.main import app as frontend
 
 @pytest.fixture
 def monitor(monkeypatch):
+    monkeypatch.setenv('NETOPS_ENABLE_LAB_UI','1')
     for role in ("admin", "operator", "viewer"):
         monkeypatch.setenv(f"MONITOR_{role.upper()}_TOKEN", f"portal-test-{role}")
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
@@ -67,7 +68,7 @@ def test_frontend_proxy_preserves_auth_status_and_stream(monkeypatch):
         assert calls[0].url.path == "/api/v2/devices"
         assert calls[0].url.query == b"limit=20"
         assert calls[0].headers["authorization"] == "Bearer test-only"
-        assert "cookie" not in calls[0].headers
+        assert calls[0].headers['cookie'] == 'private=yes'
         response = api.post("/api/v2/devices/1/diagnose")
         assert response.headers["content-type"].startswith("text/event-stream")
         assert response.text.endswith('\n\n')

@@ -13,8 +13,52 @@
     <script type="module" src="/portal-assets/app.js"></script>
   </head>
   <body>
+    <section
+      id="login-screen"
+      class="login-screen"
+      aria-labelledby="login-title"
+    >
+      <div class="login-brand">
+        <span class="brand-mark" aria-hidden="true">N·</span
+        ><span>NetOps Assistant</span>
+      </div>
+      <div class="login-card">
+        <p class="eyebrow">TRUNG TÂM ĐIỀU HÀNH MẠNG</p>
+        <h1 id="login-title">Đăng nhập</h1>
+        <p class="muted">
+          Giám sát, chẩn đoán và trợ lý AI trong một không gian làm việc.
+        </p>
+        <form id="login-form">
+          <label
+            >Tên đăng nhập<input
+              name="username"
+              autocomplete="username"
+              required
+              maxlength="80"
+              autofocus
+          /></label>
+          <label
+            >Mật khẩu<input
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              maxlength="256"
+          /></label>
+          <div id="login-error" class="notice error" role="alert" hidden></div>
+          <button type="submit" class="button primary">Đăng nhập</button>
+        </form>
+        <p class="form-help">
+          Sử dụng tài khoản do quản trị viên cấp. Quyền truy cập được áp dụng tự
+          động sau đăng nhập.
+        </p>
+      </div>
+      <p class="muted">
+        Dữ liệu thực tế · Phân quyền rõ ràng · Bằng chứng có nguồn
+      </p>
+    </section>
     <a class="skip" href="#content">Đến nội dung chính</a>
-    <div id="app-shell">
+    <div id="app-shell" hidden>
       <aside id="sidebar" aria-label="Thanh điều hướng">
         <a class="brand" href="#overview"
           ><span class="brand-mark" aria-hidden="true">N<span>·</span></span
@@ -23,10 +67,6 @@
         <p class="nav-label">KHÔNG GIAN QUẢN TRỊ</p>
         <nav id="navigation" aria-label="Điều hướng chính"></nav>
         <div class="sidebar-bottom">
-          <a class="lab-link" href="#lab"
-            ><span aria-hidden="true">⌘</span> Lab · Chương 7
-            <span aria-hidden="true">↗</span></a
-          >
           <div class="sidebar-note">
             Giám sát từ dữ liệu đo<br /><span>PostgreSQL · Monitoring API</span>
           </div>
@@ -57,7 +97,7 @@
               title="Chuyển giao diện sáng / tối"
             >
               ◐</button
-            ><button id="connect-button" class="button small">Kết nối</button
+            ><button id="connect-button" class="button small">Đăng xuất</button
             ><span id="role-chip" class="avatar" hidden></span>
           </div>
         </header>

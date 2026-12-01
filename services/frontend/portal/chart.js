@@ -41,7 +41,7 @@ export function latencyChart(checks) {
   const points = valid
     .map(
       (c) =>
-        `<circle cx="${x(c.checked_at)}" cy="${y(c.latency_ms)}" r="3"><title>${e(formatTime(c.checked_at))} · ${number(c.latency_ms)} ms · ${c.ok ? "Thành công" : "Thất bại"}</title></circle>`,
+        `<circle cx="${x(c.checked_at)}" cy="${y(c.latency_ms)}" r="3"><title>${e(formatTime(c.checked_at))} · ${number(c.latency_ms)} ms · ${c.ok === true ? "Thành công" : c.ok === false ? "Thất bại" : "Chỉ số độ trễ"}</title></circle>`,
     )
     .join("");
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Độ trễ tính bằng mili giây theo thời gian. Bảng kết quả chi tiết nằm bên dưới."><text x="${left}" y="10">ms</text>${grid}${segments.map((s) => `<polyline points="${s.join(" ")}"/>`).join("")}${points}<text x="${left}" y="${h - 9}">${e(new Date(min).toLocaleTimeString("vi-VN"))}</text><text x="${w - right}" y="${h - 9}" text-anchor="end">${e(new Date(max).toLocaleTimeString("vi-VN"))}</text></svg><div class="chart-legend"><span>● Độ trễ đo được · ${valid.length} mẫu</span><span>${e(formatTime(rows[0].checked_at))} → ${e(formatTime(rows.at(-1).checked_at))}</span></div>`;

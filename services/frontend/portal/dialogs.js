@@ -57,29 +57,6 @@ export function formError(text) {
   node.hidden = false;
   node.focus();
 }
-export function connectDialog(connect) {
-  openDialog(
-    "Kết nối hệ thống",
-    `<p>Nhập token được quản trị viên cấp. Hệ thống tự xác định vai trò; token không được lưu vào trình duyệt.</p><form id="connection-form"><label>API token<input name="token" type="password" required autocomplete="off" spellcheck="false" placeholder="Nhập token của bạn"></label><div class="form-error" role="alert" tabindex="-1" hidden></div><div class="dialog-actions"><button type="button" class="button" data-close-dialog>Hủy</button><button class="button primary" type="submit">Kết nối</button></div></form>`,
-  );
-  dialog.querySelector("form").onsubmit = async (event) => {
-    event.preventDefault();
-    const form = event.target,
-      button = form.querySelector("[type=submit]");
-    submitting(button, true);
-    button.textContent = "Đang xác thực…";
-    try {
-      await connect(form.elements.token.value.trim());
-      closeDialog();
-    } catch (error) {
-      formError(error.message);
-    } finally {
-      submitting(button, false);
-      button.textContent = "Kết nối";
-    }
-  };
-}
-
 export function deviceDialog(device, saved) {
   if (!canAdmin()) return;
   const d = device || {

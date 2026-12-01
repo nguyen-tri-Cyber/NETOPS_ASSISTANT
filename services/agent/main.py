@@ -18,6 +18,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("netops.agent")
 
 app = FastAPI(title="NetOps Agent starter", version=VERSION)
+from services.agent.product import install_product_agent
+install_product_agent(app)
 MODE = read_mode("AGENT_MODE")
 
 

@@ -4,7 +4,7 @@ import secrets
 import threading
 import time
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, StreamingResponse
 from pathlib import Path
 from sqlalchemy import select
@@ -21,6 +21,9 @@ from services.monitoring.schemas import DeviceInput
 from services.monitoring.repository import add_device, save_check, serialize_device, serialize_check
 from services.monitoring.probe import probe
 from services.frontend.portal_routes import install_portal, portal_html
+from services.monitoring.auth import Accounts, ROLES
+from services.monitoring.product_api import install_product_api
+from services.monitoring.intelligence import install_intelligence
 
 
 def build_diagnosis_prompt(evidence: dict, assessment: dict) -> str:
@@ -40,6 +43,7 @@ def build_diagnosis_prompt(evidence: dict, assessment: dict) -> str:
 def create_app(engine=None):
     db_engine = engine or make_engine()
     sessions = make_session_factory(db_engine)
+    accounts = Accounts(sessions)
     monitor_mode = os.environ.get("MONITOR_MODE", "production").lower()
     if monitor_mode not in ("production", "lab"):
         raise RuntimeError("MONITOR_MODE must be production or lab")
@@ -52,7 +56,29 @@ def create_app(engine=None):
         with sessions() as session:
             yield session
 
-    def identity(authorization: str | None, minimum: str):
+    def rate_limit(key):
+        limit = int(os.environ.get("MONITOR_RATE_LIMIT_PER_MINUTE", "120"))
+        if not 1 <= limit <= 10000:
+            raise HTTPException(503, "Invalid rate limit configuration")
+        with rate_lock:
+            now = time.monotonic()
+            count, expires = rate_counts.get(key, (0, now + 60))
+            if now >= expires:
+                count, expires = 0, now + 60
+            if count >= limit:
+                raise HTTPException(429, "Rate limit exceeded")
+            rate_counts[key] = (count + 1, expires)
+
+    def identity(authorization: str | None, minimum: str, request: Request):
+        if not authorization and request.cookies.get('netops_session'):
+            principal = accounts.authenticate(request)
+            if ROLES[principal.role] < ROLES[minimum]:
+                raise HTTPException(403, 'Insufficient role')
+            request.state.principal = principal
+            rate_limit('user:'+principal.username)
+            return principal.username
+        if not authorization:
+            raise HTTPException(401, 'Vui lòng đăng nhập.', headers={'WWW-Authenticate':'Bearer'})
         configured = [(role, os.environ.get(f"MONITOR_{role.upper()}_TOKEN", ""))
                       for role in ("admin", "operator", "viewer")]
         available = [(role, token) for role, token in configured if token]
@@ -64,29 +90,23 @@ def create_app(engine=None):
                         if authorization and secrets.compare_digest(authorization, f"Bearer {token}")), None)
         if matched is None:
             raise HTTPException(401, "Unauthorized", headers={"WWW-Authenticate": "Bearer"})
-        limit = int(os.environ.get("MONITOR_RATE_LIMIT_PER_MINUTE", "120"))
-        if not 1 <= limit <= 10000:
-            raise HTTPException(503, "Invalid rate limit configuration")
-        with rate_lock:
-            now = time.monotonic()
-            count, expires = rate_counts.get(matched, (0, now + 60))
-            if now >= expires:
-                count, expires = 0, now + 60
-            if count >= limit:
-                raise HTTPException(429, "Rate limit exceeded")
-            rate_counts[matched] = (count + 1, expires)
+        rate_limit(matched)
         if {"viewer": 0, "operator": 1, "admin": 2}[matched] < {"viewer": 0, "operator": 1, "admin": 2}[minimum]:
             raise HTTPException(403, "Insufficient role")
         return matched
 
-    def admin(authorization: str | None = Header(default=None)):
-        return identity(authorization, "admin")
+    def admin(request: Request, authorization: str | None = Header(default=None)):
+        return identity(authorization, "admin", request)
 
-    def operator(authorization: str | None = Header(default=None)):
-        return identity(authorization, "operator")
+    def operator(request: Request, authorization: str | None = Header(default=None)):
+        return identity(authorization, "operator", request)
 
-    def viewer(authorization: str | None = Header(default=None)):
-        return identity(authorization, "viewer")
+    def viewer(request: Request, authorization: str | None = Header(default=None)):
+        return identity(authorization, "viewer", request)
+
+    accounts.install(app, get_session, admin)
+    install_product_api(app, get_session, viewer, operator)
+    install_intelligence(app, get_session, operator)
 
     @app.get("/health")
     def health():
@@ -97,7 +117,10 @@ def create_app(engine=None):
         return portal_html()
 
     @app.get("/api/v2/session")
-    def session_info(actor: str = Depends(viewer)):
+    def session_info(request: Request, actor: str = Depends(viewer)):
+        principal = getattr(request.state, 'principal', None)
+        if principal:
+            return {"role": principal.role, "mode": monitor_mode, "username": principal.username, "csrf_token": principal.csrf_token}
         return {"role": actor, "mode": monitor_mode}
 
     @app.get("/api/v2/devices")

@@ -1,10 +1,16 @@
 # NetOps Assistant V2 — Cổng quản trị mạng
 
+**Sản phẩm thống nhất hiện tại:** dùng [compose.product.yaml](compose.product.yaml), đăng nhập
+tài khoản/mật khẩu và làm việc trên một cổng duy nhất. Agent, Gemini Gateway, MCP Tools,
+monitoring và PostgreSQL đã liên thông; portal không còn menu Lab hoặc nhập API token thủ công.
+Xem [hướng dẫn sản phẩm](docs/26_UNIFIED_PRODUCT_GUIDE.md) và [bằng chứng E2E thật](docs/27_UNIFIED_VERIFICATION.md).
+Các phần hướng dẫn token/Lab bên dưới được giữ như tài liệu lịch sử và bài thực hành.
+
 Cổng quản trị thống nhất trên nhánh `feature/real-monitoring`: Tổng quan, Thiết bị, Giám sát mạng, Sự cố, Trợ lý AI, Thông báo, Báo cáo và Cài đặt. Dữ liệu vận hành lấy từ PostgreSQL qua Monitoring API; không điền dữ liệu mô phỏng. Giao diện tiếng Việt có Light/Dark Mode, responsive và phân quyền Admin/Operator/Viewer.
 
-**Bắt đầu V2:** xem [hướng dẫn triển khai](docs/19_DEPLOYMENT_V2.md) và [hướng dẫn cổng quản trị](docs/23_PORTAL_USER_GUIDE.md). Sau khi cấu hình token và PostgreSQL, chạy `docker compose -f compose.monitoring.yaml up --build -d --wait`, mở `http://127.0.0.1:8010`, kết nối bằng token và thêm thiết bị đầu tiên.
+**Bắt đầu sản phẩm:** cấu hình tài khoản bootstrap và các dịch vụ theo [hướng dẫn sản phẩm thống nhất](docs/26_UNIFIED_PRODUCT_GUIDE.md), chạy `docker compose -f compose.product.yaml up --build -d --wait`, mở cổng Monitoring đã cấu hình và đăng nhập. Giao diện tự kết nối API cùng nguồn.
 
-**Chương 7 được giữ riêng trong Lab:** `/lab/chapter7` (Case Study và Lab 7.1–7.3). Chạy V1 bằng các lệnh bên dưới rồi mở `http://127.0.0.1:3000/lab/chapter7`. Cổng `/` của frontend cũng dùng giao diện quản trị V2; cần Monitoring API để xem dữ liệu vận hành. [Báo cáo kiểm thử UI](docs/24_PORTAL_VERIFICATION.md).
+**Tài liệu thực hành bên dưới:** mã nguồn Chương 7 và các chế độ demo V1 vẫn được giữ để học tập, kiểm thử hồi quy. Chúng không nằm trong menu, điều hướng hay luồng đăng nhập của sản phẩm. [Báo cáo kiểm thử UI trước hợp nhất](docs/24_PORTAL_VERIFICATION.md).
 
 > **Tài liệu trung tâm:**
 > - [Hướng dẫn demo & cài đặt chi tiết](docs/10_DEMO_GUIDE.md)

@@ -1,4 +1,14 @@
-# Kế hoạch cổng quản trị V2
+# Kế hoạch hợp nhất sản phẩm V1/V2
+
+Theo `docs/25_UNIFIED_PRODUCT_SPEC.md`:
+
+1. Auth/session DB + CSRF/RBAC, migration và tests bảo mật.
+2. Diagnostics thực, lưu nguồn; topology và telemetry chỉ từ dữ liệu xác thực.
+3. Agent/Gemini/MCP product flow có context PostgreSQL và ràng buộc device.
+4. Login/auto session, chat, tools, topology/telemetry; bỏ Lab khỏi product navigation.
+5. Compose một cổng, E2E PostgreSQL/browser, hồi quy Lab, tài liệu, review và commit.
+
+## Lịch sử triển khai cổng V2
 
 Theo [đặc tả](../docs/22_PORTAL_UX_SPEC.md), giữ nguyên backend monitoring.
 

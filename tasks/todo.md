@@ -13,6 +13,12 @@
 
 ## Cổng quản trị V2 trên `feature/real-monitoring`
 
+- [x] Hợp nhất sản phẩm: login/session/CSRF/RBAC; không còn menu Lab hay nhập token thủ công.
+- [x] Chat Agent/Gemini/MCP với context PostgreSQL và incident thật, scope alias/cổng được kiểm tra.
+- [x] Công cụ chẩn đoán, Topology và Telemetry có nguồn; không vẽ liên kết hoặc chỉ số giả.
+- [x] Compose sản phẩm một cổng; giữ code và kiểm thử học tập V1/Chương 7.
+- [x] E2E PostgreSQL, probe thật và Gemini/MCP thật trên stack riêng; docs 25–27.
+
 - [x] Đặc tả và kế hoạch: `docs/22_PORTAL_UX_SPEC.md`, `tasks/plan.md`.
 - [x] Portal chung frontend/monitoring; tám trang sidebar; Lab riêng.
 - [x] Responsive, Light/Dark, onboarding, loading/empty/error/offline, tooltip và dialog.

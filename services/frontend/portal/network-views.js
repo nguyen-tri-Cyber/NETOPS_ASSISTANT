@@ -17,8 +17,11 @@ import {
 import { latencyChart } from "./chart.js";
 
 export function setupView() {
-  const connected = s.connected;
-  return `<section class="panel onboarding"><div class="onboarding-intro"><p class="eyebrow">BẮT ĐẦU VỚI NETOPS</p><h2>${connected ? "Thêm thiết bị đầu tiên của bạn" : "Một nơi để hiểu toàn bộ mạng"}</h2><p>${connected ? "Khai báo thiết bị thuộc phạm vi được phép. Worker sẽ tự lên lịch đo, lưu lịch sử và theo dõi sự cố." : "Kết nối Monitoring API để xem tình trạng mạng, lịch sử và sự cố từ dữ liệu đã lưu trong PostgreSQL."}</p><button class="button primary" data-action="${connected && canAdmin() ? "add" : "connect"}">${connected && canAdmin() ? "＋ Thêm thiết bị đầu tiên" : connected ? "Đổi phiên kết nối" : "Kết nối hệ thống"} <span aria-hidden="true">→</span></button></div><div class="steps"><div class="step"><span class="step-number">1</span><div><strong>Kết nối bằng API token</strong><p>Vai trò Admin, Operator hoặc Viewer được xác nhận từ backend. Token chỉ giữ trong bộ nhớ tab.</p></div></div><div class="step"><span class="step-number">2</span><div><strong>Khai báo và cấp phép thiết bị</strong><p>Admin thêm địa chỉ, dịch vụ và chu kỳ. Chỉ kiểm tra thiết bị trong dải mạng được phép.</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Theo dõi · Phân tích · Xử lý</strong><p>Đọc kết quả đo đầu tiên, theo dõi sự cố và mở AI để phân tích bằng chứng.</p></div></div></div></section>${connected && !canAdmin() ? '<div class="notice info">Phiên của bạn chỉ có quyền ' + e(s.role) + ". Liên hệ Admin để thêm thiết bị.</div>" : ""}`;
+  return panel(
+    "Bắt đầu giám sát mạng",
+    "Tài khoản đã đăng nhập; dữ liệu được đồng bộ tự động.",
+    `<div class="empty"><span class="empty-icon" aria-hidden="true">◎</span><h2>Thêm thiết bị đầu tiên</h2><p>Khai báo thiết bị thuộc phạm vi được phép. Hệ thống sẽ tự kiểm tra, lưu lịch sử và theo dõi sự cố.</p>${canAdmin() ? '<button class="button primary" data-action="add">＋ Thêm thiết bị đầu tiên</button>' : "<p>Liên hệ Admin để khai báo thiết bị; dữ liệu sẽ tự xuất hiện khi thiết bị được thêm.</p>"}</div>`,
+  );
 }
 
 export function statCards() {
@@ -114,7 +117,7 @@ export function devicesView() {
 export function deviceOptions(selected = "", placeholder = "Chọn thiết bị") {
   return `<option value="">${placeholder}</option>${s.devices.map((d) => `<option value="${d.id}" ${String(d.id) === String(selected) ? "selected" : ""}>${e(d.name)} · ${e(d.service_type.toUpperCase())}</option>`).join("")}`;
 }
-export function monitoringView() {
+export function historyView() {
   if (!s.devices.length) return setupView();
   const checks = historyWindow(s.checks, s.hours),
     metrics = historyWindow(s.metrics, s.hours);

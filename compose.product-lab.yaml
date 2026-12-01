@@ -1,0 +1,4 @@
+# Optional real, isolated test targets; no product navigation or additional host ports.
+services:
+  tools:
+    networks: [default, lab-isolated]

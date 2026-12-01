@@ -9,13 +9,18 @@ import { formatTime, csvCell, empty, labels, deviceState } from "./core.mjs";
 import {
   overviewView,
   devicesView,
-  monitoringView,
   reportsView,
   setupView,
 } from "./network-views.js";
 import { incidentsView, notificationsView, aiView } from "./incident-views.js";
-import { settingsView, labView } from "./settings-views.js";
-import { connectDialog, deviceDialog, confirmDialog } from "./dialogs.js";
+import { settingsView } from "./settings-views.js";
+import { deviceDialog, confirmDialog } from "./dialogs.js";
+import {
+  loadMonitoringWorkspace,
+  monitoringWorkspace,
+  runDiagnostic,
+} from "./monitoring-workspace.js";
+import { createUserDialog } from "./user-management.js";
 import {
   loadHistory,
   loadEvidence,
@@ -42,7 +47,7 @@ const pages = {
     "Giám sát mạng",
     "Theo dõi phép đo và lịch sử độ trễ của từng thiết bị.",
     "M2 12h4l3-8 6 16 3-8h4",
-    monitoringView,
+    monitoringWorkspace,
   ],
   incidents: [
     "Sự cố",
@@ -73,12 +78,6 @@ const pages = {
     "Quản lý phiên kết nối, tùy chọn hiển thị và quyền truy cập.",
     "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2",
     settingsView,
-  ],
-  lab: [
-    "Lab · Chương 7",
-    "Không gian học tập và kiểm chứng độc lập với hệ thống vận hành.",
-    "",
-    labView,
   ],
 };
 let pollTimer,
@@ -126,12 +125,13 @@ function connection(text, kind = "") {
 function render() {
   const active = document.activeElement;
   const activeId = $("view").contains(active) ? active.id : null;
+  $("login-screen").hidden = s.connected;
+  $("app-shell").hidden = !s.connected;
   const page = pages[s.page];
   $("page-title").textContent = page[0];
   $("breadcrumb").textContent = page[0];
   $("page-description").textContent = page[1];
   $("navigation").innerHTML = Object.entries(pages)
-    .filter(([key]) => key !== "lab")
     .map(
       ([key, [name, , path]]) =>
         `<a class="nav-item" href="#${key}" ${key === s.page ? 'aria-current="page"' : ""}><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>${name}${key === "incidents" && s.loaded && s.incidents.some((i) => !i.recovered_at) ? `<span class="nav-count">${s.incidents.filter((i) => !i.recovered_at).length}</span>` : ""}</a>`,
@@ -142,13 +142,12 @@ function render() {
   $("add-device").hidden = !canAdmin();
   $("role-chip").hidden = !s.role;
   $("role-chip").textContent = s.role?.toUpperCase() || "";
-  $("connect-button").textContent = s.connected ? "Đổi phiên" : "Kết nối";
+  $("connect-button").textContent = "Đăng xuất";
   $("updated-at").textContent = s.updated
     ? "Đồng bộ " + new Date(s.updated).toLocaleTimeString("vi-VN")
     : "Chưa đồng bộ";
   $("view").setAttribute("aria-busy", String(s.busy && !s.loaded));
-  if (s.page === "lab" || s.page === "settings")
-    $("view").innerHTML = page[3]();
+  if (s.page === "settings") $("view").innerHTML = page[3]();
   else if (!s.connected) $("view").innerHTML = setupView();
   else if (!s.loaded)
     $("view").innerHTML = s.busy
@@ -214,7 +213,12 @@ async function refresh() {
     }
     connection(s.mode === "lab" ? "Đã kết nối · Lab" : "Đã kết nối", "live");
     message();
-    if (s.page === "monitoring" && s.selected) await loadHistory(render);
+    if (s.page === "monitoring") {
+      if (s.monitoringTab === "history" && s.selected)
+        await loadHistory(render);
+      else if (s.monitoringTab !== "history")
+        await loadMonitoringWorkspace(render);
+    }
     if (s.page === "settings" && canAdmin()) await loadAudit();
   } catch (error) {
     if (version !== sessionVersion) return;
@@ -247,8 +251,10 @@ async function loadAudit() {
   const version = sessionVersion;
   try {
     const rows = await requestList("/audit");
+    const users = await requestList("/users");
     if (version === sessionVersion) {
       s.audit = rows;
+      s.users = users;
       s.auditError = "";
     }
   } catch (error) {
@@ -261,6 +267,21 @@ function disconnect() {
   invalidateRequests();
   Object.assign(s, {
     token: "",
+    csrf: "",
+    username: "",
+    monitoringTab: "history",
+    diagnostics: [],
+    diagnosticBusy: false,
+    diagnosticError: "",
+    topology: null,
+    telemetry: null,
+    observabilityError: "",
+    services: null,
+    users: [],
+    aiQuestion: "",
+    aiTools: [],
+    aiUsage: null,
+    aiContext: null,
     role: null,
     mode: null,
     connected: false,
@@ -288,31 +309,59 @@ function disconnect() {
   message();
   render();
 }
-async function connect(token) {
-  if (!token) throw Error("Vui lòng nhập API token.");
-  disconnect();
-  s.token = token;
-  const version = sessionVersion;
-  try {
-    const info = await request("/session");
-    if (version !== sessionVersion) return;
-    if (!["admin", "operator", "viewer"].includes(info.role))
-      throw Error("Backend trả về vai trò không được hỗ trợ.");
-    s.role = info.role;
-    s.mode = info.mode;
-    s.connected = true;
-    connection("Đã xác thực", "live");
-  } catch (error) {
-    if (version === sessionVersion) {
-      s.token = "";
-      render();
-    }
-    throw error;
-  }
-  await refresh();
-  if (s.connected && version === sessionVersion)
-    toast("Đã kết nối với vai trò " + s.role + ".");
+function acceptSession(info) {
+  if (!["admin", "operator", "viewer"].includes(info.role))
+    throw Error("Vai trò không được hỗ trợ.");
+  s.role = info.role;
+  s.username = info.username || info.role;
+  s.csrf = info.csrf_token || "";
+  s.mode = info.mode || "production";
+  s.connected = true;
+  connection("Đã đăng nhập", "live");
 }
+async function restoreSession() {
+  try {
+    acceptSession(await request("/session"));
+    await refresh();
+  } catch (error) {
+    if (error.status !== 401) {
+      $("login-error").hidden = false;
+      $("login-error").textContent = error.message;
+    }
+    render();
+  }
+}
+async function logout() {
+  await request("/auth/logout", { method: "POST" });
+  disconnect();
+}
+$("login-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const form = event.target,
+    button = form.querySelector("button");
+  button.disabled = true;
+  button.textContent = "Đang đăng nhập…";
+  $("login-error").hidden = true;
+  try {
+    const info = await request("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({
+        username: form.elements.username.value.trim(),
+        password: form.elements.password.value,
+      }),
+    });
+    form.elements.password.value = "";
+    acceptSession(info);
+    await refresh();
+  } catch (error) {
+    $("login-error").hidden = false;
+    $("login-error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Đăng nhập";
+  }
+};
+
 async function saved(text) {
   toast(text);
   await refresh();
@@ -324,10 +373,25 @@ async function navigate() {
   $("menu-toggle").setAttribute("aria-expanded", "false");
   if (s.page !== "ai" && s.aiBusy) stopAI();
   render();
+  if (s.connected && s.loaded && s.page === "ai") {
+    try {
+      s.services = await request("/services");
+      if (s.page === "ai") render();
+    } catch (error) {
+      message(error.message);
+    }
+  }
   if (s.connected && s.loaded && s.page === "settings" && canAdmin()) {
     await loadAudit();
     if (s.page === "settings") render();
   }
+  if (
+    s.connected &&
+    s.loaded &&
+    s.page === "monitoring" &&
+    s.monitoringTab !== "history"
+  )
+    await loadMonitoringWorkspace(render);
   $("content").focus({ preventScroll: true });
 }
 function go(page) {
@@ -337,12 +401,26 @@ function go(page) {
 
 async function action(name, id) {
   const d = s.devices.find((x) => x.id === Number(id));
-  if (name === "connect") return connectDialog(connect);
+  if (name === "connect") return logout();
   if (name === "disconnect") {
-    disconnect();
+    await logout();
     return;
   }
   if (name === "refresh") return refresh();
+  if (name === "create-user" && canAdmin())
+    return createUserDialog(async () => {
+      await loadAudit();
+      render();
+      toast("Đã cấp tài khoản.");
+    });
+  if (name === "monitoring-tab") {
+    s.monitoringTab = id;
+    await loadMonitoringWorkspace(render);
+    render();
+    return;
+  }
+  if (name === "run-diagnostic") return runDiagnostic(render);
+  if (name === "retry-workspace") return loadMonitoringWorkspace(render);
   if (name === "add") return deviceDialog(null, saved);
   if (name === "edit" && d) return deviceDialog(d, saved);
   if (name === "delete" && d && canAdmin())
@@ -358,6 +436,7 @@ async function action(name, id) {
     );
   if (name === "history" && d) {
     s.selected = String(d.id);
+    s.monitoringTab = "history";
     go("monitoring");
     return loadHistory(render);
   }
@@ -461,6 +540,7 @@ document.addEventListener("click", (event) => {
   }
 });
 document.addEventListener("input", (event) => {
+  if (event.target.id === "chat-question") s.aiQuestion = event.target.value;
   if (event.target.id === "device-query") {
     const start = event.target.selectionStart;
     s.query = event.target.value;
@@ -468,6 +548,16 @@ document.addEventListener("input", (event) => {
     const input = $("device-query");
     input.focus();
     input.setSelectionRange(start, start);
+  }
+});
+document.addEventListener("submit", (event) => {
+  if (event.target.id === "diagnostic-form") {
+    event.preventDefault();
+    runDiagnostic(render);
+  }
+  if (event.target.id === "chat-form") {
+    event.preventDefault();
+    if (canOperate()) diagnose(render, s.aiQuestion);
   }
 });
 document.addEventListener("change", async (event) => {
@@ -486,7 +576,8 @@ document.addEventListener("change", async (event) => {
   }
   if (event.target.id === "history-device") {
     s.selected = value;
-    await loadHistory(render);
+    if (s.monitoringTab === "history") await loadHistory(render);
+    else await loadMonitoringWorkspace(render);
   }
   if (event.target.id === "history-window") {
     s.hours = Number(value);
@@ -499,7 +590,8 @@ document.addEventListener("change", async (event) => {
     schedulePoll();
   }
 });
-$("connect-button").onclick = () => connectDialog(connect);
+$("connect-button").onclick = () =>
+  logout().catch((error) => message(error.message));
 $("add-device").onclick = () => deviceDialog(null, saved);
 $("refresh").onclick = refresh;
 $("theme-toggle").onclick = () =>
@@ -534,3 +626,4 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("hashchange", navigate);
 navigate();
+restoreSession();

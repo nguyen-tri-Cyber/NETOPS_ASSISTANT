@@ -51,12 +51,14 @@ main {
   color: var(--accent);
   text-decoration: none;
 }
-.button.primary {
+.button.primary,
+.button.primary:hover:not(:disabled) {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--surface);
 }
-:root[data-theme="dark"] .button.primary {
+:root[data-theme="dark"] .button.primary,
+:root[data-theme="dark"] .button.primary:hover:not(:disabled) {
   color: #102d29;
 }
 .button.danger {

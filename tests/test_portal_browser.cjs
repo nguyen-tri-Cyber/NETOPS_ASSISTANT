@@ -55,12 +55,14 @@ test(
       await visible(`#navigation a[href="#${name}"][aria-current=page]`);
     };
     const connect = async (role) => {
-      await click("#connect-button");
+      if (await page.locator("#app-shell").isVisible())
+        await click("#connect-button");
+      await page.locator("#login-form [name=username]").fill(role);
       await page
-        .locator("#connection-form input")
-        .fill("portal-browser-test-" + role);
-      await click("#connection-form button[type=submit]");
-      await page.locator("#dialog").waitFor({ state: "hidden" });
+        .locator("#login-form [name=password]")
+        .fill("portal-browser-password");
+      await click("#login-form button[type=submit]");
+      await page.locator("#login-screen").waitFor({ state: "hidden" });
       await visible("#connection.live");
     };
     const api = async (method, url, body) => {
@@ -77,22 +79,33 @@ test(
       for (const d of await api("GET", "/devices"))
         await api("DELETE", "/devices/" + d.id);
       await page.goto(base);
-      await visible("[data-action=connect]");
+      await visible("#login-form");
       assert.equal(await page.locator(".stat-number").count(), 0);
       await page.screenshot({
         path: path.join(artifacts, "01-onboarding.png"),
         fullPage: true,
       });
-      await click("#connect-button");
-      await page.locator("#connection-form input").fill("invalid-token");
-      await click("#connection-form button[type=submit]");
-      await visible("#dialog .form-error");
+      await page.locator("#login-form [name=username]").fill("admin");
+      await page
+        .locator("#login-form [name=password]")
+        .fill("invalid-password");
+      await click("#login-form button[type=submit]");
+      await visible("#login-error");
       assert.match(
-        await page.locator("#dialog .form-error").innerText(),
-        /Token/,
+        await page.locator("#login-error").innerText(),
+        /đăng nhập|mật khẩu/,
       );
-      await click("#dialog .icon-button[data-close-dialog]");
       await connect("admin");
+      for (const role of ["viewer", "operator"]) {
+        const response = await context.request.post(base + "/api/v2/users", {
+          headers: { Authorization: "Bearer portal-browser-test-admin" },
+          data: { username: role, password: "portal-browser-password", role },
+        });
+        assert.ok([201, 409].includes(response.status()));
+      }
+      await page.reload();
+      await visible("#connection.live");
+      assert.ok(await page.locator("#login-screen").isHidden());
       await click("#add-device");
       await page.locator("#device-form [name=name]").fill("UI Web");
       await page.locator("#device-form [name=host]").fill("127.0.0.1");
@@ -162,11 +175,11 @@ test(
       await page.waitForFunction(() =>
         document
           .getElementById("ai-status")
-          ?.textContent.includes("không khả dụng"),
+          ?.textContent.includes("chưa sẵn sàng"),
       );
       assert.ok(await page.locator("text=Kết quả đã đo").isVisible());
       // Test-only SSE boundary fixture for success, interruption and cancellation.
-      await page.route("**/api/v2/devices/*/diagnose", (route) =>
+      await page.route("**/api/v2/chat", (route) =>
         route.fulfill({
           contentType: "text/event-stream",
           body: 'event: delta\ndata: {"text":"Đã phân tích bằng chứng tiếng Việt."}\n\nevent: done\ndata: {"status":"ok"}\n\n',
@@ -177,8 +190,8 @@ test(
         document.getElementById("ai-status")?.textContent.includes("hoàn tất"),
       );
       assert.match(await page.locator("#ai-answer").innerText(), /tiếng Việt/);
-      await page.unroute("**/api/v2/devices/*/diagnose");
-      await page.route("**/api/v2/devices/*/diagnose", (route) =>
+      await page.unroute("**/api/v2/chat");
+      await page.route("**/api/v2/chat", (route) =>
         route.fulfill({
           contentType: "text/event-stream",
           body: 'event: delta\ndata: {"text":"Chưa hoàn tất"}\n\n',
@@ -188,8 +201,8 @@ test(
       await page.waitForFunction(() =>
         document.getElementById("ai-status")?.textContent.includes("gián đoạn"),
       );
-      await page.unroute("**/api/v2/devices/*/diagnose");
-      await page.route("**/api/v2/devices/*/diagnose", async (route) => {
+      await page.unroute("**/api/v2/chat");
+      await page.route("**/api/v2/chat", async (route) => {
         await new Promise((r) => setTimeout(r, 1000));
         await route
           .fulfill({
@@ -203,7 +216,7 @@ test(
       await page.waitForFunction(() =>
         document.getElementById("ai-status")?.textContent.includes("Đã dừng"),
       );
-      await page.unroute("**/api/v2/devices/*/diagnose");
+      await page.unroute("**/api/v2/chat");
       await page.screenshot({
         path: path.join(artifacts, "03-evidence-ai.png"),
         fullPage: true,
@@ -408,11 +421,11 @@ test(
       );
       await click("#dialog button[type=submit]");
       await page.locator("#dialog").waitFor({ state: "hidden" });
-      await page.locator('a[href="#lab"]').click();
-      await visible("text=Khu vực thực hành độc lập");
-      await click('a[href="/lab/chapter7"]');
-      await visible("text=Khu vực Lab");
-      await visible("#question");
+      assert.equal(await page.locator('a[href="#lab"]').count(), 0);
+      assert.equal(
+        (await context.request.get(base + "/lab/chapter7")).status(),
+        404,
+      );
       assert.deepEqual(errors, []);
       fs.writeFileSync(
         path.join(artifacts, "result.json"),
@@ -452,11 +465,11 @@ test(
       process.env.PORTAL_FRONTEND_URL || "http://127.0.0.1:18121";
     try {
       await page.goto(frontend);
-      await page.locator("#connect-button").click();
+      await page.locator("#login-form [name=username]").fill("viewer");
       await page
-        .locator("#connection-form input")
-        .fill("portal-browser-test-viewer");
-      await page.locator("#connection-form button[type=submit]").click();
+        .locator("#login-form [name=password]")
+        .fill("portal-browser-password");
+      await page.locator("#login-form button[type=submit]").click();
       await page.locator("#connection.live").waitFor();
       await page.locator('#navigation a[href="#devices"]').click();
       await page.locator("td .device-name").first().waitFor();
@@ -474,6 +487,125 @@ test(
         path: path.join(artifacts, "06-lab.png"),
         fullPage: true,
       });
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test(
+  "diagnostic workspace, topology, telemetry and account forms use real APIs",
+  { timeout: 120000 },
+  async () => {
+    const browser = await chromium.launch({
+      headless: true,
+      channel: "chrome",
+    });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 1000 },
+    });
+    const page = await context.newPage();
+    try {
+      await page.goto(base);
+      await page.locator("#login-form [name=username]").fill("admin");
+      await page
+        .locator("#login-form [name=password]")
+        .fill("portal-browser-password");
+      await page.locator("#login-form button").click();
+      await page.locator("#connection.live").waitFor();
+      await page.locator('#navigation a[href="#monitoring"]').click();
+      await page.locator("[data-action=monitoring-tab][data-id=tools]").click();
+      const options = await page
+        .locator("#history-device option")
+        .evaluateAll((nodes) =>
+          nodes.filter((n) => n.value).map((n) => n.value),
+        );
+      assert.ok(options.length > 0);
+      await page.locator("#history-device").selectOption(options[0]);
+      const previousRows = await (
+        await page.request.get(
+          base + "/api/v2/devices/" + options[0] + "/diagnostics",
+        )
+      ).json();
+      for (const protocol of ["ping", "dns", "tcp", "http", "tls"]) {
+        await page
+          .locator("#diagnostic-form [name=protocol]")
+          .selectOption(protocol);
+        await page
+          .locator("#diagnostic-form [name=port]")
+          .fill(
+            ["tcp", "http", "tls"].includes(protocol) ? new URL(base).port : "",
+          );
+        await page
+          .locator("#diagnostic-form [name=path]")
+          .fill(protocol === "http" ? "/probe-target" : "");
+        const response = page.waitForResponse(
+          (r) =>
+            r.url().endsWith("/diagnostics") && r.request().method() === "POST",
+        );
+        await page.locator("#diagnostic-form button[type=submit]").click();
+        assert.equal((await response).status(), 200);
+        await page
+          .locator("#diagnostic-form button[type=submit]")
+          .waitFor({ state: "visible" });
+        await page.waitForFunction(
+          () =>
+            !document.querySelector("#diagnostic-form button[type=submit]")
+              ?.disabled,
+        );
+      }
+      assert.equal(
+        await page.locator("#view tbody tr").count(),
+        previousRows.length + 5,
+      );
+      await page.screenshot({
+        path: path.join(artifacts, "07-diagnostics.png"),
+        fullPage: true,
+      });
+      await page
+        .locator("[data-action=monitoring-tab][data-id=topology]")
+        .click();
+      await page.locator(".topology-node").first().waitFor();
+      assert.match(await page.locator("#view").innerText(), /LLDP\/CDP\/SNMP/);
+      await page.screenshot({
+        path: path.join(artifacts, "08-topology.png"),
+        fullPage: true,
+      });
+      await page
+        .locator("[data-action=monitoring-tab][data-id=telemetry]")
+        .click();
+      await page.locator("#view tbody tr").first().waitFor();
+      assert.match(
+        await page.locator("#view").innerText(),
+        /postgresql.metrics/,
+      );
+      await page.screenshot({
+        path: path.join(artifacts, "09-telemetry.png"),
+        fullPage: true,
+      });
+      await page.locator('#navigation a[href="#settings"]').click();
+      await page.locator("[data-action=create-user]").click();
+      await page
+        .locator("#user-form [name=username]")
+        .fill("reader-" + Date.now());
+      await page
+        .locator("#user-form [name=password]")
+        .fill("browser-created-password");
+      await page.locator("#user-form button[type=submit]").click();
+      await page.locator("#dialog").waitFor({ state: "hidden" });
+      for (const tab of ["tools", "topology", "telemetry"]) {
+        await page.locator('#navigation a[href="#monitoring"]').click();
+        await page
+          .locator(`[data-action=monitoring-tab][data-id=${tab}]`)
+          .click();
+        const result = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        assert.deepEqual(
+          result.violations.map((v) => v.id),
+          [],
+        );
+      }
     } finally {
       await browser.close();
     }

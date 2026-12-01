@@ -1,5 +1,20 @@
 export const state = {
   token: "",
+  csrf: "",
+  username: "",
+  monitoringTab: "history",
+  diagnostics: [],
+  diagnosticBusy: false,
+  diagnosticError: "",
+  topology: null,
+  telemetry: null,
+  observabilityError: "",
+  services: null,
+  users: [],
+  aiQuestion: "",
+  aiTools: [],
+  aiUsage: null,
+  aiContext: null,
   role: null,
   mode: null,
   connected: false,
@@ -43,15 +58,15 @@ export class APIError extends Error {
   }
 }
 const messages = {
-  401: "Token không hợp lệ hoặc đã hết hiệu lực. Hãy kết nối lại.",
+  401: "Tên đăng nhập hoặc mật khẩu không đúng, hoặc phiên đã hết hạn. Vui lòng đăng nhập lại.",
   403: "Không đủ quyền, hoặc thiết bị chưa được cấp phép / ngoài dải mạng cho phép.",
   404: "Không tìm thấy dữ liệu. Thiết bị hoặc sự cố có thể đã bị xóa.",
-  409: "Tên thiết bị đã tồn tại. Hãy chọn một tên khác.",
+  409: "Tên đã tồn tại. Hãy chọn một tên khác.",
   422: "Dữ liệu chưa hợp lệ. Kiểm tra tên, địa chỉ, cổng, đường dẫn và chu kỳ đo.",
   429: "Đã vượt giới hạn yêu cầu. Chờ một phút rồi thử lại hoặc tăng chu kỳ cập nhật.",
   500: "Backend gặp lỗi xử lý. Dữ liệu đang hiển thị có thể đã cũ.",
   502: "Không kết nối được backend. Kiểm tra dịch vụ Monitoring API.",
-  503: "Backend chưa sẵn sàng. Kiểm tra Monitoring API, PostgreSQL và cấu hình token.",
+  503: "Hệ thống chưa sẵn sàng. Kiểm tra dịch vụ, PostgreSQL và cấu hình tài khoản quản trị ở backend.",
 };
 export async function request(path, options = {}) {
   let response;
@@ -59,9 +74,11 @@ export async function request(path, options = {}) {
     response = await fetch("/api/v2" + path, {
       ...options,
       cache: "no-store",
+      credentials: "same-origin",
       signal: options.signal || AbortSignal.timeout(15000),
       headers: {
-        Authorization: "Bearer " + state.token,
+        ...(state.token ? { Authorization: "Bearer " + state.token } : {}),
+        ...(state.csrf ? { "X-CSRF-Token": state.csrf } : {}),
         ...(options.body ? { "Content-Type": "application/json" } : {}),
         ...options.headers,
       },

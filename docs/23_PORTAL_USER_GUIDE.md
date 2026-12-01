@@ -1,5 +1,9 @@
 # Sử dụng cổng quản trị mạng
 
+> Luồng token bên dưới là phiên bản portal trước khi hợp nhất. Sản phẩm hiện tại dùng
+> đăng nhập tài khoản/mật khẩu và tự khôi phục session, không có menu Lab.
+> Xem [hướng dẫn thống nhất](26_UNIFIED_PRODUCT_GUIDE.md).
+
 ## Kết nối và thiết bị đầu tiên
 
 1. Mở `/` trên frontend hoặc Monitoring API, chọn **Kết nối** và nhập API token được cấp.

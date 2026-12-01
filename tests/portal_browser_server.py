@@ -19,6 +19,8 @@ os.environ["MONITOR_RATE_LIMIT_PER_MINUTE"] = "10000"
 os.environ["MONITOR_MODE"] = "production"
 os.environ["ALLOWED_NETWORKS"] = "127.0.0.1/32,::1/128"
 os.environ["LLM_BASE_URL"] = "http://127.0.0.1:19999"
+os.environ['NETOPS_ADMIN_USERNAME']='admin'
+os.environ['NETOPS_ADMIN_PASSWORD']='portal-browser-password'
 engine = create_engine(url, **({"connect_args": {"check_same_thread": False}, "poolclass": StaticPool}
                               if url == "sqlite://" else {}))
 Base.metadata.create_all(engine)

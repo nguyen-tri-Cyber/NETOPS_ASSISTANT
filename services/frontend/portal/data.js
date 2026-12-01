@@ -1,5 +1,6 @@
 import { state as s, request, requestList } from "./state.js";
 import { SSEParser } from "./core.mjs";
+import { toolCards, usageView } from "./chat-view.js";
 
 let historyVersion = 0,
   evidenceVersion = 0,
@@ -51,6 +52,9 @@ export async function loadEvidence(id, incident, render) {
   s.incidentContext = incident;
   s.evidence = null;
   s.answer = "";
+  s.aiTools = [];
+  s.aiUsage = null;
+  s.aiContext = null;
   s.aiStatus = "";
   s.aiBusy = false;
   s.evidenceError = "";
@@ -77,30 +81,49 @@ export async function loadEvidence(id, incident, render) {
   }
 }
 
-export async function diagnose(render) {
-  if (s.aiBusy || !s.evidenceDevice) return;
+export async function diagnose(render, question = null) {
+  if (s.aiBusy) return;
   stopAI();
   const controller = new AbortController();
   aiController = controller;
   const version = evidenceVersion,
     token = s.token;
-  const timer = setTimeout(() => controller.abort("timeout"), 90000);
+  const timer = setTimeout(() => controller.abort("timeout"), 180000);
   s.aiBusy = true;
   s.answer = "";
+  s.aiTools = [];
+  s.aiUsage = null;
+  s.aiContext = null;
   s.aiStatus = "Đang kết nối Gemini và phân tích bằng chứng…";
   render();
   let done = false,
     failed = false,
     reader;
   try {
-    const response = await request(`/devices/${s.evidenceDevice}/diagnose`, {
+    const response = await request("/chat", {
       method: "POST",
+      body: JSON.stringify({
+        question:
+          question?.trim() ||
+          "Phân tích tình trạng hiện tại, các sự cố và bằng chứng đo. Nêu nguyên nhân còn cần kiểm chứng.",
+        ...(s.evidenceDevice ? { device_id: Number(s.evidenceDevice) } : {}),
+        ...(s.incidentContext ? { incident_id: s.incidentContext.id } : {}),
+      }),
       stream: true,
       signal: controller.signal,
     });
     reader = response.body.getReader();
     const parser = new SSEParser((event, data) => {
       if (version !== evidenceVersion || token !== s.token) return;
+      if (event === "context") s.aiContext = data;
+      if (event === "tool_start") s.aiTools.push({ ...data, running: true });
+      if (event === "tool_result") {
+        const at = s.aiTools.findIndex((t) => t.call_id === data.call_id);
+        if (at >= 0) s.aiTools[at] = { ...data, running: false };
+        else s.aiTools.push({ ...data, running: false });
+      }
+      if (event === "usage") s.aiUsage = data;
+      if (event === "notice") s.aiStatus = data.message;
       if (
         event === "evidence" &&
         data?.evidence &&
@@ -115,6 +138,7 @@ export async function diagnose(render) {
       if (event === "error") {
         failed = true;
         s.aiStatus =
+          data.message ||
           "AI không khả dụng hoặc luồng bị lỗi. Bằng chứng đo vẫn có sẵn; bạn có thể thử phân tích lại.";
       }
       if (event === "done") {
@@ -134,6 +158,13 @@ export async function diagnose(render) {
       if (status) {
         status.textContent = s.aiStatus;
         status.hidden = false;
+      }
+      const tools = document.getElementById("ai-tools");
+      if (tools) tools.innerHTML = toolCards();
+      const usage = document.getElementById("ai-usage");
+      if (usage) {
+        usage.innerHTML = usageView();
+        usage.hidden = !s.aiUsage;
       }
     });
     while (true) {
@@ -160,6 +191,9 @@ export async function diagnose(render) {
     if (aiController === controller) aiController = null;
     if (version === evidenceVersion && token === s.token) {
       s.aiBusy = false;
+      s.aiTools = s.aiTools.map((tool) =>
+        tool.running ? { ...tool, running: false, incomplete: true } : tool,
+      );
       render();
     }
   }
