@@ -11,26 +11,27 @@ from typing import Any
 
 
 class FaultServerState:
-    def __init__(self, sequence: list[int] | None = None, retry_after: str = "0.25",
-                 seed: int | None = None, random_fail_prob: float = 0.0):
-        self.sequence = list(sequence or [429, 503])
+    def __init__(self, sequence: list[int | str] | None = None, retry_after: str = "0.25",
+                 timeout_sleep: float = 0.6, seed: int | None = None, random_fail_prob: float = 0.0):
+        self.sequence = list(sequence if sequence is not None else [429, 503])
         self.retry_after = retry_after
+        self.timeout_sleep = timeout_sleep
         self.rng = random.Random(seed)
         self.random_fail_prob = random_fail_prob
         self.lock = threading.Lock()
         self.requests: list[dict[str, Any]] = []
 
-    def next_status(self) -> int:
+    def next_action(self) -> int | str:
         with self.lock:
             idx = len(self.requests)
             if idx < len(self.sequence):
-                status = self.sequence[idx]
+                action: int | str = self.sequence[idx]
             elif self.random_fail_prob > 0 and self.rng.random() < self.random_fail_prob:
-                status = self.rng.choice([429, 503])
+                action = self.rng.choice([429, 503])
             else:
-                status = 200
-            self.requests.append({"attempt": idx + 1, "ts": time.monotonic(), "status": status})
-            return status
+                action = 200
+            self.requests.append({"attempt": idx + 1, "ts": time.monotonic(), "status": action})
+            return action
 
 
 def start_fault_server(state: FaultServerState, host: str = "127.0.0.1", port: int = 0):
@@ -44,7 +45,27 @@ def start_fault_server(state: FaultServerState, host: str = "127.0.0.1", port: i
             length = int(self.headers.get("Content-Length", "0"))
             raw_body = self.rfile.read(length)
             req_json = json.loads(raw_body.decode("utf-8") or "{}")
-            status = state.next_status()
+            action = state.next_action()
+            if action == "timeout":
+                time.sleep(state.timeout_sleep)
+                try:
+                    self.send_response(504)
+                    self.end_headers()
+                except OSError:
+                    pass
+                return
+
+            if action == "partial_drop":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(b'data: {"choices":[{"delta":{"content":"Partial "},"finish_reason":null}]}\n\n')
+                self.wfile.flush()
+                # Close socket abruptly before finish_reason="stop" / [DONE]
+                self.close_connection = True
+                return
+
+            status = int(action)
             if status in (429, 503):
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")

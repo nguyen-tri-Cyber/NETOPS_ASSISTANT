@@ -28,6 +28,7 @@ services:
     command: ["python", "-m", "uvicorn", "${MCP_ASGI_APP:-services.mcp_tools.main:app}", "--host", "0.0.0.0", "--port", "8002"]
     environment:
       ALLOWED_NETWORKS: ${ALLOWED_NETWORKS:-127.0.0.1/32,::1/128}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-tools:*,127.0.0.1:*,localhost:*}
     healthcheck:
       test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8002/health').raise_for_status()"]
       interval: 10s
@@ -62,8 +63,10 @@ services:
     environment:
       FRONTEND_MODE: ${NETOPS_MODE:-connected}
       AGENT_BASE_URL: http://agent:8000
+      LLM_BASE_URL: http://llm:8001
+      TOOLS_BASE_URL: http://tools:8002
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:3000/health').raise_for_status()"]
       interval: 10s
@@ -95,4 +98,9 @@ services:
     volumes:
       - ./infra/tls_demo/certs:/certs:ro
     ports:
-      - "127.0.0.1:3443:3443"
+      - "127.0.0.1:${HTTPS_HOST_PORT:-3443}:3443"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('https://127.0.0.1:3443/proxy-health', verify='/certs/ca.crt').raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

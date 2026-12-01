@@ -40,8 +40,11 @@ async def integrated_events(req: ChatRequest, request: Request):
         async with httpx.AsyncClient(trust_env=False) as client:
             if real:
                 from services.agent.llm_client import LLM_BASE_URL
-                response = await client.get(f"{LLM_BASE_URL}/health", timeout=5)
-                response.raise_for_status()
+                try:
+                    response = await client.get(f"{LLM_BASE_URL}/health", timeout=5)
+                    response.raise_for_status()
+                except httpx.HTTPError as exc:
+                    raise LLMGatewayError("LLM_CONNECTION_ERROR", "Không kết nối được tới dịch vụ LLM Gateway.") from exc
                 if response.json().get("mode") != "gemini":
                     raise LLMGatewayError("REAL_REQUIRES_GEMINI", "Chế độ thật yêu cầu Gateway Gemini.")
             # Bước 1: Lấy kế hoạch gọi tool từ LLM Gateway

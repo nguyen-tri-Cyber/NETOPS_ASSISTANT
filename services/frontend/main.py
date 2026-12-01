@@ -20,6 +20,8 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 MODE = read_mode("FRONTEND_MODE")
 AGENT_URL = os.getenv("AGENT_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+LLM_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
+TOOLS_URL = os.getenv("TOOLS_BASE_URL", "http://127.0.0.1:8002").rstrip("/")
 ALLOWED = [t["name"] for t in TOOLS]
 
 async def realistic_streaming_events(req: ChatRequest):
@@ -91,6 +93,53 @@ async def realistic_streaming_events(req: ChatRequest):
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "frontend", "mode": MODE, "contract_version": VERSION}
+
+
+@app.get("/api/v1/status")
+async def service_status():
+    """Aggregate read-only health/mode status of downstream services without exposing secrets."""
+    frontend_info = {"status": "ok", "service": "frontend", "mode": MODE, "contract_version": VERSION}
+    if MODE == "mock":
+        return {
+            "mode": MODE,
+            "simulated": True,
+            "services": {
+                "frontend": frontend_info,
+                "agent": {"status": "standalone-mock", "mode": "mock"},
+                "llm_gateway": {"status": "standalone-mock", "mode": "mock"},
+                "mcp_tools": {"status": "standalone-mock", "mode": "mock"},
+            },
+        }
+
+    async def probe(client: httpx.AsyncClient, url: str) -> dict:
+        try:
+            resp = await client.get(f"{url}/health")
+            resp.raise_for_status()
+            payload = resp.json()
+            return {
+                "status": payload.get("status", "ok"),
+                "mode": payload.get("mode", "unknown"),
+                "contract_version": payload.get("contract_version"),
+            }
+        except httpx.HTTPError:
+            return {"status": "unreachable", "mode": "unknown"}
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(1.5, connect=1.0), trust_env=False) as client:
+        agent_s, llm_s, tools_s = await asyncio.gather(
+            probe(client, AGENT_URL),
+            probe(client, LLM_URL),
+            probe(client, TOOLS_URL),
+        )
+    return {
+        "mode": MODE,
+        "simulated": MODE != "real",
+        "services": {
+            "frontend": frontend_info,
+            "agent": agent_s,
+            "llm_gateway": llm_s,
+            "mcp_tools": tools_s,
+        },
+    }
 
 @app.get("/", response_class=HTMLResponse)
 def index():

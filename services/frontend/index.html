@@ -30,6 +30,7 @@
     </div>
 
     <div class="header-right">
+      <div class="status-chip" id="mode-badge" title="Chế độ và trạng thái các service">Đang kiểm tra…</div>
       <div class="status-chip">
         <span class="dot" id="status-indicator"></span>
         <span id="state">Sẵn sàng</span>
@@ -124,6 +125,9 @@
   <!-- Core Client Controller Script (< 250 lines) -->
   <script>
 const $ = id => document.getElementById(id);
+const safeEsc = s => (typeof escapeHtml === "function"
+  ? escapeHtml(String(s ?? ""))
+  : String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
 let controller;
 let currentActiveTab = 'overview';
 let activeTurnId = null;
@@ -174,7 +178,7 @@ function createTurn(userText) {
 
   const userRow = document.createElement("div");
   userRow.className = "user-bubble-row";
-  const userSafe = typeof escapeHtml === "function" ? escapeHtml(userText) : userText;
+  const userSafe = safeEsc(userText);
   userRow.innerHTML = `
     <div class="user-bubble">
       <span>${userSafe}</span>
@@ -225,6 +229,53 @@ function createTurn(userText) {
   };
 }
 
+function renderTurnMetrics(ui, startedAt, firstTokenMs, simulated, usage) {
+  if (!ui) return;
+  const bar = $(`${ui.turnId}-metrics-bar`);
+  if (!bar) return;
+  const elapsedMs = Math.max(0, Date.now() - startedAt);
+  const parts = [
+    `Nguồn: <strong>${simulated ? "MÔ PHỎNG" : "THẬT"}</strong>`,
+    `Tổng thời gian: <strong>${elapsedMs} ms</strong>`
+  ];
+  if (firstTokenMs !== null) {
+    parts.push(`TTFT (client): <strong>${firstTokenMs} ms</strong>`);
+  }
+  if (usage && (usage.input_tokens != null || usage.output_tokens != null)) {
+    const inTok = usage.input_tokens ?? 0;
+    const outTok = usage.output_tokens ?? 0;
+    const totTok = usage.total_tokens ?? (inTok + outTok);
+    parts.push(`Tokens: <strong>${inTok} in / ${outTok} out (${totTok} tổng)</strong>`);
+    if (usage.cost_usd != null) {
+      parts.push(`Chi phí ước tính: <strong>$${Number(usage.cost_usd).toFixed(6)}</strong>`);
+    }
+    if (usage.model) {
+      parts.push(`Model: <strong>${safeEsc(String(usage.model))}</strong>`);
+    }
+  } else if (simulated) {
+    parts.push("Tokens/Chi phí: <strong>N/A (Mô phỏng)</strong>");
+  }
+  if (bar.style) bar.style.display = "flex";
+  bar.innerHTML = parts.map(p => `<span>${p}</span>`).join(" · ");
+}
+
+function appendLiveToolCard(ui, name, statusLabel, ok, detailObj) {
+  if (!ui) return;
+  const wrap = $(`${ui.turnId}-tools-live`);
+  if (!wrap) return;
+  if (wrap.style) wrap.style.display = "flex";
+  const card = document.createElement("div");
+  card.className = "tool-card";
+  if (card.style) {
+    card.style.cssText = "padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;background:var(--surface-2,transparent);";
+  }
+  const badgeColor = ok === false ? "#ef4444" : "#10b981";
+  const detailText = typeof detailObj === "string" ? detailObj : JSON.stringify(detailObj || {});
+  const clipped = detailText.length > 260 ? detailText.slice(0, 260) + "…" : detailText;
+  card.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;"><strong>${safeEsc(String(name || ""))}</strong><span style="color:${badgeColor};font-weight:600;">${safeEsc(statusLabel)}</span></div><code style="display:block;white-space:pre-wrap;word-break:break-word;color:var(--ink-muted);">${safeEsc(clipped)}</code>`;
+  wrap.appendChild(card);
+}
+
 async function handleFormSubmit(e) {
   if (e && e.preventDefault) e.preventDefault();
   controller = new AbortController();
@@ -248,6 +299,9 @@ async function handleFormSubmit(e) {
     ui = createTurn(userText);
   }
 
+  const startedAt = Date.now();
+  let firstTokenMs = null;
+  let lastUsage = null;
   let finished = false;
   let simulated = true;
   let activeRow = null;
@@ -259,6 +313,10 @@ async function handleFormSubmit(e) {
       const label = simulated ? "MÔ PHỎNG" : "CHẾ ĐỘ THẬT";
       $("state").textContent = label + " — đang xử lý";
       if (ui && $(`${ui.turnId}-source`)) $(`${ui.turnId}-source`).textContent = label;
+      const badge = $("mode-badge");
+      if (badge) {
+        badge.textContent = simulated ? "Chế độ: MÔ PHỎNG" : "Chế độ: THẬT";
+      }
     }
     if (event === "meta" && $("meta-request-id") && data.request_id) {
       $("meta-request-id").textContent = `Request ID: ${data.request_id}`;
@@ -269,8 +327,8 @@ async function handleFormSubmit(e) {
       if (ui && ui.traceTbody) {
         activeRow = document.createElement("tr");
         activeRow.innerHTML = `
-          <td><strong>⚡ ${escapeHtml(data.name)}</strong></td>
-          <td style="color:var(--ink-muted);">Tham số: ${escapeHtml(JSON.stringify(data.arguments || {}))}</td>
+          <td><strong>⚡ ${safeEsc(data.name)}</strong></td>
+          <td style="color:var(--ink-muted);">Tham số: ${safeEsc(JSON.stringify(data.arguments || {}))}</td>
           <td style="text-align:right;"><span class="chip chip-pending">ĐANG ĐO...</span></td>
         `;
         ui.traceTbody.appendChild(activeRow);
@@ -279,47 +337,97 @@ async function handleFormSubmit(e) {
 
     if (event === "tool_result") {
       if ($("tools")) $("tools").textContent += JSON.stringify(data, null, 2) + "\n";
+      const d = data.data || {};
+      appendLiveToolCard(
+        ui,
+        data.name,
+        data.ok === false ? "Bị chặn / Lỗi" : "Thành công",
+        data.ok !== false,
+        data.ok === false ? (data.error || d) : d
+      );
+      if (ui && data.ok === false) {
+        const secBanner = $(`${ui.turnId}-security-banner`);
+        if (secBanner) {
+          const errObj = data.error || {};
+          const msg = errObj.message || JSON.stringify(errObj) || "Thao tác không hợp lệ hoặc bị chặn bởi allowlist.";
+          if (secBanner.style) secBanner.style.display = "block";
+          secBanner.textContent = `🛡 Cảnh báo / Chặn bảo mật (${data.name}): ${errObj.code ? "[" + errObj.code + "] " : ""}${msg}`;
+        }
+      }
       if (ui && ui.traceTbody) {
         const row = activeRow || document.createElement("tr");
         const { metricStr, chipHtml } = typeof formatToolResultMetric === "function" 
           ? formatToolResultMetric(data)
-          : { metricStr: JSON.stringify(data.data || {}), chipHtml: '' };
+          : { metricStr: safeEsc(JSON.stringify(data.data || {})), chipHtml: '' };
 
-        const d = data.data || {};
         if (data.name === "ping_host" && $(`${ui.turnId}-sum-ping`)) {
           $(`${ui.turnId}-sum-ping`).textContent = data.ok === false ? "Lỗi / thiếu dữ liệu" : (d.reachable === false ? "Không phản hồi" : (d.rtt_min_avg_max || (d.rtt_ms != null ? d.rtt_ms + " ms" : "Có phản hồi; chưa đo RTT")));
         } else if (data.name === "dns_lookup" && $(`${ui.turnId}-sum-dns`)) {
           $(`${ui.turnId}-sum-dns`).textContent = data.ok === false ? "Lỗi / thiếu dữ liệu" : (d.addresses || [d.resolved_ip || d.ip || "Chưa có dữ liệu"]).join(", ");
         } else if (data.name === "check_port" && $(`${ui.turnId}-sum-port`)) {
           $(`${ui.turnId}-sum-port`).textContent = data.ok === false ? "Lỗi / thiếu dữ liệu" : (d.status || (d.open ? "Mở" : "Đóng"));
-          $(`${ui.turnId}-sum-port`).style.color = d.open ? "#10b981" : "#ef4444";
+          if ($(`${ui.turnId}-sum-port`).style) $(`${ui.turnId}-sum-port`).style.color = d.open ? "#10b981" : "#ef4444";
+        } else if (data.name === "read_log" && $(`${ui.turnId}-sum-log`)) {
+          if (data.ok === false) {
+            $(`${ui.turnId}-sum-log`).textContent = "Bị chặn / Lỗi";
+          } else {
+            const count = d.matched_count != null ? d.matched_count : (Array.isArray(d.lines) ? d.lines.length : 0);
+            $(`${ui.turnId}-sum-log`).textContent = `${d.log_name || "log"} (${count} dòng)`;
+          }
         }
 
-        row.innerHTML = `<td><strong>✓ ${escapeHtml(data.name)}</strong></td><td>${metricStr}</td><td style="text-align:right;">${chipHtml}</td>`;
+        row.innerHTML = `<td><strong>✓ ${safeEsc(data.name)}</strong></td><td>${metricStr}</td><td style="text-align:right;">${chipHtml}</td>`;
         activeRow = null;
       }
     }
 
+    if (event === "usage") {
+      lastUsage = data;
+      renderTurnMetrics(ui, startedAt, firstTokenMs, simulated, lastUsage);
+    }
+
     if (event === "delta") {
+      if (firstTokenMs === null) firstTokenMs = Date.now() - startedAt;
       if ($("answer")) $("answer").textContent += data.text;
       rawAiText += data.text;
       if (ui && ui.aiText) {
         ui.aiText.innerHTML = typeof parseMarkdownClean === "function" 
           ? parseMarkdownClean(rawAiText)
-          : rawAiText;
+          : safeEsc(rawAiText);
       }
       const scrollElem = $("main-scroll");
       if (scrollElem) scrollElem.scrollTop = scrollElem.scrollHeight;
     }
 
-    if (event === "error") $("state").textContent = data.message;
+    if (event === "error") {
+      $("state").textContent = data.message || "Có lỗi";
+      if (ui) {
+        const secBanner = $(`${ui.turnId}-security-banner`);
+        if (secBanner) {
+          if (secBanner.style) secBanner.style.display = "block";
+          secBanner.textContent = `⚠ ${data.code ? "[" + data.code + "] " : ""}${data.message || "Yêu cầu không thể hoàn tất."}`;
+        }
+      }
+    }
 
     if (event === "done") {
       finished = true;
-      $("state").textContent = data.status === "ok" ? (simulated ? "Hoàn tất mô phỏng" : "Hoàn tất chế độ thật") : "Có lỗi";
+      $("state").textContent = data.status === "ok"
+        ? (simulated ? "Hoàn tất mô phỏng" : "Hoàn tất chế độ thật")
+        : (data.status === "blocked" ? "Đã chặn vì bảo mật" : "Có lỗi");
       if (ui) {
-        if (ui.caret) ui.caret.style.display = "none";
-        if (ui.traceStatus) ui.traceStatus.textContent = "Hoàn tất thăm dò";
+        if (ui.caret && ui.caret.style) ui.caret.style.display = "none";
+        if (ui.traceStatus) {
+          ui.traceStatus.textContent = data.status === "ok" ? "Hoàn tất thăm dò" : `Kết thúc (${data.status || "error"})`;
+        }
+        renderTurnMetrics(ui, startedAt, firstTokenMs, simulated, lastUsage);
+        if (data.status && data.status !== "ok") {
+          const secBanner = $(`${ui.turnId}-security-banner`);
+          if (secBanner && secBanner.style && secBanner.style.display === "none") {
+            secBanner.style.display = "block";
+            secBanner.textContent = `⚠ Yêu cầu kết thúc với trạng thái: ${data.status}`;
+          }
+        }
       }
     }
   });
@@ -354,6 +462,30 @@ async function handleFormSubmit(e) {
   return false;
 }
 
+async function refreshServiceStatus() {
+  const badge = $("mode-badge");
+  if (!badge || typeof fetch !== "function") return;
+  try {
+    const res = await fetch("/api/v1/status", { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const modeLabel = data.mode === "real" ? "THẬT" : (data.mode === "connected" ? "KẾT NỐI" : "MÔ PHỎNG");
+    const svcs = data.services || {};
+    const order = [["frontend", "FE"], ["agent", "Agent"], ["llm_gateway", "LLM"], ["mcp_tools", "MCP"]];
+    const svcSummary = order
+      .filter(([k]) => svcs[k])
+      .map(([k, label]) => {
+        const st = svcs[k].status;
+        return `${label}:${st === "ok" ? "ok" : (st === "standalone-mock" ? "mock" : st || "err")}`;
+      })
+      .join(" ");
+    badge.textContent = `Chế độ: ${modeLabel}${svcSummary ? " | " + svcSummary : ""}`;
+    badge.title = svcSummary || modeLabel;
+  } catch (err) {
+    badge.textContent = "Chế độ: Không rõ trạng thái";
+  }
+}
+
 if (typeof window !== "undefined" && typeof setTimeout !== "undefined") {
   setTimeout(() => {
     const ovMount = $("hero-overview-mount");
@@ -367,6 +499,9 @@ if (typeof window !== "undefined" && typeof setTimeout !== "undefined") {
     const telemMount = $("hero-telemetry-mount");
     if (telemMount && typeof renderTelemetryPanel === "function") {
       telemMount.innerHTML = renderTelemetryPanel("hero");
+    }
+    if (typeof fetch === "function" && window.location && String(window.location.protocol || "").startsWith("http")) {
+      refreshServiceStatus();
     }
   }, 10);
 }

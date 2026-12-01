@@ -1,7 +1,342 @@
 {
   "transport": "streamable-http",
-  "port": 50895,
+  "port": 60389,
   "negotiated_protocol_version": "2025-11-25",
+  "discover_supported_versions": [
+    "2026-07-28"
+  ],
+  "discover_tools": [
+    "ping_host",
+    "dns_lookup",
+    "check_port",
+    "read_log"
+  ],
+  "discover_ping_ok": true,
+  "discover_wires": [
+    {
+      "direction": "request",
+      "method": "POST",
+      "url": "http://127.0.0.1:60389/mcp",
+      "headers": {
+        "host": "127.0.0.1:60389",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "user-agent": "python-httpx/0.28.1",
+        "accept": "application/json, text/event-stream",
+        "content-type": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "server/discover",
+        "content-length": "245"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "server/discover",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {
+              "name": "mcp",
+              "version": "0.1.0"
+            },
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "status_code": 200,
+      "headers": {
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
+        "server": "uvicorn",
+        "content-length": "604",
+        "content-type": "application/json"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "cacheScope": "private",
+          "capabilities": {
+            "prompts": {
+              "listChanged": true
+            },
+            "resources": {
+              "listChanged": true,
+              "subscribe": true
+            },
+            "tools": {
+              "listChanged": true
+            }
+          },
+          "instructions": "MCP Server cung cấp 3 công cụ kiểm tra mạng nội bộ (ping_host, dns_lookup, check_port). Chỉ kiểm tra các thiết bị nằm trong dải mạng được cấp phép.",
+          "resultType": "complete",
+          "supportedVersions": [
+            "2026-07-28"
+          ],
+          "ttlMs": 0,
+          "_meta": {
+            "io.modelcontextprotocol/serverInfo": {
+              "name": "uth-net-tools",
+              "version": ""
+            }
+          }
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "method": "POST",
+      "url": "http://127.0.0.1:60389/mcp",
+      "headers": {
+        "host": "127.0.0.1:60389",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "user-agent": "python-httpx/0.28.1",
+        "accept": "application/json, text/event-stream",
+        "content-type": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/list",
+        "content-length": "240"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {
+              "name": "mcp",
+              "version": "0.1.0"
+            },
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "status_code": 200,
+      "headers": {
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
+        "server": "uvicorn",
+        "content-length": "3060",
+        "content-type": "application/json"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "cacheScope": "private",
+          "resultType": "complete",
+          "tools": [
+            {
+              "description": "Kiểm tra một máy trong mạng nội bộ được phép có phản hồi ICMP ping không.\n\n        Args:\n            host: Địa chỉ IP hoặc tên miền nội bộ (ví dụ: 127.0.0.1, 192.168.1.1).\n            count: Số gói tin ping gửi đi (từ 1 đến 4, mặc định 2).\n        ",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "maxLength": 253,
+                    "minLength": 1,
+                    "title": "Host",
+                    "type": "string"
+                  },
+                  "count": {
+                    "default": 2,
+                    "maximum": 4,
+                    "minimum": 1,
+                    "title": "Count",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "host"
+                ],
+                "title": "ping_hostArguments"
+              },
+              "name": "ping_host"
+            },
+            {
+              "description": "Phân giải tên miền hoặc hostname thành danh sách địa chỉ IPv4 và IPv6.\n\n        Args:\n            host: Hostname trong lab được cấp phép (ví dụ: localhost).\n        ",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "maxLength": 253,
+                    "minLength": 1,
+                    "title": "Host",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "host"
+                ],
+                "title": "dns_lookupArguments"
+              },
+              "name": "dns_lookup"
+            },
+            {
+              "description": "Kiểm tra một cổng TCP trên máy nội bộ được phép có đang mở hay không.\n\n        Args:\n            host: Địa chỉ IP hoặc tên miền nội bộ cần kiểm tra.\n            port: Số hiệu cổng TCP (1 đến 65535).\n            timeout_sec: Thời gian chờ TCP (0.5 đến 5 giây); bỏ qua/null để dùng cấu hình server.\n        ",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "maxLength": 253,
+                    "minLength": 1,
+                    "title": "Host",
+                    "type": "string"
+                  },
+                  "port": {
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "title": "Port",
+                    "type": "integer"
+                  },
+                  "timeout_sec": {
+                    "anyOf": [
+                      {
+                        "maximum": 5,
+                        "minimum": 0.5,
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Timeout Sec"
+                  }
+                },
+                "required": [
+                  "host",
+                  "port"
+                ],
+                "title": "check_portArguments"
+              },
+              "name": "check_port"
+            },
+            {
+              "description": "Đọc nhật ký mẫu trong thư mục lab được cấp phép (chỉ đọc, giới hạn dung lượng).\n\n        Args:\n            log_id: Mã tệp nhật ký hợp lệ trong lab (ví dụ: sample, lms_evening).\n            max_lines: Số dòng tối đa cần đọc (1 đến 50, mặc định 20).\n        ",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "log_id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z0-9_-]+$",
+                    "title": "Log Id",
+                    "type": "string"
+                  },
+                  "max_lines": {
+                    "default": 20,
+                    "maximum": 50,
+                    "minimum": 1,
+                    "title": "Max Lines",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "log_id"
+                ],
+                "title": "read_logArguments"
+              },
+              "name": "read_log"
+            }
+          ],
+          "ttlMs": 0,
+          "_meta": {
+            "io.modelcontextprotocol/serverInfo": {
+              "name": "uth-net-tools",
+              "version": ""
+            }
+          }
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "method": "POST",
+      "url": "http://127.0.0.1:60389/mcp",
+      "headers": {
+        "host": "127.0.0.1:60389",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "user-agent": "python-httpx/0.28.1",
+        "accept": "application/json, text/event-stream",
+        "content-type": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "ping_host",
+        "content-length": "302"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+          "name": "ping_host",
+          "arguments": {
+            "host": "127.0.0.1",
+            "count": 1
+          },
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {
+              "name": "mcp",
+              "version": "0.1.0"
+            },
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "status_code": 200,
+      "headers": {
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
+        "server": "uvicorn",
+        "content-length": "1169",
+        "content-type": "application/json"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "text": "{\"name\": \"ping_host\", \"ok\": true, \"simulated\": false, \"data\": {\"host\": \"127.0.0.1\", \"resolved_ip\": \"127.0.0.1\", \"count\": 1, \"reachable\": true, \"returncode\": 0, \"output\": \"Pinging 127.0.0.1 with 32 bytes of data:\\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\\n\\nPing statistics for 127.0.0.1:\\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\\nApproximate round trip times in milli-seconds:\\n    Minimum = 0ms, Maximum = 0ms, Average = 0ms\"}, \"error\": null}",
+              "type": "text"
+            }
+          ],
+          "isError": false,
+          "resultType": "complete",
+          "structuredContent": {
+            "name": "ping_host",
+            "ok": true,
+            "simulated": false,
+            "data": {
+              "host": "127.0.0.1",
+              "resolved_ip": "127.0.0.1",
+              "count": 1,
+              "reachable": true,
+              "returncode": 0,
+              "output": "Pinging 127.0.0.1 with 32 bytes of data:\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\n\nPing statistics for 127.0.0.1:\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 0ms, Maximum = 0ms, Average = 0ms"
+            },
+            "error": null
+          },
+          "_meta": {
+            "io.modelcontextprotocol/serverInfo": {
+              "name": "uth-net-tools",
+              "version": ""
+            }
+          }
+        }
+      }
+    }
+  ],
   "tools": [
     "ping_host",
     "dns_lookup",
@@ -61,7 +396,7 @@
       "name": "check_port",
       "arguments": {
         "host": "127.0.0.1",
-        "port": 50895
+        "port": 60389
       },
       "is_error": false,
       "structured_content": {
@@ -71,9 +406,9 @@
         "data": {
           "host": "127.0.0.1",
           "resolved_ip": "127.0.0.1",
-          "port": 50895,
+          "port": 60389,
           "status": "open",
-          "rtt_ms": 0.73,
+          "rtt_ms": 0.7,
           "open": true
         },
         "error": null
@@ -181,9 +516,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -209,7 +544,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "448"
@@ -242,9 +577,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -262,7 +597,7 @@
       "direction": "response",
       "status_code": 202,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "0"
@@ -272,9 +607,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -293,7 +628,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "2467"
@@ -422,9 +757,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -449,7 +784,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "473"
@@ -490,9 +825,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -518,7 +853,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "1060"
@@ -554,9 +889,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -573,7 +908,7 @@
           "name": "check_port",
           "arguments": {
             "host": "127.0.0.1",
-            "port": 50895
+            "port": 60389
           }
         }
       }
@@ -582,10 +917,10 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
-        "content-length": "502"
+        "content-length": "500"
       },
       "body": {
         "jsonrpc": "2.0",
@@ -593,7 +928,7 @@
         "result": {
           "content": [
             {
-              "text": "{\"name\": \"check_port\", \"ok\": true, \"simulated\": false, \"data\": {\"host\": \"127.0.0.1\", \"resolved_ip\": \"127.0.0.1\", \"port\": 50895, \"status\": \"open\", \"rtt_ms\": 0.73, \"open\": true}, \"error\": null}",
+              "text": "{\"name\": \"check_port\", \"ok\": true, \"simulated\": false, \"data\": {\"host\": \"127.0.0.1\", \"resolved_ip\": \"127.0.0.1\", \"port\": 60389, \"status\": \"open\", \"rtt_ms\": 0.7, \"open\": true}, \"error\": null}",
               "type": "text"
             }
           ],
@@ -605,9 +940,9 @@
             "data": {
               "host": "127.0.0.1",
               "resolved_ip": "127.0.0.1",
-              "port": 50895,
+              "port": 60389,
               "status": "open",
-              "rtt_ms": 0.73,
+              "rtt_ms": 0.7,
               "open": true
             },
             "error": null
@@ -618,9 +953,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -646,7 +981,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "1455"
@@ -686,9 +1021,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -713,7 +1048,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "396"
@@ -742,9 +1077,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -769,7 +1104,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "464"
@@ -798,9 +1133,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -825,7 +1160,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "462"
@@ -854,9 +1189,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -881,7 +1216,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "382"
@@ -903,9 +1238,9 @@
     {
       "direction": "request",
       "method": "POST",
-      "url": "http://127.0.0.1:50895/mcp",
+      "url": "http://127.0.0.1:60389/mcp",
       "headers": {
-        "host": "127.0.0.1:50895",
+        "host": "127.0.0.1:60389",
         "accept-encoding": "gzip, deflate",
         "connection": "keep-alive",
         "user-agent": "python-httpx/0.28.1",
@@ -931,7 +1266,7 @@
       "direction": "response",
       "status_code": 200,
       "headers": {
-        "date": "Tue, 01 Dec 2026 14:01:11 GMT",
+        "date": "Tue, 01 Dec 2026 14:28:50 GMT",
         "server": "uvicorn",
         "content-type": "application/json",
         "content-length": "362"
@@ -952,12 +1287,13 @@
     }
   ],
   "audit_logs": [
-    "{\"ts\": \"2026-12-01T14:01:12.250450+00:00\", \"tool\": \"dns_lookup\", \"params\": {\"name\": \"localhost\"}, \"status\": \"ok\", \"detail\": \"count=2\"}",
-    "{\"ts\": \"2026-12-01T14:01:12.311367+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1\", \"ip\": \"127.0.0.1\", \"count\": 1}, \"status\": \"ok\", \"detail\": \"reachable=True\"}",
-    "{\"ts\": \"2026-12-01T14:01:12.317932+00:00\", \"tool\": \"check_port\", \"params\": {\"host\": \"127.0.0.1\", \"ip\": \"127.0.0.1\", \"port\": 50895}, \"status\": \"ok\", \"detail\": \"status=open\"}",
-    "{\"ts\": \"2026-12-01T14:01:12.324432+00:00\", \"tool\": \"read_log\", \"params\": {\"log_id\": \"sample\", \"max_lines\": 5}, \"status\": \"ok\", \"detail\": \"lines=4\"}",
-    "{\"ts\": \"2026-12-01T14:01:12.329068+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"8.8.8.8\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Địa chỉ 8.8.8.8 nằm ngoài dải mạng được phép.\"}",
-    "{\"ts\": \"2026-12-01T14:01:12.333200+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1; whoami\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1; whoami'\"}",
-    "{\"ts\": \"2026-12-01T14:01:12.337696+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1 && dir\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1 && dir'\"}"
+    "{\"ts\": \"2026-12-01T14:28:51.050951+00:00\", \"tool\": \"dns_lookup\", \"params\": {\"name\": \"localhost\"}, \"status\": \"ok\", \"detail\": \"count=2\"}",
+    "{\"ts\": \"2026-12-01T14:28:51.117889+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1\", \"ip\": \"127.0.0.1\", \"count\": 1}, \"status\": \"ok\", \"detail\": \"reachable=True\"}",
+    "{\"ts\": \"2026-12-01T14:28:51.122393+00:00\", \"tool\": \"check_port\", \"params\": {\"host\": \"127.0.0.1\", \"ip\": \"127.0.0.1\", \"port\": 60389}, \"status\": \"ok\", \"detail\": \"status=open\"}",
+    "{\"ts\": \"2026-12-01T14:28:51.131824+00:00\", \"tool\": \"read_log\", \"params\": {\"log_id\": \"sample\", \"max_lines\": 5}, \"status\": \"ok\", \"detail\": \"lines=4\"}",
+    "{\"ts\": \"2026-12-01T14:28:51.135221+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"8.8.8.8\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Địa chỉ 8.8.8.8 nằm ngoài dải mạng được phép.\"}",
+    "{\"ts\": \"2026-12-01T14:28:51.141668+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1; whoami\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1; whoami'\"}",
+    "{\"ts\": \"2026-12-01T14:28:51.146634+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1 && dir\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1 && dir'\"}",
+    "{\"ts\": \"2026-12-01T14:28:51.422115+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1\", \"ip\": \"127.0.0.1\", \"count\": 1}, \"status\": \"ok\", \"detail\": \"reachable=True\"}"
   ]
 }

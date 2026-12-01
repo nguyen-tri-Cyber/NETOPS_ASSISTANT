@@ -8,9 +8,17 @@ Các mô hình ngôn ngữ lớn (LLM) được cung cấp chủ yếu dưới d
 
 Một ứng dụng tích hợp AI điển hình gồm bốn thành phần  [35]: (1) ứng dụng client (web, di động, desktop) tương tác với người dùng; (2) backend hoặc API gateway của doanh nghiệp, nơi xác thực người dùng, giữ khóa API, áp dụng giới hạn tần suất, ghi log và kiểm soát chi phí; (3) dịch vụ LLM do nhà cung cấp bên ngoài hoặc tự triển khai, truy cập qua HTTPS; (4) công cụ và dữ liệu mà mô hình được phép sử dụng: cơ sở dữ liệu, tài liệu nội bộ, API nghiệp vụ, thường được cung cấp qua MCP.
 
-![Hình 7.1: Ứng dụng client (web, di động, desktop) → HTTPS / WebSocket (SSE: truyền luồng) → Backend / API Gateway (xác thực người dùng, giữ khóa API, giới hạn tần suất, ghi log, đo chi phí) → REST + SSE → Dịch vụ LLM (qua HTTPS), token sinh ra trả về backend; backend → MCP / REST / gRPC → Công cụ và dữ liệu (MCP server, CSDL, API nội bộ).](chuong7_assets/hinh_7_1.png)
+> [!NOTE]
+> **Thiếu tệp tài nguyên gốc của giáo trình (`docs/chuong7_assets/hinh_7_1.png`)**: Thư mục `docs/chuong7_assets/` không đi kèm trong gói tài liệu nhận được. Không tự tạo ảnh thay thế giả làm hình gốc; sơ đồ Mermaid bên dưới được tái dựng để minh họa đúng 4 thành phần đã mô tả trong giáo trình.
 
-*Hình 7.1 Kiến trúc tham khảo của ứng dụng mạng tích hợp AI*
+```mermaid
+flowchart LR
+    C["1. Ứng dụng Client (Web / Di động / Desktop)"] -->|"HTTPS / WebSocket (SSE truyền luồng)"| B["2. Backend / API Gateway (Xác thực, giữ API Key, rate limit, log, chi phí)"]
+    B -->|"REST + SSE (HTTPS)"| L["3. Dịch vụ LLM (API đám mây / nội bộ)"]
+    B -->|"MCP / REST / gRPC"| T["4. Công cụ & Dữ liệu (MCP Server, CSDL, API nội bộ)"]
+```
+
+*Hình 7.1 (tái dựng bằng Mermaid; thiếu ảnh gốc `docs/chuong7_assets/hinh_7_1.png`): Kiến trúc tham khảo của ứng dụng mạng tích hợp AI*
 
 Nguyên tắc quan trọng nhất: client không bao giờ gọi trực tiếp dịch vụ LLM bằng khóa API của doanh nghiệp. Khóa đặt trong ứng dụng di động hay mã JavaScript đều có thể bị trích xuất. Mọi lời gọi đi qua backend, nơi kiểm soát được ai gọi, gọi bao nhiêu và gửi dữ liệu gì. Luồng xử lý một câu hỏi thường như sau: client gửi câu hỏi qua HTTPS → backend xác thực, bổ sung ngữ cảnh (lịch sử hội thoại, tài liệu liên quan) → gọi LLM với chế độ truyền luồng → nếu mô hình yêu cầu gọi công cụ, backend thực thi công cụ (có kiểm tra quyền) và gửi kết quả lại cho mô hình → văn bản kết quả được chuyển tiếp dần về client qua SSE hoặc WebSocket.
 
@@ -144,9 +152,23 @@ Token là đơn vị văn bản mà mô hình xử lý (một từ tiếng Anh k
 - Client: thành phần bên trong host, duy trì kết nối với một MCP server.
 - Server: chương trình cung cấp khả năng cho mô hình thông qua ba loại nguyên thủy (primitive): tools (hàm mà mô hình có thể gọi, ví dụ ping_host), resources (dữ liệu chỉ đọc có URI, ví dụ nội dung tệp cấu hình) và prompts (mẫu chỉ dẫn dựng sẵn).
 
-![Hình 7.2: MCP Host (ứng dụng AI: trợ lý chat, IDE…) chứa LLM và hai MCP Client. MCP Client 1 trao đổi JSON-RPC 2.0 qua stdio với MCP Server A (công cụ mạng: ping, DNS, quét cổng); MCP Client 2 trao đổi JSON-RPC 2.0 qua Streamable HTTP với MCP Server B (dữ liệu nội bộ: CSDL, tài liệu).](chuong7_assets/hinh_7_2.png)
+> [!NOTE]
+> **Thiếu tệp tài nguyên gốc của giáo trình (`docs/chuong7_assets/hinh_7_2.png`)**: Thư mục `docs/chuong7_assets/` không đi kèm trong gói tài liệu nhận được. Không tự tạo ảnh thay thế giả làm hình gốc; sơ đồ Mermaid bên dưới được tái dựng để minh họa mô hình Host – Client – Server theo mô tả trong giáo trình.
 
-*Hình 7.2 Kiến trúc host – client – server của MCP*
+```mermaid
+flowchart LR
+    subgraph Host["MCP Host (Ứng dụng AI: Trợ lý chat / IDE / LLM)"]
+        LLM["LLM Engine"]
+        C1["MCP Client 1"]
+        C2["MCP Client 2"]
+        LLM --- C1
+        LLM --- C2
+    end
+    C1 -->|"JSON-RPC 2.0 / stdio"| SA["MCP Server A (Công cụ mạng: ping, DNS, check_port, read_log)"]
+    C2 -->|"JSON-RPC 2.0 / Streamable HTTP"| SB["MCP Server B (Dữ liệu nội bộ / Tài liệu)"]
+```
+
+*Hình 7.2 (tái dựng bằng Mermaid; thiếu ảnh gốc `docs/chuong7_assets/hinh_7_2.png`): Kiến trúc host – client – server của MCP*
 
 ### 7.3.3 Định dạng thông điệp JSON-RPC 2.0
 

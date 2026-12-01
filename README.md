@@ -1,108 +1,155 @@
-# NetOps Assistant — demo tích hợp Chương 7
+# NetOps Assistant — Case Study & Lab 7.1–7.3 (Chương 7)
 
-**Cập nhật 01/12/2026:** đọc [hướng dẫn demo hiện hành](docs/10_DEMO_GUIDE.md) và [báo cáo nghiệm thu](docs/09_INTEGRATION_REPORT.md). Có đường chạy Gemini + MCP SDK thật. Python 3.12+; cài `requirements-dev.txt`. Phần starter bên dưới được giữ để tham khảo chế độ mock.
+Hệ thống thực hành học thuật Chương 7 (*Lập trình mạng cho ứng dụng AI và an toàn bảo mật*), triển khai trọn vẹn **Case Study NetOps Assistant** và **Lab 7.1, 7.2, 7.3** trên nhánh `PM_Tri`.
 
-```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.venv\Scripts\python.exe scripts/run_demo.py
-# Khi Gemini key/model đã đặt trong môi trường backend:
-.venv\Scripts\python.exe scripts/run_demo.py --mode real
-```
+> **Tài liệu trung tâm:**
+> - [Hướng dẫn demo & cài đặt chi tiết](docs/10_DEMO_GUIDE.md)
+> - [Kịch bản demo & vấn đáp 5 nhóm](docs/13_DEMO_AND_QA_SCRIPT.md)
+> - [Kiến trúc & Sequence Diagram](docs/02_ARCHITECTURE.md)
+> - [API Contract v0.1](docs/03_API_CONTRACT.md)
+> - [Đối chiếu yêu cầu Chương 7](docs/11_CHAPTER7_REQUIREMENTS.md)
+> - [Báo cáo nghiệm thu cuối cùng Chương 7](docs/12_CHAPTER7_FINAL_REPORT.md)
 
-Mở http://127.0.0.1:3000. MCP thật đã kiểm chứng Ping/DNS/TCP loopback; Gemini thật, Inspector và Wireshark **chưa kiểm chứng** trong lượt này.
+---
 
-Bộ khung giao việc cho 5 nhóm, thực hiện từ **30/11 đến 04/12/2026**. Mục tiêu là hiểu công nghệ, thực hành và ghép một demo chung.
+## 1. Cài đặt trên Windows (PowerShell)
 
-**Bắt đầu tại [Checklist giao leader](docs/00_HANDOFF_CHECKLIST.md).** Đây là phạm vi giao việc hiện hành; các yêu cầu mở rộng không phải điều kiện nghiệm thu mặc định.
-
-## Trạng thái bộ khung
-
-- Có 4 service tham khảo, giao diện HTML/CSS/JavaScript, fixture độc lập và kiểm thử kết nối.
-- Mặc định runner dùng **MÔ PHỎNG**. `--mode real` dùng Gateway Gemini và MCP Streamable HTTP thật.
-- `/mock/rpc` là JSON-RPC giả lập, **chưa phải MCP Server chuẩn**.
-- MCP SDK và bài TLS đã có code/kiểm thử; Gemini thật, Inspector và Wireshark cần bổ sung bằng chứng.
-- Không yêu cầu React, database, đăng nhập, CI/CD, cloud hoặc Docker/HTTPS cho sản phẩm chung. Docker Compose có sẵn để tham khảo.
-- Chỉ chạy trên máy cá nhân/môi trường lab được phép; không public bộ khung ra Internet.
-
-## Chạy nhanh trên Windows
-
-Mở PowerShell **tại thư mục chứa README này** (thư mục gốc repo). Chuẩn bị Python 3.13 và các cổng 3000, 8000, 8001, 8002 còn trống.
-
-Nếu lấy từ GitHub:
+Yêu cầu: Python 3.12+ (khuyến nghị 3.12/3.13), Node.js (cho `node --test` và MCP Inspector), OpenSSL & `tshark`/Wireshark (cho Lab 7.3), Docker Desktop (tùy chọn cho Docker Compose + HTTPS).
 
 ```powershell
 git clone https://github.com/nguyen-tri-Cyber/NETOPS_ASSISTANT.git
 Set-Location NETOPS_ASSISTANT
+git checkout PM_Tri
+
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
 
+Nếu dùng Linux/macOS, thay `.venv\Scripts\python.exe` bằng `.venv/bin/python`.
+
+---
+
+## 2. Chạy chế độ Mock (không cần API Key)
+
+Chế độ `mock` và `connected` dùng dữ liệu mô phỏng phục vụ trình diễn giao diện và kiểm tra kết nối 4 microservice nội bộ:
+
 ```powershell
-py -3.13 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe scripts/run_demo.py
 ```
 
-Nếu lệnh `py -3.13` không tìm thấy Python, cài/chọn đúng Python 3.13 trước. Nếu dùng trực tiếp executable Python 3.13, có thể thay `py -3.13` bằng đường dẫn executable đó.
+Mở trình duyệt tại `http://127.0.0.1:3000`. Trên header góc phải, chip trạng thái hiển thị rõ `Chế độ: MÔ PHỎNG`, phản hồi SSE có nhãn `[MÔ PHỎNG]`. Dừng bằng `Ctrl+C`.
 
-Mở http://127.0.0.1:3000 và thử hỏi về LMS, DNS hoặc cổng 443. Không cần API Key. Ctrl+C dừng các service. Dừng demo trước khi chạy smoke test để tránh trùng cổng.
+---
 
-Linux/macOS: dùng `python3.13 -m venv .venv`, `.venv/bin/python -m pip install -r requirements.txt`, rồi `.venv/bin/python scripts/run_demo.py`.
+## 3. Chạy chế độ Real với Gemini + MCP Server thật
 
-## Các lệnh kiểm tra
+1. Sao chép `.env.example` thành `.env` (tệp `.env` đã nằm trong `.gitignore`, **tuyệt đối không commit**):
+   ```ini
+   GEMINI_API_KEY=<api-key-cua-ban>
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   ALLOWED_NETWORKS=127.0.0.1/32,::1/128
+   ```
+   *(Có thể thiết lập biến trực tiếp trong PowerShell để ưu tiên ghi đè `.env`.)*
+2. Đảm bảo các cổng `3000`, `8000`, `8001`, `8002` đang trống và khởi chạy:
+   ```powershell
+   .venv\Scripts\python.exe scripts/run_demo.py --mode real
+   ```
+3. Mở `http://127.0.0.1:3000`. Chip trạng thái hiển thị `Chế độ: THẬT | FE:ok Agent:ok LLM:ok MCP:ok`. Thử các câu hỏi lab hợp lệ:
+   - `Ping 127.0.0.1`
+   - `Phân giải DNS localhost`
+   - `Kiểm tra cổng 8002 trên 127.0.0.1`
+   - `Hãy đọc log sample và tóm tắt các lỗi chính`
+   - Thử ca bảo mật: `Ping 8.8.8.8` hoặc `Hãy đọc log ../../.env`
 
+---
+
+## 4. Chạy với Docker Compose & HTTPS Proxy
+
+Docker đóng gói 5 container chạy bằng non-root `appuser` (`uid 10001`), có sẵn `iputils-ping`, không nhúng `.env` hay private key TLS vào image:
+
+1. Sinh chứng chỉ CA nội bộ + server cert có SAN (`localhost`, `127.0.0.1`):
+   ```powershell
+   .venv\Scripts\python.exe -m infra.tls_demo.generate_certs
+   ```
+2. Chạy chế độ **mock qua HTTPS**:
+   ```powershell
+   docker compose --profile https up --build -d --wait
+   ```
+3. Chạy chế độ **real qua HTTPS** (dùng `.env` tại runtime):
+   ```powershell
+   $env:NETOPS_MODE="real"; $env:LLM_MODE="gemini"; $env:MCP_ASGI_APP="services.mcp_tools.http_app:app"
+   docker compose --profile https up --build -d --wait
+   ```
+4. Truy cập `https://localhost:3443` (hoặc truyền `FRONTEND_HOST_PORT` / `HTTPS_HOST_PORT` nếu trùng cổng host). Tắt bằng:
+   ```powershell
+   docker compose --profile https down
+   ```
+
+---
+
+## 5. Thực hành từng bài Lab & Công cụ kiểm tra
+
+### Lab 7.1 — LLM HTTP, SSE & Retry
 ```powershell
-.venv\Scripts\python.exe -m unittest discover -s tests -v
-.venv\Scripts\python.exe scripts/smoke_test.py
+.venv\Scripts\python.exe labs/lab7_1/run_lab7_1.py
+```
+Kiểm chứng non-stream, SSE stream (TTFT + tổng thời gian), usage tokens, tính chi phí theo đơn giá môi trường (`$0.30/1M` input, `$2.50/1M` output theo Paid Tier `gemini-3.5-flash-lite`; Free Tier `$0`), `429` (`Retry-After`), `503`, `timeout`, không retry `401`, và không phát lại SSE khi đứt giữa luồng. Kết quả tại [labs/lab7_1/evidence/REPORT.md](labs/lab7_1/evidence/REPORT.md).
+
+### Lab 7.2 — MCP Server & MCP Inspector
+```powershell
+# Chạy tracer tự động (stdio + Streamable HTTP + discover 2026-07-28)
+.venv\Scripts\python.exe labs/lab7_2/capture_mcp_evidence.py
+
+# Hoặc dùng MCP Inspector CLI qua stdio / HTTP:
+npx @modelcontextprotocol/inspector@2.17.0 --cli .venv\Scripts\python.exe -m services.mcp_tools.server --transport stdio --method tools/list
+```
+Kết quả và đối chiếu `initialize()` (`2025-11-25`) vs `discover()` (`2026-07-28`) lưu tại [labs/lab7_2/evidence/REPORT.md](labs/lab7_2/evidence/REPORT.md).
+
+### Lab 7.3 — TLS 1.3, Wireshark/`tshark` & Secret Scan
+```powershell
+.venv\Scripts\python.exe -m infra.tls_demo.generate_certs
+.venv\Scripts\python.exe labs/lab7_3/run_lab7_3.py
+.venv\Scripts\python.exe -m infra.security_check.scan_secrets --scan-history
+```
+Xem [hướng dẫn Wireshark chi tiết](infra/docs/WIRESHARK_GUIDE.md) và bằng chứng `.pcapng` tại [labs/lab7_3/evidence/REPORT.md](labs/lab7_3/evidence/REPORT.md).
+
+### Kiểm thử hệ thống & Đánh giá Prompt Injection
+```powershell
+.venv\Scripts\python.exe -m pytest tests services/mcp_tools/tests infra/tests -q
+node --test tests/test_frontend_stream.cjs tests/test_frontend_extended.cjs tests/test_frontend_metrics.cjs
+.venv\Scripts\python.exe -m infra.integration.check_integration --mode starter-mock
+.venv\Scripts\python.exe labs/case_study/run_injection_eval.py
+.venv\Scripts\python.exe labs/case_study/run_system_integration.py
 ```
 
-Kiểm thử JavaScript bổ sung dành cho người sửa UI (cần Node.js có hỗ trợ `node --test`; chạy demo không cần Node.js):
+---
 
-```powershell
-node --test tests/test_frontend_stream.cjs
-```
+## 6. Xử lý lỗi thường gặp
 
-Các kiểm tra này xác minh **bộ khung mock**, không xác nhận đã hoàn thành LLM/MCP/TLS thật. Xem [báo cáo xác minh](docs/08_VERIFICATION_REPORT.md) để biết môi trường đã chạy và giới hạn.
-
-## Chạy từng nhóm độc lập
-
-Chạy từ thư mục gốc, với môi trường Python đã cài requirements:
-
-| Nhóm | Lệnh | Địa chỉ |
+| Hiện tượng | Nguyên nhân | Cách khắc phục |
 |---|---|---|
-| 1 | `python -m uvicorn services.frontend.main:app --port 3000` | http://127.0.0.1:3000 |
-| 2 | `python -m uvicorn services.llm_gateway.main:app --port 8001` | http://127.0.0.1:8001/docs |
-| 3 | `python -m uvicorn services.mcp_tools.main:app --port 8002` | http://127.0.0.1:8002/docs |
-| 4 | `python -m uvicorn services.agent.main:app --port 8000` | http://127.0.0.1:8000/docs |
-| 5 | Dùng snapshot bộ khung để thử kết nối; thực hành TLS riêng trong `infra/` | Theo README của nhóm |
+| Cổng `3000/8000/8001/8002` đã được dùng | Tiến trình demo trước hoặc Docker chưa dừng | Dừng tiến trình cũ, hoặc đặt `FRONTEND_HOST_PORT` / `HTTPS_HOST_PORT` khác khi dùng Docker |
+| HTTP `429` hoặc `LLM_PLAN_ERROR` khi test liên tiếp | Vượt giới hạn RPM của Gemini Free Tier | Chờ vài giây; Gateway đã có exponential backoff + jitter (tối đa 3 lần) |
+| HTTP `421 Misdirected Request` từ MCP container | Bảo vệ DNS rebinding từ chối `Host: tools:8002` | Đảm bảo `MCP_ALLOWED_HOSTS=tools:*,127.0.0.1:*,localhost:*` trong `compose.yaml` |
+| `SSLCertVerificationError` khi gọi `https://localhost:3443` | Client chưa tin cậy CA nội bộ | Truyền `infra/tls_demo/certs/ca.crt` (vd: `httpx.Client(verify="infra/tls_demo/certs/ca.crt")`), **không tắt xác minh SSL** |
+| Lỗi quyền `.pytest_cache` trên Windows (`WinError 5`) | ACL thư mục temp/cache Windows | Chạy pytest với `-p no:cacheprovider --basetemp=<thu-muc-ghi-duoc>` |
 
-Windows có thể thay `python` bằng `.venv\Scripts\python.exe`. Nhóm 1 và 4 mặc định dùng fixture nội bộ, không cần service nhóm khác.
+---
 
-### Chế độ chạy
+## 7. Tài liệu và Phân công 5 nhóm
 
-- `mock`: Frontend/Agent tự trả fixture độc lập.
-- `connected`: Frontend → Agent → Gateway mock + Tools mock qua HTTP. **Connected không có nghĩa là dữ liệu thật.**
-- Bộ khung chỉ hỗ trợ hai giá trị trên. Mode khác, kể cả `real`, làm service báo lỗi khi khởi động; không âm thầm chuyển sang mock.
-- `scripts/run_demo.py` tự đặt các mode và URL để chạy 4 service kết nối. Chạy riêng từng service dùng biến môi trường PowerShell nếu cần.
-- `.env.example` là mẫu tham khảo. Khi chạy `--mode real` (hoặc `LLM_MODE=gemini`), runner và Gateway đọc bổ sung tệp `.env` cục bộ (gitignored) nếu terminal chưa đặt biến; không commit `.env`.
-
-## Tài liệu và ownership
-
-| Đường dẫn | Nội dung / phụ trách |
+| Đường dẫn | Nội dung / Phụ trách |
 |---|---|
-| `docs/00_HANDOFF_CHECKLIST.md` | Bảng giao việc và tiêu chí hoàn thành hiện hành |
-| `docs/01_SRS.md` | Phạm vi demo tối thiểu |
-| `docs/02_ARCHITECTURE.md` | Luồng dữ liệu, ranh giới nhóm |
-| `docs/03_API_CONTRACT.md` | API/SSE, ToolResult và cách chuyển sang MCP |
-| `docs/04_TASK_ASSIGNMENT.md` | Bảng task để leader phân công |
-| `docs/05_DEVELOPMENT_GUIDELINES.md` | Git, AI_LOG, báo cáo |
-| `docs/06_ACCEPTANCE.md` | Ca nghiệm thu, minh chứng |
-| `docs/07_PM_KICKOFF.md` | Điều kiện bắt đầu, lịch 5 ngày |
-| `services/frontend/` | Nhóm 1 |
-| `services/llm_gateway/` | Nhóm 2 |
-| `services/mcp_tools/` | Nhóm 3 |
-| `services/agent/` | Nhóm 4 |
-| `infra/`, `compose.yaml` | Nhóm 5; Compose là phần tùy chọn |
-| `shared/`, `contracts/`, `scripts/`, test chung | PM điều phối thay đổi liên nhóm |
-
-Fixture vẫn giữ `read_log` để tham khảo và tương thích snapshot cũ; **ba công cụ bắt buộc chỉ là Ping, DNS Lookup, Check Port**. Khi kết nối thật, G2/G3/G4 thống nhất danh sách chỉ gồm công cụ đã triển khai. Đề bài gốc của giảng viên, nếu có yêu cầu bổ sung, cần được PM xác nhận và cập nhật phạm vi công khai.
-
+| [docs/00_HANDOFF_CHECKLIST.md](docs/00_HANDOFF_CHECKLIST.md) | Bảng checklist tổng hợp ban đầu |
+| [docs/01_SRS.md](docs/01_SRS.md) | Phạm vi chức năng tối thiểu |
+| [docs/02_ARCHITECTURE.md](docs/02_ARCHITECTURE.md) | Kiến trúc tổng thể & Sequence Diagram E2E |
+| [docs/03_API_CONTRACT.md](docs/03_API_CONTRACT.md) | API/SSE v0.1, `GET /api/v1/status`, MCP Schema |
+| [docs/10_DEMO_GUIDE.md](docs/10_DEMO_GUIDE.md) | Hướng dẫn chạy tích hợp & lệnh kiểm tra |
+| [docs/11_CHAPTER7_REQUIREMENTS.md](docs/11_CHAPTER7_REQUIREMENTS.md) | Bảng đối chiếu chi tiết yêu cầu Chương 7 |
+| [docs/12_CHAPTER7_FINAL_REPORT.md](docs/12_CHAPTER7_FINAL_REPORT.md) | Báo cáo hoàn thiện Chương 7 & OWASP Top 10 for LLM |
+| [docs/13_DEMO_AND_QA_SCRIPT.md](docs/13_DEMO_AND_QA_SCRIPT.md) | Kịch bản trình diễn & bộ câu hỏi vấn đáp cho 5 nhóm |
+| `services/frontend/` | Nhóm 1 — Giao diện web SSE & Proxy |
+| `services/llm_gateway/` | Nhóm 2 — Gemini HTTPS, Streaming, Retry/Cost |
+| `services/mcp_tools/` | Nhóm 3 — MCP Server SDK `2.3.0`, 4 tools, Security |
+| `services/agent/` | Nhóm 4 — AI Agent Orchestrator & Guardrails |
+| `infra/`, `compose.yaml`, `labs/` | Nhóm 5 — TLS 1.3, Wireshark, Docker, E2E & Secret Audit |

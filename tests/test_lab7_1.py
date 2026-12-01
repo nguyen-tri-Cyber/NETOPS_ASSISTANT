@@ -73,3 +73,52 @@ def test_non_retryable_401_stops_immediately():
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_timeout_triggers_retry_and_recovers():
+    state = FaultServerState(sequence=["timeout"], timeout_sleep=0.25)
+    srv, _ = start_fault_server(state)
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/v1/chat/completions"
+        metrics = run_chat_call(
+            url=url,
+            api_key="test-key",
+            model="mock-model",
+            question="timeout test",
+            stream=False,
+            max_retries=2,
+            base_delay=0.01,
+            jitter_max=0.01,
+            timeout_sec=0.08,
+            seed=1,
+        )
+        assert metrics.attempts == 2
+        assert metrics.retries[0].status_code is None
+        assert metrics.text == "Simulated OK after retry"
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_partial_stream_drop_never_replays():
+    state = FaultServerState(sequence=["partial_drop", 200])
+    srv, _ = start_fault_server(state)
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/v1/chat/completions"
+        try:
+            metrics = run_chat_call(
+                url=url,
+                api_key="test-key",
+                model="mock-model",
+                question="drop test",
+                stream=True,
+                max_retries=3,
+                base_delay=0.01,
+            )
+            assert metrics.output_tokens is None
+        except Exception:
+            pass
+        assert len(state.requests) == 1
+    finally:
+        srv.shutdown()
+        srv.server_close()

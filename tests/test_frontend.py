@@ -1,7 +1,11 @@
-import unittest
-from fastapi.testclient import TestClient
-from services.frontend.main import app
 import json
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+import services.frontend.main as frontend_main
+from services.frontend.main import app
 
 class FrontendServiceTests(unittest.TestCase):
     def setUp(self):
@@ -69,6 +73,53 @@ class FrontendServiceTests(unittest.TestCase):
         # Question too long (>2000 chars)
         res = self.client.post("/api/v1/chat", json={"question": "A" * 2001})
         self.assertEqual(res.status_code, 422)
+
+    def test_status_endpoint_mock_mode(self):
+        with patch.object(frontend_main, "MODE", "mock"):
+            res = self.client.get("/api/v1/status")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["mode"], "mock")
+        self.assertTrue(data["simulated"])
+        self.assertEqual(data["services"]["frontend"]["status"], "ok")
+        self.assertEqual(data["services"]["agent"]["status"], "standalone-mock")
+        self.assertNotIn("GEMINI_API_KEY", res.text)
+        self.assertNotIn("Bearer", res.text)
+
+    def test_status_endpoint_real_mode_probes_downstream(self):
+        class FakeResp:
+            def __init__(self, payload):
+                self._payload = payload
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self._payload
+
+        class FakeAsyncClient:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+            async def get(self, url):
+                return FakeResp({"status": "ok", "mode": "real", "contract_version": "0.1"})
+
+        with patch.object(frontend_main, "MODE", "real"), patch.object(
+            frontend_main.httpx, "AsyncClient", FakeAsyncClient
+        ):
+            res = self.client.get("/api/v1/status")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["mode"], "real")
+        self.assertFalse(data["simulated"])
+        for svc in ("frontend", "agent", "llm_gateway", "mcp_tools"):
+            self.assertEqual(data["services"][svc]["status"], "ok")
 
 if __name__ == "__main__":
     unittest.main()

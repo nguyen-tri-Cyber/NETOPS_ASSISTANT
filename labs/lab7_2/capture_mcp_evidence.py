@@ -196,15 +196,63 @@ async def capture_streamable_http() -> dict[str, Any]:
                         "is_error": True,
                         "raw_response": bad_port_resp.json(),
                     })
+
+            # Separate stateless v2 discover() probe (MCP SDK 2.3.0 without initialize())
+            discover_wires: list[dict] = []
+
+            async def log_discover_req(request: httpx.Request) -> None:
+                body = request.content.decode("utf-8", errors="replace") if request.content else ""
+                try:
+                    body_obj = json.loads(body) if body else None
+                except Exception:
+                    body_obj = body
+                discover_wires.append({
+                    "direction": "request",
+                    "method": request.method,
+                    "url": str(request.url),
+                    "headers": dict(request.headers),
+                    "body": body_obj,
+                })
+
+            async def log_discover_resp(response: httpx.Response) -> None:
+                await response.aread()
+                body_obj = None
+                if response.content:
+                    try:
+                        body_obj = json.loads(response.content.decode("utf-8"))
+                    except Exception:
+                        body_obj = response.text[:500]
+                discover_wires.append({
+                    "direction": "response",
+                    "status_code": response.status_code,
+                    "headers": dict(response.headers),
+                    "body": body_obj,
+                })
+
+            async with httpx.AsyncClient(
+                timeout=15.0,
+                trust_env=False,
+                event_hooks={"request": [log_discover_req], "response": [log_discover_resp]},
+            ) as discover_client:
+                async with streamable_http_client(f"{base_url}/mcp", http_client=discover_client) as d_streams:
+                    async with ClientSession(*d_streams) as d_session:
+                        discover_res = await d_session.discover()
+                        d_listed = await d_session.list_tools()
+                        d_ping = await d_session.call_tool("ping_host", {"host": "127.0.0.1", "count": 1})
     finally:
         proc.terminate()
         stderr_out = proc.stderr.read() if proc.stderr else ""
         proc.wait(timeout=5)
 
+    supported_versions = [str(v) for v in getattr(discover_res, "supported_versions", [])]
     return {
         "transport": "streamable-http",
         "port": port,
         "negotiated_protocol_version": str(init_res.protocol_version),
+        "discover_supported_versions": supported_versions,
+        "discover_tools": [t.name for t in d_listed.tools],
+        "discover_ping_ok": bool(getattr(d_ping, "structured_content", {}).get("ok")),
+        "discover_wires": discover_wires,
         "tools": [t.name for t in listed.tools],
         "call_results": call_results,
         "wire_records": wire_records,
@@ -229,21 +277,28 @@ def main() -> int:
     # Summarize results in REPORT.md
     http_reqs = [w for w in http_data["wire_records"] if w["direction"] == "request"]
     first_call_headers = next((w["headers"] for w in http_reqs if (w.get("body") or {}).get("method") == "tools/call"), {})
+    discover_reqs = [w for w in http_data.get("discover_wires", []) if w["direction"] == "request"]
+    discover_call_headers = next(
+        (w["headers"] for w in discover_reqs if (w.get("body") or {}).get("method") == "tools/call" or w["headers"].get("mcp-method") == "tools/call"),
+        (discover_reqs[-1]["headers"] if discover_reqs else {}),
+    )
+    discover_versions_str = ", ".join(http_data.get("discover_supported_versions", [])) or "N/A"
 
     lines = [
         "# Báo cáo kết quả Lab 7.2 — MCP Server (stdio & Streamable HTTP)",
         "",
         f"- Thời điểm chạy: `{datetime.now(timezone.utc).isoformat()}`",
         "- SDK sử dụng: Python `mcp==2.3.0` (`MCPServer`), 4 công cụ: `ping_host`, `dns_lookup`, `check_port`, `read_log`.",
-        f"- Phiên bản giao thức SDK 2.3.0 đàm phán thực tế: `{http_data['negotiated_protocol_version']}`.",
+        f"- Phiên bản giao thức đàm phán qua `initialize()`: `{http_data['negotiated_protocol_version']}` (được `services/agent/mcp_client.py` sử dụng).",
+        f"- Phiên bản giao thức kiểm chứng qua `discover()` không cần `initialize()`: `{discover_versions_str}`.",
         "",
         "## 1. Đối chiếu giao thức SDK 2.3.0 vs đặc tả giáo trình `2026-07-28`",
         "",
-        "| Khía cạnh | Quan sát thực tế trên `mcp==2.3.0` | Mô tả `2026-07-28` trong Chương 7 (mục 7.3.4) |",
-        "|---|---|---|",
-        f"| Phiên bản giao thức (`protocolVersion` / header) | Đàm phán `{http_data['negotiated_protocol_version']}`, client gửi header `mcp-protocol-version: {first_call_headers.get('mcp-protocol-version', 'N/A')}` | `MCP-Protocol-Version: 2026-07-28` + `Mcp-Method` + `Mcp-Name` |",
-        "| Khởi tạo (`initialize`) | Client SDK vẫn gửi `initialize` rồi `notifications/initialized` trước `tools/list` / `tools/call` | Đặc tả mới nêu bỏ bước bắt tay `initialize` |",
-        "| Trạng thái phiên HTTP | Server cấu hình `stateless_http=True, json_response=True` nên không phát `Mcp-Session-Id` | Lõi phi trạng thái, không dùng `Mcp-Session-Id` |",
+        "| Khía cạnh | Quan sát qua `initialize()` (Agent path) | Quan sát qua `discover()` (`2026-07-28` path) | Mô tả `2026-07-28` trong Chương 7 (mục 7.3.4) |",
+        "|---|---|---|---|",
+        f"| Phiên bản giao thức & header HTTP | Đàm phán `{http_data['negotiated_protocol_version']}`, gửi `mcp-protocol-version: {first_call_headers.get('mcp-protocol-version', 'N/A')}` | `supported_versions=[{discover_versions_str}]`, gửi `mcp-protocol-version: {discover_call_headers.get('mcp-protocol-version', 'N/A')}`, `mcp-method: {discover_call_headers.get('mcp-method', 'N/A')}`, `mcp-name: {discover_call_headers.get('mcp-name', 'N/A')}` | `MCP-Protocol-Version: 2026-07-28` + `Mcp-Method` + `Mcp-Name` |",
+        f"| Khởi tạo (`initialize`) | Client gửi `initialize` rồi `notifications/initialized` trước `tools/list` / `tools/call` | Không gửi `initialize`; `tools/list` (`{len(http_data.get('discover_tools', []))} tools`) và `tools/call` (`ok={http_data.get('discover_ping_ok')}`) chạy trực tiếp | Đặc tả mới bỏ bước bắt tay `initialize` |",
+        "| Trạng thái phiên HTTP | `stateless_http=True, json_response=True`, không phát `Mcp-Session-Id` | Không phát `Mcp-Session-Id` | Lõi phi trạng thái, không dùng `Mcp-Session-Id` |",
         "",
         "## 2. Kết quả kiểm thử công cụ & từ chối đầu vào tấn công (stdio & Streamable HTTP)",
         "",
@@ -277,12 +332,24 @@ def main() -> int:
         "",
         "## 3. Header HTTP quan sát được trên Streamable HTTP (`/mcp`)",
         "",
+        "### 3a. Qua `initialize()` (`2025-11-25`)",
+        "",
         "```json",
         json.dumps(first_call_headers, ensure_ascii=False, indent=2),
         "```",
         "",
+        "### 3b. Qua `discover()` (`2026-07-28`)",
+        "",
+        "```json",
+        json.dumps(discover_call_headers, ensure_ascii=False, indent=2),
+        "```",
+        "",
         "- Chi tiết đầy đủ thông điệp JSON-RPC và audit log đã lưu tại [stdio_trace.json](stdio_trace.json) và [http_trace.json](http_trace.json).",
     ])
+    if (EVIDENCE_DIR / "inspector_stdio_results.json").exists() and (EVIDENCE_DIR / "inspector_http_results.json").exists():
+        lines.append(
+            "- Bằng chứng chạy thật qua `@modelcontextprotocol/inspector@2.17.0 --cli` cho cả hai kênh đã lưu tại [inspector_stdio_results.json](inspector_stdio_results.json) (đủ 4 tool hợp lệ + chặn `8.8.8.8`, `127.0.0.1; whoami`, `../.env` với `isError: true`) và [inspector_http_results.json](inspector_http_results.json)."
+        )
     (EVIDENCE_DIR / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote {EVIDENCE_DIR / 'REPORT.md'}")
     return 0

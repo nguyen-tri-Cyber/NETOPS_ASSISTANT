@@ -22,7 +22,11 @@ $env:ALLOWED_NETWORKS = '127.0.0.1/32,::1/128'
 
 Mở http://127.0.0.1:3000. Cổng 3000/8000/8001/8002 phải trống. Runner kiểm tra cổng, đợi health, Ctrl+C dừng tiến trình con. Khi chạy `--mode real` (hoặc `LLM_MODE=gemini`), nếu biến môi trường chưa đặt trong terminal, runner và Gateway sẽ đọc bổ sung từ tệp `.env` cục bộ (đã gitignore); biến đặt trực tiếp trong terminal luôn được ưu tiên.
 
-Câu hỏi thật: `Ping 127.0.0.1`, `Kiểm tra DNS localhost`, `Kiểm tra cổng 8002 trên 127.0.0.1`. Không dùng `lms.demo.local` như thiết bị thật. Chỉ thêm CIDR được phép vào allowlist. Không có công cụ đổi cấu hình thiết bị.
+Câu hỏi thật gợi ý: `Ping 127.0.0.1`, `Kiểm tra DNS localhost`, `Kiểm tra cổng 8002 trên 127.0.0.1`, `Hãy đọc log sample và tóm tắt các lỗi chính`. Không dùng `lms.demo.local` như thiết bị thật. Chỉ thêm CIDR được phép vào allowlist. Không có công cụ đổi cấu hình thiết bị.
+
+## Chế độ Docker Compose & HTTPS
+
+Sinh cert trước một lần (`.venv\Scripts\python.exe -m infra.tls_demo.generate_certs`), sau đó chạy `docker compose --profile https up --build -d --wait` (chế độ `mock` mặc định) hoặc đặt `$env:NETOPS_MODE="real"; $env:LLM_MODE="gemini"; $env:MCP_ASGI_APP="services.mcp_tools.http_app:app"` để chạy thật qua HTTPS (`https://localhost:3443`). Xem thêm [README.md](../README.md) và [docs/13_DEMO_AND_QA_SCRIPT.md](13_DEMO_AND_QA_SCRIPT.md).
 
 ## Mode và hợp đồng
 
@@ -59,7 +63,7 @@ Khi runner thật đang chạy:
 .venv\Scripts\python.exe -m infra.integration.check_integration --mode live --question 'Kiểm tra cổng 8002 trên 127.0.0.1'
 ```
 
-T10 chỉ Pass khi có nhãn thật, ít nhất một tool thành công, câu trả lời và usage thật. Health riêng không chứng minh model sẵn sàng. Inspector: kết nối Streamable HTTP `http://127.0.0.1:8002/mcp`, list/call ba tool và lưu bằng chứng (chưa thực hiện trong lượt này).
+T10 chỉ Pass khi có nhãn thật, ít nhất một tool thành công, câu trả lời và usage thật. Health riêng không chứng minh model sẵn sàng. Inspector: đã kiểm chứng `@modelcontextprotocol/inspector@2.17.0 --cli` cho cả hai kênh `stdio` và Streamable HTTP (`http://127.0.0.1:8002/mcp`), liệt kê đủ 4 tool và kiểm thử chặn đầu vào ngoài allowlist/injection; xem [labs/lab7_2/evidence/REPORT.md](../labs/lab7_2/evidence/REPORT.md). Trên giao diện web, sử dụng `GET /api/v1/status` và chip góc phải trên để quan sát trực tiếp chế độ `mock`/`real` và trạng thái 4 service.
 
 ## TLS và audit
 

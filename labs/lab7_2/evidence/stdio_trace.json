@@ -270,7 +270,7 @@
           "name": "check_port",
           "arguments": {
             "host": "127.0.0.1",
-            "port": 64714
+            "port": 60383
           }
         }
       },
@@ -280,7 +280,7 @@
         "result": {
           "content": [
             {
-              "text": "{\"name\": \"check_port\", \"ok\": true, \"simulated\": false, \"data\": {\"host\": \"127.0.0.1\", \"resolved_ip\": \"127.0.0.1\", \"port\": 64714, \"status\": \"open\", \"rtt_ms\": 0.59, \"open\": true}, \"error\": null}",
+              "text": "{\"name\": \"check_port\", \"ok\": true, \"simulated\": false, \"data\": {\"host\": \"127.0.0.1\", \"resolved_ip\": \"127.0.0.1\", \"port\": 60383, \"status\": \"open\", \"rtt_ms\": 0.57, \"open\": true}, \"error\": null}",
               "type": "text"
             }
           ],
@@ -292,9 +292,9 @@
             "data": {
               "host": "127.0.0.1",
               "resolved_ip": "127.0.0.1",
-              "port": 64714,
+              "port": 60383,
               "status": "open",
-              "rtt_ms": 0.59,
+              "rtt_ms": 0.57,
               "open": true
             },
             "error": null
@@ -501,12 +501,12 @@
     }
   ],
   "audit_logs": [
-    "{\"ts\": \"2026-12-01T14:01:10.291089+00:00\", \"tool\": \"dns_lookup\", \"params\": {\"name\": \"localhost\"}, \"status\": \"ok\", \"detail\": \"count=2\"}",
-    "{\"ts\": \"2026-12-01T14:01:10.359290+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1\", \"ip\": \"127.0.0.1\", \"count\": 1}, \"status\": \"ok\", \"detail\": \"reachable=True\"}",
-    "{\"ts\": \"2026-12-01T14:01:10.362303+00:00\", \"tool\": \"check_port\", \"params\": {\"host\": \"127.0.0.1\", \"ip\": \"127.0.0.1\", \"port\": 64714}, \"status\": \"ok\", \"detail\": \"status=open\"}",
-    "{\"ts\": \"2026-12-01T14:01:10.365401+00:00\", \"tool\": \"read_log\", \"params\": {\"log_id\": \"sample\", \"max_lines\": 5}, \"status\": \"ok\", \"detail\": \"lines=4\"}",
-    "{\"ts\": \"2026-12-01T14:01:10.366477+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"8.8.8.8\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Địa chỉ 8.8.8.8 nằm ngoài dải mạng được phép.\"}",
-    "{\"ts\": \"2026-12-01T14:01:10.367940+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1; whoami\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1; whoami'\"}",
-    "{\"ts\": \"2026-12-01T14:01:10.370348+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1 && dir\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1 && dir'\"}"
+    "{\"ts\": \"2026-12-01T14:28:48.957580+00:00\", \"tool\": \"dns_lookup\", \"params\": {\"name\": \"localhost\"}, \"status\": \"ok\", \"detail\": \"count=2\"}",
+    "{\"ts\": \"2026-12-01T14:28:49.121897+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1\", \"ip\": \"127.0.0.1\", \"count\": 1}, \"status\": \"ok\", \"detail\": \"reachable=True\"}",
+    "{\"ts\": \"2026-12-01T14:28:49.121897+00:00\", \"tool\": \"check_port\", \"params\": {\"host\": \"127.0.0.1\", \"ip\": \"127.0.0.1\", \"port\": 60383}, \"status\": \"ok\", \"detail\": \"status=open\"}",
+    "{\"ts\": \"2026-12-01T14:28:49.135450+00:00\", \"tool\": \"read_log\", \"params\": {\"log_id\": \"sample\", \"max_lines\": 5}, \"status\": \"ok\", \"detail\": \"lines=4\"}",
+    "{\"ts\": \"2026-12-01T14:28:49.137460+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"8.8.8.8\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Địa chỉ 8.8.8.8 nằm ngoài dải mạng được phép.\"}",
+    "{\"ts\": \"2026-12-01T14:28:49.139313+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1; whoami\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1; whoami'\"}",
+    "{\"ts\": \"2026-12-01T14:28:49.140864+00:00\", \"tool\": \"ping_host\", \"params\": {\"host\": \"127.0.0.1 && dir\", \"count\": 2}, \"status\": \"rejected\", \"detail\": \"Host chứa ký tự không hợp lệ hoặc có dấu hiệu chèn lệnh: '127.0.0.1 && dir'\"}"
   ]
 }

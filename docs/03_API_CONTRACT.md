@@ -1,6 +1,6 @@
-# API Contract v0.1 – Phạm vi demo 30/11–04/12/2026
+# API Contract v0.1 – Phạm vi Chương 7
 
-> Bổ sung 01/12/2026: endpoint/SSE/ToolResult v0.1 giữ nguyên. Frontend/Agent hỗ trợ thêm `real`; `LLM_MODE=mock|gemini`. Real không dùng `/mock/rpc` hoặc quảng bá `read_log`. Schema thật ở `contracts/lab_tool_schemas.json` / `shared/lab_tools.py`, tách enum fixture. Ping nhận count 1..4, Check Port nhận timeout_sec 0.5..5 hoặc null. SDK 2.3.0 dùng structured_content trên Python và structuredContent trên wire. TCP data.status là open/closed/timeout/unreachable; open=false khi timeout không chứng minh cổng đóng. Meta simulated=false biểu thị mode thật đã chọn; tool_result/usage phản ánh từng kết quả. Không fallback khi lỗi dịch vụ thật. Các đoạn starter bên dưới là baseline lịch sử.
+> Cập nhật theo trạng thái nghiệm thu: Endpoint & SSE/ToolResult v0.1 giữ tương thích ngược hoàn toàn. Frontend/Agent hỗ trợ `mock | connected | real`; `LLM_MODE=mock | gemini`. Chế độ `real` dùng `services.mcp_tools.http_app:app` (`/mcp`) với đủ 4 công cụ thật (`ping_host`, `dns_lookup`, `check_port`, `read_log`). Schema thật nằm ở `contracts/lab_tool_schemas.json` / `shared/lab_tools.py`. `Ping` nhận `count` 1..4; `Check Port` nhận `timeout_sec` 0.5..5 hoặc `null`; `read_log` giới hạn trong `services/mcp_tools/lab_logs/` (`log_id` khớp `^[a-zA-Z0-9_-]{1,64}$`, `max_lines` 1..50). Frontend bổ sung `GET /api/v1/status` tổng hợp trạng thái/chế độ 4 service (không lộ secret). Không fallback giả khi dịch vụ thật lỗi.
 
 Nguồn chuẩn: shared/contracts.py, contracts/*.openapi.json, contracts/tool_schemas.json và tài liệu này. Các endpoint/schema v0.1 được giữ tương thích; đây là cập nhật phạm vi giao việc, không công bố đã có adapter thật.
 
@@ -38,7 +38,7 @@ Input: {question, allowed_tools: [tool name...]}. Output: {calls: [{name, argume
 
 G2 gọi một LLM được phép dùng, ánh xạ schema sang Tool Calling của provider và trả plan hợp lệ. G2 chỉ đề xuất công cụ trong allowed_tools; không tự thực thi. G4 kiểm tra lại tên, số lượng và tham số.
 
-Danh sách bắt buộc khi tích hợp thật: ping_host, dns_lookup, check_port. Không thêm read_log vào allowed_tools nếu nhóm 3 chưa triển khai phần mở rộng đó.
+Danh sách công cụ triển khai ở chế độ thật: `ping_host`, `dns_lookup`, `check_port`, và `read_log` (`read_log` giới hạn chỉ đọc trong `services/mcp_tools/lab_logs/`, chặn symlink/traversal, giới hạn 4096 bytes / 50 dòng và che bí mật).
 
 ### POST /v1/answer
 
@@ -74,11 +74,11 @@ POST /mock/rpc vẫn dùng để phát triển độc lập:
 
 G3 validate kiểu tham số, port và target sau DNS/trước khi kết nối; từ chối đích ngoài allowlist; timeout hữu hạn, không ghép shell tùy ý. G4 validate kế hoạch trước khi gọi; không coi prompt là cơ chế bảo vệ duy nhất.
 
-## Health và cấu hình bộ khung
+## Health và cấu hình vận hành
 
-GET /health: {status, service, mode, contract_version}. Health kiểm tra service đang chạy, không chứng minh LLM/MCP thật hay mọi downstream đã sẵn sàng.
+GET `/health`: `{status, service, mode, contract_version}`. Frontend bổ sung `GET /api/v1/status` thăm dò health/mode của 4 service (`frontend`, `agent`, `llm_gateway`, `mcp_tools`) khi ở chế độ `connected` hoặc `real`, không làm lộ API key hay cấu hình nhạy cảm.
 
-FRONTEND_MODE và AGENT_MODE chỉ nhận mock hoặc connected; không khai báo thì dùng mock, giá trị khác bị từ chối khi khởi động. connected vẫn gọi các service fixture. G2/G3/G4 phải tự bổ sung adapter thật và thống nhất cách khai báo/hiển thị nguồn dữ liệu.
+`FRONTEND_MODE` và `AGENT_MODE` nhận `mock` (mặc định), `connected` (fixture qua HTTP) hoặc `real` (Gemini + MCP Streamable HTTP thật); giá trị khác bị từ chối khi khởi động. `LLM_MODE` nhận `mock` hoặc `gemini`. Khi chạy `real`, Agent kiểm tra `/health` của LLM Gateway phải là `gemini` và chỉ chấp nhận kết quả MCP SDK với `simulated=false`.
 
 ## G5 và kiểm thử chung
 

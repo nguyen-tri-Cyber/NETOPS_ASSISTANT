@@ -116,3 +116,104 @@ test('handles error event and sets state message', async () => {
   const ui = await runUI(payload);
   assert.equal(ui.state.textContent, 'Có lỗi');
 });
+
+test('renders real usage metrics, read_log summary, and escaped security block notice', async () => {
+  const appendedLiveCards = [];
+  const makeEl = (extra = {}) => ({
+    textContent: '',
+    value: '',
+    disabled: false,
+    style: {},
+    className: '',
+    innerHTML: '',
+    appendChild: child => { if (extra.onAppend) extra.onAppend(child); },
+    focus: () => {},
+    ...extra
+  });
+
+  async function runRichTurn(payload) {
+    const elements = {
+      'form': makeEl(),
+      'cancel': makeEl(),
+      'send': makeEl(),
+      'tools': makeEl(),
+      'answer': makeEl(),
+      'state': makeEl(),
+      'question': makeEl({ value: 'Hãy đọc log sample và kiểm tra' }),
+      'status-indicator': makeEl(),
+      'mode-badge': makeEl(),
+      'meta-request-id': makeEl(),
+      'hero-section': makeEl(),
+      'content-box': makeEl(),
+      'main-scroll': makeEl(),
+      'turn-1000000-source': makeEl(),
+      'turn-1000000-caret': makeEl(),
+      'turn-1000000-trace-status': makeEl(),
+      'turn-1000000-trace-tbody': makeEl(),
+      'turn-1000000-sum-log': makeEl(),
+      'turn-1000000-ai-text': makeEl(),
+      'turn-1000000-security-banner': makeEl({ style: { display: 'none' } }),
+      'turn-1000000-metrics-bar': makeEl({ style: { display: 'none' } }),
+      'turn-1000000-tools-live': makeEl({
+        style: { display: 'none' },
+        onAppend: child => appendedLiveCards.push(child)
+      }),
+    };
+
+    const bytes = new TextEncoder().encode(payload);
+    const context = {
+      document: {
+        getElementById: id => elements[id],
+        createElement: () => makeEl()
+      },
+      AbortController: class {
+        constructor() { this.signal = { aborted: false, addEventListener: () => {} }; }
+        abort() {}
+      },
+      TextDecoder,
+      fetch: async () => ({
+        ok: true,
+        body: { getReader: () => ({ read: async () => payload ? (() => { const v = bytes; payload = ''; return { done: false, value: v }; })() : { done: true } }) }
+      }),
+      Date: { now: () => 1000000 },
+      window: {}
+    };
+
+    vm.createContext(context);
+    vm.runInContext(source, context);
+    await elements.form.onsubmit({ preventDefault() {} });
+    return elements;
+  }
+
+  const realPayload = [
+    'event: meta', 'data: {"request_id":"req-real-1","simulated":false,"contract_version":"0.1"}', '',
+    'event: tool_start', 'data: {"call_id":"c1","name":"read_log","arguments":{"log_name":"sample"}}', '',
+    'event: tool_result', 'data: {"call_id":"c1","name":"read_log","ok":true,"simulated":false,"data":{"log_name":"sample","matched_count":3,"lines":["E1","E2","E3"]},"error":null}', '',
+    'event: delta', 'data: {"text":"Tóm tắt log sample."}', '',
+    'event: usage', 'data: {"input_tokens":45,"output_tokens":18,"total_tokens":63,"cost_usd":0.000059,"model":"gemini-3.5-flash-lite","simulated":false}', '',
+    'event: done', 'data: {"status":"ok"}', '', ''
+  ].join('\n');
+
+  const ui1 = await runRichTurn(realPayload);
+  assert.equal(ui1['turn-1000000-sum-log'].textContent, 'sample (3 dòng)');
+  assert.equal(ui1['turn-1000000-metrics-bar'].style.display, 'flex');
+  assert.match(ui1['turn-1000000-metrics-bar'].innerHTML, /THẬT/);
+  assert.match(ui1['turn-1000000-metrics-bar'].innerHTML, /45 in \/ 18 out/);
+  assert.match(ui1['turn-1000000-metrics-bar'].innerHTML, /\$0\.000059/);
+  assert.equal(ui1.state.textContent, 'Hoàn tất chế độ thật');
+
+  appendedLiveCards.length = 0;
+  const blockedPayload = [
+    'event: meta', 'data: {"request_id":"req-blk-1","simulated":false,"contract_version":"0.1"}', '',
+    'event: tool_result', 'data: {"call_id":"c2","name":"ping_host","ok":false,"simulated":false,"data":{},"error":{"code":"OUT_OF_ALLOWLIST","message":"blocked <img src=x onerror=alert(1)>"}}', '',
+    'event: done', 'data: {"status":"blocked"}', '', ''
+  ].join('\n');
+
+  const ui2 = await runRichTurn(blockedPayload);
+  assert.equal(ui2['turn-1000000-security-banner'].style.display, 'block');
+  assert.match(ui2['turn-1000000-security-banner'].textContent, /OUT_OF_ALLOWLIST/);
+  assert.equal(ui2.state.textContent, 'Đã chặn vì bảo mật');
+  assert.equal(appendedLiveCards.length, 1);
+  assert.doesNotMatch(appendedLiveCards[0].innerHTML, /<img/);
+  assert.match(appendedLiveCards[0].innerHTML, /&lt;img/);
+});

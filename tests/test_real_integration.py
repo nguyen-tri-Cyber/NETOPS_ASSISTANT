@@ -70,3 +70,20 @@ def test_real_agent_refuses_mock_gateway(monkeypatch):
     assert "REAL_REQUIRES_GEMINI" in response.text
     assert '"status":"error"' in response.text
     assert "event: tool_result" not in response.text
+
+
+def test_real_agent_reports_llm_connection_error_when_gateway_down(monkeypatch):
+    import httpx
+    from services.agent import main as agent
+    monkeypatch.setattr(agent, "MODE", "real")
+
+    def broken_handler(request):
+        raise httpx.ConnectError("Connection refused", request=request)
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(**kw,
+        transport=httpx.MockTransport(broken_handler)))
+    response = TestClient(agent.app).post("/api/v1/chat", json={"question": "Ping 127.0.0.1"})
+    assert "LLM_CONNECTION_ERROR" in response.text
+    assert "INTERNAL_ERROR" not in response.text
+    assert '"status":"error"' in response.text
