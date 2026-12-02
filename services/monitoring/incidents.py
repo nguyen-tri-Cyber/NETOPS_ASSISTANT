@@ -1,14 +1,16 @@
 """Incident state transitions driven only by persisted measured checks."""
 import os
 from sqlalchemy import select
-from services.monitoring.models import CheckResult, Incident, Notification, AuditLog, utcnow
+from services.monitoring.models import CheckResult, Incident, Notification, AuditLog, utcnow, utc_timestamp
+from services.monitoring.operations import telegram_settings
 
 FAILURES_TO_OPEN = 3
 SUCCESSES_TO_RECOVER = 2
 
 
 def _queue_notification(session, incident: Incident, event: str):
-    if os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"):
+    settings = telegram_settings(session)
+    if os.environ.get("TELEGRAM_BOT_TOKEN") and settings['enabled'] and settings['chat_ids']:
         session.add(Notification(incident_id=incident.id, event=event, channel="telegram", status="pending"))
 
 
@@ -48,5 +50,5 @@ def process_check(session, device, check: CheckResult):
 
 
 def serialize_incident(x):
-    return {key: getattr(x, key) for key in ("id", "device_id", "opened_at", "recovered_at",
+    return {key: utc_timestamp(getattr(x, key)) for key in ("id", "device_id", "opened_at", "recovered_at",
             "acknowledged_at", "acknowledged_by", "severity", "failure_count", "recovery_count", "summary")}

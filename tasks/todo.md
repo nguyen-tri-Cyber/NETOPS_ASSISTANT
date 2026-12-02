@@ -1,5 +1,13 @@
 # Hoàn thiện demo & Chương 7
 
+## Ổn định vận hành 02/12/2026
+
+- [x] Test/cache Windows, build cache local và restart policy.
+- [x] Rate limit dùng DB và kiểm thử nhiều kết nối.
+- [x] Phân trang lịch sử, notifications nhiều đích/backoff/retry/UI, retention dry-run.
+- [x] Backup/restore, dựng sản phẩm tại 8010 và dừng bộ demo cũ sau kiểm chứng.
+- [x] Review giao diện NOC, kiểm thử tổng thể, cập nhật báo cáo và lưu phiên bản Git.
+
 - [x] Đối chiếu origin/fork; review và merge lịch sử còn thiếu, không rewrite.
   Xác nhận: ancestry và diff từng branch.
 - [x] Giữ mock/connected; bổ sung real dùng Gemini và MCP SDK `/mcp`.

@@ -1,5 +1,10 @@
 # Giới hạn V2 tại thời điểm bàn giao nhánh
 
+> **Cập nhật 02/12/2026:** Nội dung bên dưới là lịch sử bàn giao. Các giới hạn rate limit từng
+> process, retry 3 lần, thiếu HTTPS/backup restore/multiworker test đã được xử lý và kiểm chứng
+> theo [báo cáo vận hành hiện tại](28_OPERATIONS_REMEDIATION.md). SNMP/LLDP, tài nguyên hệ thống,
+> VPN/Internet, token Telegram mới và các giới hạn production còn lại được ghi rõ ở báo cáo đó.
+
 > **Cập nhật sau Docker lab Phase 5 (01/12/2026):** Các dòng cũ nói lab web/DNS/database/test-host, TLS expired, packet loss hoặc Gemini V2 *chưa kiểm chứng* đã được thay thế bởi [báo cáo mới](21_TEST_REPORT_V2.md). Docker lab đã chạy end-to-end trên máy local; đây vẫn chưa phải kiểm chứng production.
 
 Giới hạn còn tồn tại: Telegram thật chưa thử vì không có bot token/chat ID; chưa có kiểm thử Case Study 12 ca live trong lượt Phase 5 này; rate limit trong bộ nhớ từng process và chỉ tính request đã xác thực, chưa chống brute-force trên request 401; role token dùng chung theo vai trò nên audit không phân biệt người; MCP nội bộ chưa có rate limit riêng. Netem chỉ được thử trên Docker Desktop với 20 mẫu TCP, chưa đo loss rate dài hạn. Việc cần root để đổi qdisc được giới hạn ở `lab-host` cô lập có `NET_ADMIN`; AI Agent không có Docker socket hay quyền fault injection. Chưa có kiểm thử nhiều worker PostgreSQL, tải dài hạn, backup/restore và VPS/VPN. Không công bố là production-ready.

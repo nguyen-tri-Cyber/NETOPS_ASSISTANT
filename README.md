@@ -8,7 +8,7 @@ Các phần hướng dẫn token/Lab bên dưới được giữ như tài liệ
 
 Cổng quản trị thống nhất trên nhánh `feature/real-monitoring`: Tổng quan, Thiết bị, Giám sát mạng, Sự cố, Trợ lý AI, Thông báo, Báo cáo và Cài đặt. Dữ liệu vận hành lấy từ PostgreSQL qua Monitoring API; không điền dữ liệu mô phỏng. Giao diện tiếng Việt có Light/Dark Mode, responsive và phân quyền Admin/Operator/Viewer.
 
-**Bắt đầu sản phẩm:** cấu hình tài khoản bootstrap và các dịch vụ theo [hướng dẫn sản phẩm thống nhất](docs/26_UNIFIED_PRODUCT_GUIDE.md), chạy `docker compose -f compose.product.yaml up --build -d --wait`, mở cổng Monitoring đã cấu hình và đăng nhập. Giao diện tự kết nối API cùng nguồn.
+**Sản phẩm trên máy hiện tại:** mở **http://127.0.0.1:8010**; stack test riêng ở `18130`. Khởi chạy lại bằng `docker compose --env-file .env --env-file .env.production.local -p netops-product -f compose.product.yaml up -d --no-build --pull never --wait`. Xem [hướng dẫn cấu hình](docs/26_UNIFIED_PRODUCT_GUIDE.md) và [báo cáo xử lý vận hành](docs/28_OPERATIONS_REMEDIATION.md) cho build offline, backup/restore, HTTPS và Telegram. Giao diện tự kết nối API cùng nguồn.
 
 **Tài liệu thực hành bên dưới:** mã nguồn Chương 7 và các chế độ demo V1 vẫn được giữ để học tập, kiểm thử hồi quy. Chúng không nằm trong menu, điều hướng hay luồng đăng nhập của sản phẩm. [Báo cáo kiểm thử UI trước hợp nhất](docs/24_PORTAL_VERIFICATION.md).
 

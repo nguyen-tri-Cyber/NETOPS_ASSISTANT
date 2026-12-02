@@ -2,7 +2,7 @@
 from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from services.monitoring.models import Device, CheckResult, Metric, AuditLog, utcnow
+from services.monitoring.models import Device, CheckResult, Metric, AuditLog, utcnow, utc_timestamp
 
 
 def add_device(session, data, actor: str) -> Device:
@@ -32,10 +32,10 @@ def save_check(session, device: Device, result):
 
 
 def serialize_device(device):
-    return {key: getattr(device, key) for key in ("id", "name", "host", "service_type", "port", "path",
+    return {key: utc_timestamp(getattr(device, key)) for key in ("id", "name", "host", "service_type", "port", "path",
             "interval_seconds", "timeout_seconds", "enabled", "authorized", "status", "next_check_at", "created_at")}
 
 
 def serialize_check(check):
-    return {key: getattr(check, key) for key in ("id", "device_id", "checked_at", "ok", "latency_ms", "http_status",
+    return {key: utc_timestamp(getattr(check, key)) for key in ("id", "device_id", "checked_at", "ok", "latency_ms", "http_status",
             "cert_expires_at", "error_code", "detail")}

@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>NetOps Assistant · Cổng quản trị mạng</title>
+    <title>NetOps Assistant · Trung tâm điều hành mạng</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d766e'/%3E%3Cpath d='M5 17h6l3-8 5 15 3-7h5' stroke='white' fill='none' stroke-width='2'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2325588a'/%3E%3Cpath d='M4 17h6l3-8 5 15 3-7h7' stroke='white' fill='none' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/portal-assets/portal.css" />
-    <script type="module" src="/portal-assets/app.js"></script>
+    <link rel="stylesheet" href="/portal-assets/portal.css?v=noc4" />
+    <script type="module" src="/portal-assets/app.js?v=noc4"></script>
   </head>
   <body>
     <section
@@ -19,14 +19,21 @@
       aria-labelledby="login-title"
     >
       <div class="login-brand">
-        <span class="brand-mark" aria-hidden="true">N·</span
-        ><span>NetOps Assistant</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="ic" viewBox="0 0 24 24">
+            <path d="M2 12h5l3-7 4 14 3-7h5" />
+          </svg>
+        </span>
+        <div>
+          <strong>NETOPS</strong>
+          <small>NETWORK OPERATIONS</small>
+        </div>
       </div>
       <div class="login-card">
         <p class="eyebrow">TRUNG TÂM ĐIỀU HÀNH MẠNG</p>
         <h1 id="login-title">Đăng nhập</h1>
         <p class="muted">
-          Giám sát, chẩn đoán và trợ lý AI trong một không gian làm việc.
+          Giám sát hạ tầng, theo dõi sự cố và chẩn đoán bằng AI trong một bảng điều khiển.
         </p>
         <form id="login-form">
           <label
@@ -53,25 +60,37 @@
           động sau đăng nhập.
         </p>
       </div>
-      <p class="muted">
-        Dữ liệu thực tế · Phân quyền rõ ràng · Bằng chứng có nguồn
+      <p class="login-foot muted">
+        Dữ liệu đo thực tế · Phân quyền RBAC · Bằng chứng có nguồn
       </p>
     </section>
+
     <a class="skip" href="#content">Đến nội dung chính</a>
-    <div id="app-shell" hidden>
+
+    <div id="app-shell" class="shell" hidden>
       <aside id="sidebar" aria-label="Thanh điều hướng">
-        <a class="brand" href="#overview"
-          ><span class="brand-mark" aria-hidden="true">N<span>·</span></span
-          ><span>NetOps<span class="brand-sub">ASSISTANT / V2</span></span></a
-        >
-        <p class="nav-label">KHÔNG GIAN QUẢN TRỊ</p>
+        <a class="brand" href="#overview">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="ic" viewBox="0 0 24 24">
+              <path d="M2 12h5l3-7 4 14 3-7h5" />
+            </svg>
+          </span>
+          <span>
+            <strong>NETOPS</strong>
+            <small>NETWORK OPERATIONS</small>
+          </span>
+        </a>
+        <p class="nav-label">VẬN HÀNH MẠNG</p>
         <nav id="navigation" aria-label="Điều hướng chính"></nav>
         <div class="sidebar-bottom">
-          <div class="sidebar-note">
-            Giám sát từ dữ liệu đo<br /><span>PostgreSQL · Monitoring API</span>
+          <div class="sidebar-env">
+            <span class="dot"></span>
+            <strong id="sidebar-env">Hệ thống vận hành</strong>
           </div>
+          <div class="sidebar-note">PostgreSQL · Monitoring API</div>
         </div>
       </aside>
+
       <div class="workspace">
         <header class="topbar">
           <div class="top-left">
@@ -82,50 +101,60 @@
               aria-expanded="false"
               aria-controls="sidebar"
             >
-              ☰</button
-            ><span class="breadcrumb"
-              >Không gian làm việc <span>/</span>
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+            <span class="breadcrumb"
+              >Không gian vận hành <span>/</span>
               <strong id="breadcrumb">Tổng quan</strong></span
             >
           </div>
           <div class="top-actions">
-            <span id="connection" class="connection">Chưa kết nối</span
-            ><button
+            <span id="connection" class="connection">Chưa kết nối</span>
+            <button
               id="theme-toggle"
               class="icon-button"
               aria-label="Chuyển giao diện tối"
-              title="Chuyển giao diện sáng / tối"
+              title="Đổi giao diện sáng / tối"
             >
-              ◐</button
-            ><button id="connect-button" class="button small">Đăng xuất</button
-            ><span id="role-chip" class="avatar" hidden></span>
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z" />
+              </svg>
+            </button>
+            <span id="role-chip" class="avatar" hidden></span>
+            <button id="connect-button" class="button small">Đăng xuất</button>
           </div>
         </header>
+
         <main id="content" tabindex="-1">
           <div class="page-heading">
             <div>
-              <p class="eyebrow">TRUNG TÂM ĐIỀU HÀNH MẠNG</p>
               <h1 id="page-title">Tổng quan</h1>
               <p id="page-description" class="muted">
                 Nắm bắt sức khỏe mạng và những việc cần ưu tiên.
               </p>
             </div>
             <div class="heading-actions">
-              <span id="updated-at" class="muted">Chưa đồng bộ</span
-              ><button id="refresh" class="button" disabled>↻ Làm mới</button
-              ><button id="add-device" class="button primary" hidden>
-                ＋ Thêm thiết bị
+              <span id="updated-at" class="muted num">Chưa đồng bộ</span>
+              <button id="refresh" class="button" disabled>Làm mới</button>
+              <button id="add-device" class="button primary" hidden>
+                + Thêm thiết bị
               </button>
             </div>
           </div>
           <div id="global-message" class="notice" role="alert" hidden></div>
           <div id="view" aria-live="polite"></div>
           <footer>
-            NETOPS ASSISTANT V2
+            <span>NETOPS ASSISTANT / OPERATIONS</span>
             <span>Quyết định dựa trên bằng chứng đo thực tế.</span>
           </footer>
         </main>
       </div>
+    </div>
+
+    <div id="drawer-mask" class="drawer-mask" hidden>
+      <aside id="drawer" class="drawer" aria-label="Chi tiết đối tượng"></aside>
     </div>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     <div id="toast" role="status" class="toast" hidden></div>

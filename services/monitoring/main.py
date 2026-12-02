@@ -1,17 +1,15 @@
 """V2 API. The Chapter 7 services remain separate and unchanged."""
 import os
 import secrets
-import threading
-import time
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, StreamingResponse
 from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from services.monitoring.db import make_engine, make_session_factory
-from services.monitoring.models import Device, CheckResult, Metric, AuditLog, Incident, Notification, utcnow
+from services.monitoring.models import Device, CheckResult, Metric, AuditLog, Incident, Notification, utcnow, utc_timestamp
 from services.monitoring.incidents import serialize_incident
 from services.monitoring.evidence import device_evidence, classify_evidence
 from shared.contracts import sse, SSE_HEADERS
@@ -24,6 +22,8 @@ from services.frontend.portal_routes import install_portal, portal_html
 from services.monitoring.auth import Accounts, ROLES
 from services.monitoring.product_api import install_product_api
 from services.monitoring.intelligence import install_intelligence
+from services.monitoring.rate_limit import consume
+from services.monitoring.operations import install_operations
 
 
 def build_diagnosis_prompt(evidence: dict, assessment: dict) -> str:
@@ -49,8 +49,6 @@ def create_app(engine=None):
         raise RuntimeError("MONITOR_MODE must be production or lab")
     app = FastAPI(title="NetOps Monitoring V2", version="2.0")
     install_portal(app, monitoring=True)
-    rate_lock = threading.Lock()
-    rate_counts = {}
 
     def get_session():
         with sessions() as session:
@@ -60,24 +58,27 @@ def create_app(engine=None):
         limit = int(os.environ.get("MONITOR_RATE_LIMIT_PER_MINUTE", "120"))
         if not 1 <= limit <= 10000:
             raise HTTPException(503, "Invalid rate limit configuration")
-        with rate_lock:
-            now = time.monotonic()
-            count, expires = rate_counts.get(key, (0, now + 60))
-            if now >= expires:
-                count, expires = 0, now + 60
-            if count >= limit:
-                raise HTTPException(429, "Rate limit exceeded")
-            rate_counts[key] = (count + 1, expires)
+        consume(sessions, 'api:' + key, limit)
 
     def identity(authorization: str | None, minimum: str, request: Request):
+        def limit_failure():
+            ip = request.client.host if request.client else 'unknown'
+            consume(sessions, 'unauthorized:' + ip, 30)
+
         if not authorization and request.cookies.get('netops_session'):
-            principal = accounts.authenticate(request)
+            try:
+                principal = accounts.authenticate(request)
+            except HTTPException as error:
+                if error.status_code == 401:
+                    limit_failure()
+                raise
             if ROLES[principal.role] < ROLES[minimum]:
                 raise HTTPException(403, 'Insufficient role')
             request.state.principal = principal
             rate_limit('user:'+principal.username)
             return principal.username
         if not authorization:
+            limit_failure()
             raise HTTPException(401, 'Vui lòng đăng nhập.', headers={'WWW-Authenticate':'Bearer'})
         configured = [(role, os.environ.get(f"MONITOR_{role.upper()}_TOKEN", ""))
                       for role in ("admin", "operator", "viewer")]
@@ -89,6 +90,7 @@ def create_app(engine=None):
         matched = next((role for role, token in available
                         if authorization and secrets.compare_digest(authorization, f"Bearer {token}")), None)
         if matched is None:
+            limit_failure()
             raise HTTPException(401, "Unauthorized", headers={"WWW-Authenticate": "Bearer"})
         rate_limit(matched)
         if {"viewer": 0, "operator": 1, "admin": 2}[matched] < {"viewer": 0, "operator": 1, "admin": 2}[minimum]:
@@ -107,6 +109,7 @@ def create_app(engine=None):
     accounts.install(app, get_session, admin)
     install_product_api(app, get_session, viewer, operator)
     install_intelligence(app, get_session, operator)
+    install_operations(app, get_session, admin, operator)
 
     @app.get("/health")
     def health():
@@ -114,7 +117,7 @@ def create_app(engine=None):
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard():
-        return portal_html()
+        return HTMLResponse(portal_html(), headers={"Cache-Control": "no-store"})
 
     @app.get("/api/v2/session")
     def session_info(request: Request, actor: str = Depends(viewer)):
@@ -181,32 +184,37 @@ def create_app(engine=None):
         return serialize_check(save_check(session, device, result))
 
     @app.get("/api/v2/devices/{device_id}/checks")
-    def list_checks(device_id: int, limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(viewer)):
+    def list_checks(device_id: int, limit: int = 100, before_id: int | None = Query(None, ge=1), session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not session.get(Device, device_id):
             raise HTTPException(404, "Device not found")
         if not 1 <= limit <= 500:
             raise HTTPException(422, "limit must be 1..500")
-        rows = session.scalars(select(CheckResult).where(CheckResult.device_id == device_id)
+        rows = session.scalars(select(CheckResult).where(CheckResult.device_id == device_id,
+                               CheckResult.id < before_id if before_id else True)
                                .order_by(CheckResult.id.desc()).limit(limit)).all()
         return [serialize_check(x) for x in rows]
 
     @app.get("/api/v2/devices/{device_id}/metrics")
-    def list_metrics(device_id: int, limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(viewer)):
+    def list_metrics(device_id: int, limit: int = 100, before_id: int | None = Query(None, ge=1), session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not session.get(Device, device_id):
             raise HTTPException(404, "Device not found")
         if not 1 <= limit <= 500:
             raise HTTPException(422, "limit must be 1..500")
-        rows = session.scalars(select(Metric).where(Metric.device_id == device_id)
+        rows = session.scalars(select(Metric).where(Metric.device_id == device_id,
+                               Metric.id < before_id if before_id else True)
                                .order_by(Metric.id.desc()).limit(limit)).all()
-        return [{"id": x.id, "device_id": x.device_id, "measured_at": x.measured_at,
+        return [{"id": x.id, "device_id": x.device_id, "measured_at": utc_timestamp(x.measured_at),
                  "name": x.name, "value": x.value, "unit": x.unit} for x in rows]
 
     @app.get("/api/v2/incidents")
     def list_incidents(open_only: bool = False, limit: int = 100,
+                       before_id: int | None = Query(None, ge=1),
                        session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not 1 <= limit <= 500:
             raise HTTPException(422, "limit must be 1..500")
         query = select(Incident)
+        if before_id:
+            query = query.where(Incident.id < before_id)
         if open_only:
             query = query.where(Incident.recovered_at.is_(None))
         return [serialize_incident(x) for x in session.scalars(query.order_by(Incident.id.desc()).limit(limit)).all()]
@@ -225,20 +233,24 @@ def create_app(engine=None):
         return serialize_incident(incident)
 
     @app.get("/api/v2/notifications")
-    def list_notifications(limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(viewer)):
+    def list_notifications(limit: int = 100, before_id: int | None = Query(None, ge=1), session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not 1 <= limit <= 500:
             raise HTTPException(422, "limit must be 1..500")
-        rows = session.scalars(select(Notification).order_by(Notification.id.desc()).limit(limit)).all()
+        rows = session.scalars(select(Notification).where(Notification.id < before_id if before_id else True)
+                               .order_by(Notification.id.desc()).limit(limit)).all()
         return [{"id": x.id, "incident_id": x.incident_id, "event": x.event, "channel": x.channel,
-                 "status": x.status, "attempts": x.attempts, "created_at": x.created_at, "sent_at": x.sent_at}
+                 "status": x.status, "attempts": x.attempts, "created_at": utc_timestamp(x.created_at), "sent_at": utc_timestamp(x.sent_at),
+                 "next_attempt_at": utc_timestamp(x.next_attempt_at), "last_error": x.last_error,
+                 "delivered_count": sum(v == 'sent' for v in (x.deliveries or {}).values())}
                 for x in rows]
 
     @app.get("/api/v2/audit")
-    def list_audit(limit: int = 100, session: Session = Depends(get_session), actor: str = Depends(admin)):
+    def list_audit(limit: int = 100, before_id: int | None = Query(None, ge=1), session: Session = Depends(get_session), actor: str = Depends(admin)):
         if not 1 <= limit <= 500:
             raise HTTPException(422, "limit must be 1..500")
-        rows = session.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)).all()
-        return [{"id": x.id, "occurred_at": x.occurred_at, "actor": x.actor, "action": x.action,
+        rows = session.scalars(select(AuditLog).where(AuditLog.id < before_id if before_id else True)
+                               .order_by(AuditLog.id.desc()).limit(limit)).all()
+        return [{"id": x.id, "occurred_at": utc_timestamp(x.occurred_at), "actor": x.actor, "action": x.action,
                  "object_type": x.object_type, "object_id": x.object_id, "detail": x.detail} for x in rows]
 
     @app.get("/api/v2/devices/{device_id}/evidence")
@@ -286,11 +298,11 @@ def _default_app():
         return create_app()
     except RuntimeError:
         # Importable for tooling; startup fails until a database URL is supplied.
-        app = FastAPI()
-        @app.on_event("startup")
-        def require_database():
+        @asynccontextmanager
+        async def require_database(app):
             raise RuntimeError("MONITOR_DATABASE_URL is required")
-        return app
+            yield
+        return FastAPI(lifespan=require_database)
 
 
 app = _default_app()

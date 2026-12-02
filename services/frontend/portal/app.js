@@ -5,13 +5,18 @@ import {
   canAdmin,
   canOperate,
 } from "./state.js";
-import { formatTime, csvCell, empty, labels, deviceState } from "./core.mjs";
 import {
-  overviewView,
-  devicesView,
-  reportsView,
-  setupView,
-} from "./network-views.js";
+  escapeHTML as e,
+  formatTime,
+  csvCell,
+  empty,
+  labels,
+  deviceState,
+  badge,
+  panel,
+  icon,
+} from "./core.mjs";
+import { overviewView, devicesView, reportsView } from "./network-views.js";
 import { incidentsView, notificationsView, aiView } from "./incident-views.js";
 import { settingsView } from "./settings-views.js";
 import { deviceDialog, confirmDialog } from "./dialogs.js";
@@ -22,6 +27,7 @@ import {
 } from "./monitoring-workspace.js";
 import { createUserDialog } from "./user-management.js";
 import {
+  loadOverviewChecks,
   loadHistory,
   loadEvidence,
   diagnose,
@@ -34,55 +40,48 @@ const pages = {
   overview: [
     "Tổng quan",
     "Nắm bắt sức khỏe mạng và những việc cần ưu tiên.",
-    "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
     overviewView,
   ],
   devices: [
     "Thiết bị",
     "Quản lý thiết bị và phạm vi giám sát được cấp phép.",
-    "M3 4h18v6H3z M3 14h18v6H3z M6 7h.01 M6 17h.01",
     devicesView,
   ],
   monitoring: [
     "Giám sát mạng",
-    "Theo dõi phép đo và lịch sử độ trễ của từng thiết bị.",
-    "M2 12h4l3-8 6 16 3-8h4",
+    "Theo dõi phép đo, chẩn đoán, topology và telemetry.",
     monitoringWorkspace,
   ],
   incidents: [
     "Sự cố",
     "Tiếp nhận, đối chiếu bằng chứng và phân tích sự cố.",
-    "M12 3 2 21h20L12 3z M12 9v4 M12 17h.01",
     incidentsView,
   ],
   ai: [
     "Trợ lý AI",
     "Phân tích dựa trên bằng chứng đã đo và lưu trữ.",
-    "M12 3v4 M12 17v4 M3 12h4 M17 12h4 M8 8l8 8 M8 16l8-8",
     aiView,
   ],
   notifications: [
     "Thông báo",
-    "Theo dõi trạng thái gửi và lịch sử thông báo.",
-    "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M9 21h6",
+    "Theo dõi trạng thái gửi và lịch sử thông báo Telegram.",
     notificationsView,
   ],
   reports: [
     "Báo cáo",
     "Tổng hợp dữ liệu vận hành và xuất báo cáo theo phạm vi đã tải.",
-    "M4 3h12l4 4v14H4z M8 16v-4 M12 16V8 M16 16v-6",
     reportsView,
   ],
   settings: [
     "Cài đặt",
     "Quản lý phiên kết nối, tùy chọn hiển thị và quyền truy cập.",
-    "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2",
     settingsView,
   ],
 };
 let pollTimer,
   toastTimer,
-  sessionVersion = 0;
+  sessionVersion = 0,
+  refreshQueued = false;
 let theme = "system";
 try {
   theme = localStorage.getItem("netops-theme") || "system";
@@ -122,6 +121,42 @@ function connection(text, kind = "") {
   $("connection").textContent = text;
   $("connection").className = "connection " + kind;
 }
+
+function renderDrawer() {
+  const mask = $("drawer-mask"),
+    drawer = $("drawer");
+  if (!s.connected || !s.drawer) {
+    mask.hidden = true;
+    drawer.innerHTML = "";
+    return;
+  }
+  const d = s.devices.find((x) => x.id === Number(s.drawer.deviceId));
+  if (!d) {
+    s.drawer = null;
+    mask.hidden = true;
+    drawer.innerHTML = "";
+    return;
+  }
+  const inc = s.drawer.incidentId
+    ? s.incidents.find((x) => x.id === Number(s.drawer.incidentId))
+    : s.incidents.find((x) => x.device_id === d.id && !x.recovered_at);
+  const note = inc
+    ? s.notifications.find((n) => n.incident_id === inc.id)
+    : null;
+  const incBadge = inc
+    ? badge(
+        inc.recovered_at
+          ? "recovered"
+          : inc.acknowledged_at
+            ? "acknowledged"
+            : "open",
+      )
+    : "";
+
+  drawer.innerHTML = `<div class="drawer-head"><span class="section-label">${inc ? "CHI TIẾT SỰ CỐ #" + inc.id : "CHI TIẾT THIẾT BỊ #" + d.id}</span><button type="button" class="icon-button" data-action="close-drawer" aria-label="Đóng chi tiết">${icon("close")}</button></div><div><h2 style="font-size:20px;margin-bottom:4px">${e(d.name)}</h2><p class="mono muted">${e(d.host)} · ${e(d.service_type.toUpperCase())}${d.port ? " :" + d.port : ""}</p></div><div class="row-actions">${badge(deviceState(d))}${incBadge}</div>${panel("Thông số giám sát", "Cấu hình và lịch đo trong PostgreSQL", `<div class="panel-body"><div class="info-grid" style="grid-template-columns:1fr 1fr"><div class="info-cell"><small>Chu kỳ đo</small><strong class="num">${d.interval_seconds} giây</strong></div><div class="info-cell"><small>Thời gian chờ</small><strong class="num">${d.timeout_seconds} giây</strong></div></div><p class="muted" style="margin-top:10px;font-size:11px">Lần đo tiếp theo: ${e(formatTime(d.next_check_at))}</p></div>`)}${inc ? panel("Tiến trình sự cố #" + inc.id, "Xác nhận chỉ ghi nhận tiếp nhận; không tự đóng sự cố.", `<div class="panel-body timeline"><div class="timeline-row"><span class="dot red"></span><div><b>${e(inc.summary)}</b><small>${e(formatTime(inc.opened_at))} · ${inc.failure_count} phép đo thất bại</small></div></div><div class="timeline-row"><span class="dot ${note?.status === "sent" ? "green" : "muted"}"></span><div><b>Telegram: ${note ? e(labels[note.status] || note.status) : "Chưa có bản ghi"}</b><small>${note?.sent_at ? e(formatTime(note.sent_at)) : "Phụ thuộc cấu hình TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID"}</small></div></div><div class="timeline-row"><span class="dot ${inc.recovered_at ? "green" : "amber"}"></span><div><b>${inc.recovered_at ? "Đã phục hồi" : inc.acknowledged_at ? "Đã tiếp nhận bởi " + e(inc.acknowledged_by) : "Chờ kỹ thuật viên tiếp nhận"}</b><small>${inc.recovered_at ? e(formatTime(inc.recovered_at)) : inc.acknowledged_at ? e(formatTime(inc.acknowledged_at)) : "Chưa xác nhận"}</small></div></div></div>`) : ""}<div style="display:grid;gap:8px">${inc && !inc.recovered_at && !inc.acknowledged_at && canOperate() ? `<button type="button" class="button" data-action="acknowledge" data-id="${inc.id}">Xác nhận tiếp nhận sự cố</button>` : ""}<button type="button" class="button primary" data-action="${inc ? "incident" : "evidence"}" data-id="${inc ? inc.id : d.id}">Phân tích bằng AI</button><button type="button" class="button" data-action="history" data-id="${d.id}">Xem lịch sử giám sát</button>${canOperate() ? `<button type="button" class="button" data-action="check" data-id="${d.id}" ${!d.enabled || !d.authorized ? "disabled" : ""}>Chạy kiểm tra ngay</button>` : ""}</div>`;
+  mask.hidden = false;
+}
+
 function render() {
   const active = document.activeElement;
   const activeId = $("view").contains(active) ? active.id : null;
@@ -131,24 +166,42 @@ function render() {
   $("page-title").textContent = page[0];
   $("breadcrumb").textContent = page[0];
   $("page-description").textContent = page[1];
+
+  const openIncidents = s.loaded
+    ? s.incidents.filter((i) => !i.recovered_at).length
+    : 0;
   $("navigation").innerHTML = Object.entries(pages)
-    .map(
-      ([key, [name, , path]]) =>
-        `<a class="nav-item" href="#${key}" ${key === s.page ? 'aria-current="page"' : ""}><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>${name}${key === "incidents" && s.loaded && s.incidents.some((i) => !i.recovered_at) ? `<span class="nav-count">${s.incidents.filter((i) => !i.recovered_at).length}</span>` : ""}</a>`,
-    )
+    .map(([key, [name]]) => {
+      const divider =
+        key === "reports"
+          ? '<p class="nav-label nav-label-sub">QUẢN TRỊ</p>'
+          : "";
+      const badgeCount =
+        key === "incidents" && openIncidents
+          ? `<span class="nav-count">${openIncidents}</span>`
+          : "";
+      return `${divider}<a class="nav-item" href="#${key}" ${key === s.page ? 'aria-current="page"' : ""}>${icon(key, "nav-icon")}${name}${badgeCount}</a>`;
+    })
     .join("");
+
   $("refresh").disabled = !s.connected || s.busy;
   $("refresh").textContent = s.busy ? "Đang đồng bộ…" : "↻ Làm mới";
   $("add-device").hidden = !canAdmin();
   $("role-chip").hidden = !s.role;
-  $("role-chip").textContent = s.role?.toUpperCase() || "";
+  const initial = (s.username || s.role || "U").slice(0, 1).toUpperCase();
+  $("role-chip").innerHTML = s.role
+    ? `<span class="avatar-badge" aria-hidden="true">${e(initial)}</span><span class="avatar-text">${e(s.username || s.role)} · ${e(s.role.toUpperCase())}</span>`
+    : "";
+  $("sidebar-env").textContent =
+    s.mode === "lab" ? "Môi trường Lab" : "Vận hành thực tế";
   $("connect-button").textContent = "Đăng xuất";
   $("updated-at").textContent = s.updated
     ? "Đồng bộ " + new Date(s.updated).toLocaleTimeString("vi-VN")
     : "Chưa đồng bộ";
   $("view").setAttribute("aria-busy", String(s.busy && !s.loaded));
-  if (s.page === "settings") $("view").innerHTML = page[3]();
-  else if (!s.connected) $("view").innerHTML = setupView();
+
+  if (!s.connected) $("view").innerHTML = "";
+  else if (s.page === "settings") $("view").innerHTML = page[2]();
   else if (!s.loaded)
     $("view").innerHTML = s.busy
       ? '<div class="loading-grid" aria-label="Đang tải dữ liệu">' +
@@ -163,7 +216,9 @@ function render() {
           "Kiểm tra kết nối backend rồi thử đồng bộ lại.",
           '<button class="button" data-action="refresh">Thử lại</button>',
         );
-  else $("view").innerHTML = page[3]();
+  else $("view").innerHTML = page[2]();
+
+  renderDrawer();
   const themeSelect = $("theme-select");
   if (themeSelect) themeSelect.value = theme;
   if (activeId) $(activeId)?.focus({ preventScroll: true });
@@ -189,9 +244,40 @@ function schedulePoll() {
       else schedulePoll();
     }, s.refreshSeconds * 1000);
 }
+
+async function loadOverviewExtras(version) {
+  if (!s.connected || version !== sessionVersion || s.page !== "overview")
+    return;
+  const target =
+    s.devices.find((d) => String(d.id) === String(s.overviewDevice)) ||
+    s.devices.find((d) => d.status === "offline") ||
+    s.devices[0];
+  const tasks = [
+    request("/services").then((services) => {
+      if (version === sessionVersion) {
+        s.services = services;
+        if (s.page === "overview") render();
+      }
+    }),
+  ];
+  if (target) {
+    tasks.push(loadOverviewChecks(target.id, render));
+  } else {
+    s.overviewDevice = "";
+    s.overviewChecks = [];
+  }
+  await Promise.allSettled(tasks);
+}
+
 async function refresh() {
-  if (!s.connected || s.busy) return;
+  if (!s.connected) return;
+  if (s.busy) {
+    refreshQueued = true;
+    return;
+  }
   const version = sessionVersion;
+  let extrasNeeded = false;
+  refreshQueued = false;
   s.busy = true;
   render();
   try {
@@ -211,8 +297,16 @@ async function refresh() {
       s.checks = [];
       s.metrics = [];
     }
+    if (
+      s.overviewDevice &&
+      !devices.some((d) => String(d.id) === s.overviewDevice)
+    ) {
+      s.overviewDevice = "";
+      s.overviewChecks = [];
+    }
     connection(s.mode === "lab" ? "Đã kết nối · Lab" : "Đã kết nối", "live");
     message();
+    extrasNeeded = s.page === "overview";
     if (s.page === "monitoring") {
       if (s.monitoringTab === "history" && s.selected)
         await loadHistory(render);
@@ -242,7 +336,13 @@ async function refresh() {
     if (version === sessionVersion) {
       s.busy = false;
       render();
-      schedulePoll();
+      if (refreshQueued) {
+        refreshQueued = false;
+        void refresh();
+      } else {
+        if (extrasNeeded) void loadOverviewExtras(version);
+        schedulePoll();
+      }
     }
   }
 }
@@ -252,9 +352,11 @@ async function loadAudit() {
   try {
     const rows = await requestList("/audit");
     const users = await requestList("/users");
+    const telegram = await request("/settings/telegram");
     if (version === sessionVersion) {
       s.audit = rows;
       s.users = users;
+      s.telegram = telegram;
       s.auditError = "";
     }
   } catch (error) {
@@ -296,6 +398,10 @@ function disconnect() {
     checks: [],
     metrics: [],
     selected: "",
+    overviewDevice: "",
+    overviewChecks: [],
+    overviewChecksLoading: false,
+    drawer: null,
     evidence: null,
     evidenceDevice: null,
     evidenceLoading: false,
@@ -369,10 +475,14 @@ async function saved(text) {
 async function navigate() {
   const key = location.hash.slice(1);
   s.page = Object.hasOwn(pages, key) ? key : "overview";
+  s.drawer = null;
   document.body.classList.remove("menu-open");
   $("menu-toggle").setAttribute("aria-expanded", "false");
   if (s.page !== "ai" && s.aiBusy) stopAI();
   render();
+  if (s.connected && s.loaded && s.page === "overview") {
+    void loadOverviewExtras(sessionVersion);
+  }
   if (s.connected && s.loaded && s.page === "ai") {
     try {
       s.services = await request("/services");
@@ -400,6 +510,51 @@ function go(page) {
 }
 
 async function action(name, id) {
+  if (name === "older-history" && s.selected) {
+    const version = sessionVersion, selected = s.selected;
+    const beforeCheck = s.checks.at(-1)?.id, beforeMetric = s.metrics.at(-1)?.id;
+    const [checks, metrics] = await Promise.all([
+      beforeCheck ? requestList(`/devices/${selected}/checks?limit=500&before_id=${beforeCheck}`) : [],
+      beforeMetric ? requestList(`/devices/${selected}/metrics?limit=500&before_id=${beforeMetric}`) : [],
+    ]);
+    if (version !== sessionVersion || selected !== s.selected) return;
+    const knownChecks = new Set(s.checks.map(row => row.id)), knownMetrics = new Set(s.metrics.map(row => row.id));
+    s.checks = s.checks.concat(checks.filter(row => !knownChecks.has(row.id)));
+    s.metrics = s.metrics.concat(metrics.filter(row => !knownMetrics.has(row.id)));
+    if (!checks.length && !metrics.length) message("Đã tải hết lịch sử.");
+    render();
+    return;
+  }
+  if (name === "save-telegram" && canAdmin()) {
+    const version = sessionVersion;
+    const chat_ids = document.getElementById("telegram-recipients").value.split(/[\s,]+/).filter(Boolean);
+    const telegram = await request("/settings/telegram", { method: "PUT", body: JSON.stringify({chat_ids, enabled: document.getElementById("telegram-enabled").checked}) });
+    if (version !== sessionVersion) return;
+    s.telegram = telegram;
+    message("Đã lưu người nhận Telegram.");
+    render();
+    return;
+  }
+  if (name === "retry-notification" && canOperate()) {
+    await request(`/notifications/${Number(id)}/retry`, { method: "POST" });
+    message("Đã xếp lịch gửi lại tới người nhận chưa nhận được.");
+    return refresh();
+  }
+  if (name === "older-notifications" || name === "older-incidents" || name === "older-audit") {
+    const version = sessionVersion;
+    const key = name.slice(6);
+    if (key === "audit" && !canAdmin()) return;
+    const rows = s[key];
+    const before = rows.at(-1)?.id;
+    if (!before) return;
+    const more = await requestList(`/${key}?limit=100&before_id=${before}`);
+    if (version !== sessionVersion) return;
+    const known = new Set(rows.map(row => row.id));
+    s[key] = rows.concat(more.filter(row => !known.has(row.id)));
+    if (!more.length) message("Đã tải hết bản ghi.");
+    render();
+    return;
+  }
   const d = s.devices.find((x) => x.id === Number(id));
   if (name === "connect") return logout();
   if (name === "disconnect") {
@@ -407,6 +562,46 @@ async function action(name, id) {
     return;
   }
   if (name === "refresh") return refresh();
+  if (name === "kpi") {
+    if (id === "incidents") {
+      s.incidentStatus = "open";
+      s.incidentDevice = "";
+      go("incidents");
+    } else {
+      s.deviceStatus = id === "all" ? "" : id;
+      s.query = "";
+      go("devices");
+    }
+    return;
+  }
+  if (name === "overview-range") {
+    s.overviewHours = Number(id);
+    render();
+    return;
+  }
+  if (name === "incident-tab") {
+    s.incidentStatus = id;
+    render();
+    return;
+  }
+  if (name === "device-drawer" && d) {
+    s.drawer = { type: "device", deviceId: d.id, incidentId: null };
+    render();
+    return;
+  }
+  if (name === "incident-drawer") {
+    const inc = s.incidents.find((x) => x.id === Number(id));
+    if (inc) {
+      s.drawer = { type: "incident", deviceId: inc.device_id, incidentId: inc.id };
+      render();
+    }
+    return;
+  }
+  if (name === "close-drawer") {
+    s.drawer = null;
+    render();
+    return;
+  }
   if (name === "create-user" && canAdmin())
     return createUserDialog(async () => {
       await loadAudit();
@@ -430,17 +625,20 @@ async function action(name, id) {
       "Xóa thiết bị",
       async () => {
         await request("/devices/" + d.id, { method: "DELETE" });
+        s.drawer = null;
         await saved("Đã xóa thiết bị.");
       },
       true,
     );
   if (name === "history" && d) {
+    s.drawer = null;
     s.selected = String(d.id);
     s.monitoringTab = "history";
     go("monitoring");
     return loadHistory(render);
   }
   if (name === "evidence" && d) {
+    s.drawer = null;
     go("ai");
     return loadEvidence(d.id, null, render);
   }
@@ -450,6 +648,7 @@ async function action(name, id) {
       throw Error(
         "Sự cố này không nằm trong 500 bản ghi gần nhất hoặc đã bị xóa.",
       );
+    s.drawer = null;
     go("ai");
     return loadEvidence(i.device_id, i, render);
   }
@@ -521,6 +720,11 @@ function exportReport() {
 }
 
 document.addEventListener("click", (event) => {
+  if (event.target === $("drawer-mask") && s.drawer) {
+    s.drawer = null;
+    render();
+    return;
+  }
   const button = event.target.closest("[data-action]");
   if (button && !button.disabled) {
     button.disabled = true;
@@ -562,6 +766,9 @@ document.addEventListener("submit", (event) => {
 });
 document.addEventListener("change", async (event) => {
   const value = event.target.value;
+  if (event.target.id === "overview-device") {
+    await loadOverviewChecks(value, render);
+  }
   if (event.target.id === "device-status") {
     s.deviceStatus = value;
     render();
@@ -607,6 +814,11 @@ $("menu-toggle").onclick = () => {
 };
 window.addEventListener("resize", syncMenu);
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && s.drawer && !$("dialog").open) {
+    s.drawer = null;
+    render();
+    return;
+  }
   if (event.key === "Escape" && document.body.classList.contains("menu-open")) {
     document.body.classList.remove("menu-open");
     $("menu-toggle").setAttribute("aria-expanded", "false");

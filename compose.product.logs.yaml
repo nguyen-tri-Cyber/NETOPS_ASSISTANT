@@ -1,0 +1,7 @@
+# Mount only the specific authorized plaintext operational log directory.
+services:
+  tools:
+    volumes:
+      - ${NETOPS_LOG_DIR:?Set NETOPS_LOG_DIR to the authorized operational log directory}:/var/log/netops:ro
+    environment:
+      MCP_LOG_DIR: /var/log/netops

@@ -3,10 +3,12 @@ import asyncio
 import html
 import logging
 import os
+from datetime import timedelta
 import httpx
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from services.monitoring.db import make_engine, make_session_factory
 from services.monitoring.models import CheckResult, Device, Incident, Notification, utcnow
+from services.monitoring.operations import telegram_settings
 
 logger = logging.getLogger("netops.notify")
 
@@ -26,6 +28,9 @@ _ERROR_LABELS = {
 def _default_client() -> httpx.AsyncClient:
     """Build an AsyncClient that avoids hanging on unreachable IPv6 Telegram endpoints."""
     kwargs: dict = {"timeout": 10.0, "trust_env": False}
+    # httpx INFO logs include Telegram's credential-bearing request URL.
+    logging.getLogger('httpx').setLevel(logging.WARNING)
+    logging.getLogger('httpcore').setLevel(logging.WARNING)
     if os.environ.get("TELEGRAM_FORCE_IPV4", "1") != "0":
         kwargs["transport"] = httpx.AsyncHTTPTransport(local_address="0.0.0.0")
     return httpx.AsyncClient(**kwargs)
@@ -93,39 +98,60 @@ def format_notification_text(session, note: Notification, incident: Incident, de
 
 async def send_pending(sessions, client: httpx.AsyncClient | None = None):
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
-    if not token or not chat_id:
+    if not token:
         return 0
     own_client = client is None
     client = client or _default_client()
     sent = 0
     try:
-        with sessions() as session:
-            rows = session.scalars(select(Notification).where(Notification.status.in_(["pending", "failed"]),
-                                                              Notification.attempts < 3)
-                                   .order_by(Notification.id).limit(20).with_for_update(skip_locked=True)).all()
-            for note in rows:
+        for _ in range(20):
+            with sessions() as session:
+                settings = telegram_settings(session)
+                if not settings['enabled'] or not settings['chat_ids']:
+                    break
+                note = session.scalar(select(Notification).where(
+                    Notification.status.in_(['pending', 'failed']), Notification.attempts < 8,
+                    or_(Notification.next_attempt_at.is_(None), Notification.next_attempt_at <= utcnow()))
+                    .order_by(Notification.id).limit(1).with_for_update(skip_locked=True))
+                if note is None:
+                    break
                 incident = session.get(Incident, note.incident_id)
                 device = session.get(Device, incident.device_id)
                 text = format_notification_text(session, note, incident, device)
                 note.attempts += 1
-                try:
-                    response = await client.post(
-                        f"https://api.telegram.org/bot{token}/sendMessage",
-                        json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"},
-                    )
-                    response.raise_for_status()
-                    if response.json().get("ok") is not True:
-                        raise ValueError("Telegram rejected message")
+                deliveries = dict(note.deliveries or {chat: 'pending' for chat in settings['chat_ids']})
+                delay = min(30 * 2 ** (note.attempts - 1), 3600)
+                for chat_id, delivered in list(deliveries.items()):
+                    if delivered == 'sent':
+                        continue
+                    try:
+                        response = await client.post(
+                            f"https://api.telegram.org/bot{token}/sendMessage",
+                            json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"},
+                        )
+                        if response.status_code == 429:
+                            retry_after = response.json().get('parameters', {}).get('retry_after', 0)
+                            if isinstance(retry_after, int):
+                                delay = max(delay, min(max(retry_after, 0), 86400))
+                        response.raise_for_status()
+                        if response.json().get('ok') is not True:
+                            raise ValueError('Telegram rejected message')
+                        deliveries[chat_id] = 'sent'
+                    except (httpx.HTTPError, ValueError, AttributeError, TypeError):
+                        deliveries[chat_id] = 'failed'
+                        logger.warning('Telegram delivery failed for notification %s', note.id)
+                note.deliveries = deliveries
+                if all(value == 'sent' for value in deliveries.values()):
                     note.status = "sent"
                     note.sent_at = utcnow()
                     note.last_error = None
+                    note.next_attempt_at = None
                     sent += 1
-                except (httpx.HTTPError, ValueError):
+                else:
                     note.status = "failed"
                     note.last_error = "DELIVERY_FAILED"
-                    logger.warning("Telegram delivery failed for notification %s", note.id)
-            session.commit()
+                    note.next_attempt_at = utcnow() + timedelta(seconds=delay) if note.attempts < 8 else None
+                session.commit()
     finally:
         if own_client:
             await client.aclose()

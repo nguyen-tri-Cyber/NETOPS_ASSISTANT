@@ -141,6 +141,9 @@ test(
       assert.equal(await page.locator("#view tbody tr").count(), 1);
       await page.locator("#history-window").selectOption("1");
       await visible(".chart circle");
+      await click("[data-action=older-history]");
+      await visible("text=Đã tải hết lịch sử.");
+      assert.equal(await page.locator("#view tbody tr").count(), 1);
       // Genuine failed TCP checks create an incident, no synthetic monitoring rows.
       const failed = await api("POST", "/devices", {
         name: "UI Failed TCP",

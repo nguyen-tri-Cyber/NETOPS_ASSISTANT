@@ -3,7 +3,6 @@ import hashlib
 import os
 import secrets
 import threading
-import time
 from datetime import timedelta, timezone
 from dataclasses import dataclass
 from typing import Literal
@@ -15,6 +14,7 @@ from sqlalchemy import select, delete
 from sqlalchemy.exc import IntegrityError
 
 from services.monitoring.models import ApiUser, UserSession, AuditLog, utcnow
+from services.monitoring.rate_limit import consume
 
 COOKIE = 'netops_session'
 ROLES = {'viewer':0, 'operator':1, 'admin':2}
@@ -57,7 +57,6 @@ class Accounts:
     def __init__(self, sessions):
         self.sessions = sessions
         self.lock = threading.Lock()
-        self.attempts = {}
         self.dummy_hash = password_hash(secrets.token_urlsafe(32))
 
     @staticmethod
@@ -100,13 +99,7 @@ class Accounts:
         def login(data: LoginInput, request: Request):
             self.origin(request)
             ip = request.client.host if request.client else 'unknown'
-            with self.lock:
-                now = time.monotonic()
-                self.attempts = {k:v for k,v in self.attempts.items() if v[1] > now}
-                count, end = self.attempts.get(ip, (0, now+60))
-                if count >= 10:
-                    raise HTTPException(429, 'Thử đăng nhập quá nhiều lần. Vui lòng chờ một phút.')
-                self.attempts[ip] = (count+1, end)
+            consume(self.sessions, 'login:' + ip, 10)
             with self.sessions() as session:
                 with self.lock:
                     self.bootstrap(session)

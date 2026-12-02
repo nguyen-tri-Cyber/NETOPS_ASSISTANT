@@ -1,0 +1,11 @@
+# Reuses an existing local NetOps image only after product_ops verifies requirements.txt.
+ARG NETOPS_CACHED_BASE=netops-product:local
+FROM ${NETOPS_CACHED_BASE}
+WORKDIR /app
+COPY contracts ./contracts
+COPY shared ./shared
+COPY services ./services
+COPY docs/CHUONG_7_LAP_TRINH_MANG.md ./docs/CHUONG_7_LAP_TRINH_MANG.md
+COPY infra ./infra
+COPY alembic.ini ./
+USER appuser

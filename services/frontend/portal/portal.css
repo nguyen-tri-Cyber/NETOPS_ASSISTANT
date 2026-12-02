@@ -1,6 +1,6 @@
 /* Ordered shared styles for both portal entry points. */
-@import url("./foundation.css");
-@import url("./components.css");
-@import url("./detail.css");
-@import url("./responsive.css");
-@import url("./login.css");
+@import url("./foundation.css?v=noc4");
+@import url("./components.css?v=noc4");
+@import url("./detail.css?v=noc4");
+@import url("./responsive.css?v=noc4");
+@import url("./login.css?v=noc4");

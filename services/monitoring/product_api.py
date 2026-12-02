@@ -6,7 +6,7 @@ from typing import Literal
 from types import SimpleNamespace
 
 import httpx
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
@@ -59,11 +59,12 @@ def install_product_api(app, get_session, viewer, operator):
         return diagnostic_json(row)
 
     @app.get('/api/v2/devices/{device_id}/diagnostics')
-    def diagnostic_history(device_id: int, session=Depends(get_session), actor=Depends(viewer)):
+    def diagnostic_history(device_id: int, before_id: int | None = Query(None, ge=1), limit: int = Query(100, ge=1, le=500), session=Depends(get_session), actor=Depends(viewer)):
         if not session.get(Device, device_id):
             raise HTTPException(404, 'Device not found')
         return [diagnostic_json(row) for row in session.scalars(select(DiagnosticResult)
-                .where(DiagnosticResult.device_id==device_id).order_by(DiagnosticResult.id.desc()).limit(100))]
+                .where(DiagnosticResult.device_id==device_id, DiagnosticResult.id < before_id if before_id else True)
+                .order_by(DiagnosticResult.id.desc()).limit(limit))]
 
     @app.get('/api/v2/topology')
     def topology(session=Depends(get_session), actor=Depends(viewer)):
@@ -81,14 +82,16 @@ def install_product_api(app, get_session, viewer, operator):
                 'notice':'Chưa có nguồn LLDP/CDP/SNMP xác minh liên kết vật lý. Chỉ hiển thị thiết bị và đích dịch vụ đã khai báo, không suy diễn đường truyền.'}
 
     @app.get('/api/v2/telemetry')
-    def telemetry(device_id: int | None = None, session=Depends(get_session), actor=Depends(viewer)):
+    def telemetry(device_id: int | None = None, before_id: int | None = Query(None, ge=1), limit: int = Query(500, ge=1, le=500), session=Depends(get_session), actor=Depends(viewer)):
         query = select(Metric)
+        if before_id:
+            query = query.where(Metric.id < before_id)
         if device_id is not None:
             if not session.get(Device, device_id):
                 raise HTTPException(404, 'Device not found')
             query = query.where(Metric.device_id==device_id)
-        rows = session.scalars(query.order_by(Metric.id.desc()).limit(500)).all()
-        return {'source':'postgresql.metrics', 'limit':500,
+        rows = session.scalars(query.order_by(Metric.id.desc()).limit(limit)).all()
+        return {'source':'postgresql.metrics', 'limit':limit, 'next_before_id': rows[-1].id if len(rows) == limit else None,
                 'metrics':[{'id':m.id,'device_id':m.device_id,'measured_at':m.measured_at,
                             'name':m.name,'value':m.value,'unit':m.unit} for m in rows],
                 'available_metrics':sorted({m.name for m in rows}),

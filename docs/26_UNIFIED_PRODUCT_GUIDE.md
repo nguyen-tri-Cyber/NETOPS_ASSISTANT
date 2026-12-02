@@ -1,5 +1,9 @@
 # NetOps Assistant thống nhất
 
+> Cập nhật 02/12/2026: sản phẩm chính đã chạy ở **8010**, test ở **18130**. Xem
+> [báo cáo xử lý vận hành](28_OPERATIONS_REMEDIATION.md) cho lệnh chạy `.env.production.local`,
+> build offline, backup/restore, HTTPS, retry nhiều người nhận và các giới hạn còn lại.
+
 ## Một điểm truy cập
 
 `compose.product.yaml` là stack sản phẩm: chỉ `monitor-api` publish một cổng HTTP.

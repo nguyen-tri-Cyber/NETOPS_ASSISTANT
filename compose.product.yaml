@@ -1,11 +1,14 @@
 # Unified product: only monitor-api publishes a host port. Academic stacks remain separate.
 x-app: &app
-  build: {context: ., dockerfile: infra/Dockerfile}
+  image: ${NETOPS_IMAGE:-netops-product:local}
+  build: {context: ., dockerfile: "${NETOPS_DOCKERFILE:-infra/Dockerfile}"}
   init: true
+  restart: unless-stopped
 
 services:
   monitor-db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: netops
       POSTGRES_USER: netops
@@ -89,6 +92,7 @@ services:
       NETOPS_ENABLE_LAB_UI: "0"
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_CHAT_IDS: ${TELEGRAM_CHAT_IDS:-}
     depends_on:
       monitor-db: {condition: service_healthy}
       agent: {condition: service_healthy}
@@ -110,6 +114,7 @@ services:
       MONITOR_MODE: ${MONITOR_MODE:-production}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_CHAT_IDS: ${TELEGRAM_CHAT_IDS:-}
     depends_on:
       monitor-api: {condition: service_healthy}
     networks: [monitor-internal]
@@ -121,6 +126,7 @@ services:
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_CHAT_IDS: ${TELEGRAM_CHAT_IDS:-}
     depends_on:
       monitor-api: {condition: service_healthy}
     networks: [monitor-internal]

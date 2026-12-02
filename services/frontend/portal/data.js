@@ -3,16 +3,44 @@ import { SSEParser, renderMarkdown } from "./core.mjs";
 import { toolCards, usageView } from "./chat-view.js";
 
 let historyVersion = 0,
+  overviewVersion = 0,
   evidenceVersion = 0,
   aiController = null;
 export function invalidateRequests() {
   historyVersion++;
+  overviewVersion++;
   evidenceVersion++;
   stopAI();
 }
 export function stopAI() {
   aiController?.abort();
   aiController = null;
+}
+
+export async function loadOverviewChecks(deviceId, render) {
+  const version = ++overviewVersion,
+    token = s.token,
+    id = String(deviceId || "");
+  s.overviewDevice = id;
+  s.overviewChecks = [];
+  s.overviewChecksLoading = !!id;
+  if (!id) {
+    render();
+    return;
+  }
+  try {
+    const checks = await requestList(`/devices/${id}/checks?limit=100`);
+    if (version !== overviewVersion || token !== s.token) return;
+    s.overviewChecks = checks;
+  } catch {
+    if (version === overviewVersion && token === s.token)
+      s.overviewChecks = [];
+  } finally {
+    if (version === overviewVersion && token === s.token) {
+      s.overviewChecksLoading = false;
+      if (s.page === "overview") render();
+    }
+  }
 }
 
 export async function loadHistory(render) {

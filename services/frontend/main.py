@@ -145,7 +145,7 @@ async def service_status():
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    return portal_html()
+    return HTMLResponse(portal_html(), headers={"Cache-Control": "no-store"})
 
 @app.post("/api/v1/chat")
 async def chat(req: ChatRequest, request: Request):

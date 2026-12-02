@@ -59,8 +59,15 @@ async def proxy_request(request: Request, upstream: str, *, browser_session=Fals
     return StreamingResponse(chunks(), status_code=response.status_code, headers=forwarded)
 
 
+class NoCacheStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def install_portal(app, *, monitoring=False):
-    app.mount("/portal-assets", StaticFiles(directory=PORTAL_DIR), name="portal-assets")
+    app.mount("/portal-assets", NoCacheStaticFiles(directory=PORTAL_DIR), name="portal-assets")
     if monitoring:
         app.mount("/static", StaticFiles(directory=FRONTEND_DIR / "static"), name="lab-static")
 

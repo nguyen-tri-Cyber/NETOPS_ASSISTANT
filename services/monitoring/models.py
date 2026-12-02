@@ -9,6 +9,11 @@ def utcnow():
     return datetime.now(timezone.utc)
 
 
+def utc_timestamp(value):
+    """SQLite drops timezone info from our UTC-only datetime columns."""
+    return value.replace(tzinfo=timezone.utc) if isinstance(value, datetime) and value.tzinfo is None else value
+
+
 class Device(Base):
     __tablename__ = "devices"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -79,6 +84,21 @@ class Notification(Base):
     last_error: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    deliveries: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class RateCounter(Base):
+    __tablename__ = 'rate_counters'
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    hits: Mapped[int] = mapped_column(Integer, default=0)
+    expires: Mapped[int] = mapped_column(Integer, index=True)
+
+
+class RuntimeSetting(Base):
+    __tablename__ = 'runtime_settings'
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class AuditLog(Base):

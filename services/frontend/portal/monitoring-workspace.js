@@ -49,7 +49,7 @@ export function monitoringWorkspace() {
     ["topology", "Network Topology"],
     ["telemetry", "Telemetry"],
   ];
-  const navigation = `<nav class="workspace-tabs" aria-label="Chế độ giám sát">${tabs.map(([id, label]) => `<button class="button" data-action="monitoring-tab" data-id="${id}" ${s.monitoringTab === id ? 'aria-current="page"' : ""}>${label}</button>`).join("")}</nav>`;
+  const navigation = `<nav class="workspace-tabs" aria-label="Chế độ giám sát">${tabs.map(([id, label]) => `<button type="button" data-action="monitoring-tab" data-id="${id}" ${s.monitoringTab === id ? 'aria-current="page"' : ""}>${label}</button>`).join("")}</nav>`;
   if (s.observabilityError)
     return (
       navigation +
@@ -70,7 +70,7 @@ function diagnosticsView() {
   const rows = s.diagnostics
     .map(
       (d) =>
-        `<tr><td>#${d.id}</td><td>${e(time(d.measured_at))}</td><td>${e(d.protocol.toUpperCase())}</td><td>${badge(d.result.ok ? "online" : "offline")}</td><td>${d.result.latency_ms == null ? "—" : number(d.result.latency_ms)}</td><td>${e(d.result.http_status ?? "—")}</td><td>${e(d.result.cert_expires_at ? time(d.result.cert_expires_at) : d.result.error_code || "—")}</td><td>${e(d.source)}</td></tr>`,
+        `<tr><td class="num">#${d.id}</td><td class="num">${e(time(d.measured_at))}</td><td class="mono">${e(d.protocol.toUpperCase())}</td><td>${badge(d.result.ok ? "online" : "offline")}</td><td class="num">${d.result.latency_ms == null ? "—" : number(d.result.latency_ms)}</td><td class="num">${e(d.result.http_status ?? "—")}</td><td class="mono">${e(d.result.cert_expires_at ? time(d.result.cert_expires_at) : d.result.error_code || "—")}</td><td class="mono">${e(d.source)}</td></tr>`,
     )
     .join("");
   const form = canOperate()
@@ -85,7 +85,7 @@ function diagnosticsView() {
         .map(([v, t]) => `<option value="${v}">${t}</option>`)
         .join(
           "",
-        )}</select></label><label>Cổng tùy chọn<input name="port" type="number" min="1" max="65535" placeholder="TCP/TLS cần cổng"></label><label class="full">Đường dẫn / Tên cần phân giải<input name="path" placeholder="HTTP: /health · DNS server: /ten-mien"></label></div><p class="form-help" style="margin:16px 0">Chỉ chạy trên thiết bị đã chọn và được cấp phép. Kết quả lưu riêng; không thay đổi cấu hình hoặc trạng thái sự cố định kỳ.</p><button class="button primary" type="submit" ${!device || !device.authorized || !device.enabled || s.diagnosticBusy ? "disabled" : ""}>${s.diagnosticBusy ? "Đang kiểm tra…" : "Chạy chẩn đoán"}</button></form>`
+        )}</select></label><label>Cổng tùy chọn<input name="port" type="number" min="1" max="65535" placeholder="TCP/TLS cần cổng"></label><label class="full">Đường dẫn / Tên cần phân giải<input name="path" placeholder="HTTP: /health · DNS server: /ten-mien"></label></div><p class="form-help" style="margin:12px 0">Chỉ chạy trên thiết bị đã chọn và được cấp phép. Kết quả lưu riêng; không thay đổi cấu hình hoặc trạng thái sự cố định kỳ.</p><button class="button primary" type="submit" ${!device || !device.authorized || !device.enabled || s.diagnosticBusy ? "disabled" : ""}>${s.diagnosticBusy ? "Đang kiểm tra…" : "Chạy chẩn đoán"}</button></form>`
     : '<div class="panel-body notice info">Viewer chỉ đọc kết quả; Operator hoặc Admin có quyền chạy công cụ.</div>';
   return (
     selector() +
@@ -159,7 +159,7 @@ function topologyView() {
       "Sơ đồ thiết bị và đích dịch vụ",
       "Nguồn: " + e(data.source) + " · Giới hạn 200 thiết bị.",
       data.nodes.length
-        ? `<div class="panel-body topology-grid">${data.nodes.map((d) => `<article class="topology-node"><h3>${e(d.name)}</h3><p>${e(d.host)} · ${e(d.service_type.toUpperCase())}</p><p>${badge(!d.authorized ? "unauthorized" : !d.enabled ? "disabled" : d.status)}</p><p>Phép đo: ${e(time(d.last_measured_at))}</p><p>Nguồn cấu hình: ${e(d.source)}</p><button class="button small" data-action="history" data-id="${d.id}">Xem lịch sử →</button></article>`).join("")}</div>`
+        ? `<div class="panel-body topology-grid">${data.nodes.map((d) => `<article class="topology-node"><h3>${e(d.name)}</h3><p class="mono">${e(d.host)} · ${e(d.service_type.toUpperCase())}</p><div>${badge(!d.authorized ? "unauthorized" : !d.enabled ? "disabled" : d.status)}</div><p>Phép đo: ${e(time(d.last_measured_at))}</p><p>Nguồn cấu hình: ${e(d.source)}</p><button class="button small" data-action="history" data-id="${d.id}">Xem lịch sử →</button></article>`).join("")}</div>`
         : empty(
             "Chưa có thiết bị",
             "Thêm thiết bị để hiển thị inventory topology.",
@@ -177,7 +177,7 @@ function telemetryView() {
   const rows = data.metrics
     .map(
       (m) =>
-        `<tr><td>${e(s.devices.find((d) => d.id === m.device_id)?.name || "#" + m.device_id)}</td><td>${e(time(m.measured_at))}</td><td>${e(m.name)}</td><td>${number(m.value)} ${e(m.unit)}</td><td>${e(data.source)}</td></tr>`,
+        `<tr><td>${e(s.devices.find((d) => d.id === m.device_id)?.name || "#" + m.device_id)}</td><td class="num">${e(time(m.measured_at))}</td><td class="mono">${e(m.name)}</td><td class="num">${number(m.value)} ${e(m.unit)}</td><td class="mono">${e(data.source)}</td></tr>`,
     )
     .join("");
   const chart = s.selected
