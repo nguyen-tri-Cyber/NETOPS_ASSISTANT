@@ -344,3 +344,118 @@ def test_diagnosis_prompt_fits_gateway_contract_and_keeps_measured_status():
     AnswerRequest(question=prompt, results=[])
     assert "HTTP_STATUS" in prompt and "503" in prompt and "offline" in prompt
     assert len(prompt) <= 2000
+
+
+def test_notify_default_client_forces_ipv4_unless_disabled(monkeypatch):
+    from services.monitoring import notify
+    import httpx
+
+    calls = []
+    monkeypatch.setattr(notify.httpx, "AsyncHTTPTransport", lambda **kw: ("transport", kw))
+    monkeypatch.setattr(notify.httpx, "AsyncClient", lambda **kw: calls.append(kw) or kw)
+
+    monkeypatch.delenv("TELEGRAM_FORCE_IPV4", raising=False)
+    notify._default_client()
+    assert calls[-1]["timeout"] == 10.0
+    assert calls[-1]["trust_env"] is False
+    assert calls[-1]["transport"] == ("transport", {"local_address": "0.0.0.0"})
+
+    monkeypatch.setenv("TELEGRAM_FORCE_IPV4", "0")
+    notify._default_client()
+    assert "transport" not in calls[-1]
+
+
+def test_compose_telegram_env_wired_to_api_worker_and_notify():
+    from pathlib import Path
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    for compose_name in ("compose.product.yaml", "compose.monitoring.yaml"):
+        text = (root / compose_name).read_text(encoding="utf-8")
+        for service in ("monitor-api", "monitor-worker", "monitor-notify"):
+            match = re.search(rf"^  {service}:\r?\n(.*?)(?=^  \S|\Z)", text, re.MULTILINE | re.DOTALL)
+            assert match, f"{service} missing in {compose_name}"
+            block = match.group(1)
+            assert "TELEGRAM_BOT_TOKEN:" in block, f"TELEGRAM_BOT_TOKEN missing in {compose_name}:{service}"
+            assert "TELEGRAM_CHAT_ID:" in block, f"TELEGRAM_CHAT_ID missing in {compose_name}:{service}"
+
+
+def test_telegram_notification_formats_opened_http_503_and_recovered_messages(monkeypatch):
+    import asyncio
+    import json
+    from types import SimpleNamespace
+    import httpx
+    from services.monitoring.db import make_session_factory
+    from services.monitoring.models import Device
+    from services.monitoring.notify import send_pending
+    from services.monitoring.repository import save_check
+
+    _, engine = client(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-only-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "test-chat")
+    sessions = make_session_factory(engine)
+    with sessions() as session:
+        device = Device(name="LMS <Server>", host="127.0.0.1", service_type="http", port=8080, authorized=True)
+        session.add(device)
+        session.commit()
+        for _ in range(3):
+            save_check(session, device, SimpleNamespace(
+                ok=False, latency_ms=2.0, http_status=503, cert_expires_at=None, error_code="HTTP_STATUS", detail=None
+            ))
+        for _ in range(2):
+            save_check(session, device, SimpleNamespace(
+                ok=True, latency_ms=1.5, http_status=200, cert_expires_at=None, error_code=None, detail=None
+            ))
+
+    payloads = []
+    def responder(request):
+        payloads.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"ok": True})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as mock_client:
+            assert await send_pending(sessions, mock_client) == 2
+
+    asyncio.run(run())
+    assert len(payloads) == 2
+    assert all(p["parse_mode"] == "HTML" for p in payloads)
+    assert payloads[0]["text"] == "\n".join([
+        "🔴 <b>PHÁT HIỆN SỰ CỐ</b>",
+        "Thiết bị: LMS &lt;Server&gt;",
+        "Trạng thái: Không khả dụng",
+        "Lỗi: HTTP 503",
+        "Kiểm tra thất bại: 3 lần liên tiếp",
+        "Vui lòng kiểm tra hệ thống.",
+    ])
+    assert payloads[1]["text"] == "\n".join([
+        "🟢 <b>DỊCH VỤ ĐÃ PHỤC HỒI</b>",
+        "Thiết bị: LMS &lt;Server&gt;",
+        "Trạng thái: Hoạt động bình thường",
+        "Kiểm tra thành công: 2 lần liên tiếp",
+    ])
+
+
+def test_telegram_notification_formats_tcp_error_code(monkeypatch):
+    from types import SimpleNamespace
+    from services.monitoring.db import make_session_factory
+    from services.monitoring.models import Device, Incident, Notification
+    from services.monitoring.notify import format_notification_text
+    from services.monitoring.repository import save_check
+    from sqlalchemy import select
+
+    _, engine = client(monkeypatch)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-only-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "test-chat")
+    sessions = make_session_factory(engine)
+    with sessions() as session:
+        device = Device(name="Core Switch", host="127.0.0.1", service_type="tcp", port=1, authorized=True)
+        session.add(device)
+        session.commit()
+        for _ in range(3):
+            save_check(session, device, SimpleNamespace(
+                ok=False, latency_ms=1.0, http_status=None, cert_expires_at=None, error_code="TCP_UNAVAILABLE", detail=None
+            ))
+        note = session.scalar(select(Notification))
+        incident = session.get(Incident, note.incident_id)
+        text = format_notification_text(session, note, incident, device)
+        assert "Lỗi: Không kết nối được TCP (TCP_UNAVAILABLE)" in text

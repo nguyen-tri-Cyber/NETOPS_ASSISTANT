@@ -87,6 +87,8 @@ services:
       LLM_BASE_URL: http://llm:8001
       TOOLS_BASE_URL: http://tools:8002
       NETOPS_ENABLE_LAB_UI: "0"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     depends_on:
       monitor-db: {condition: service_healthy}
       agent: {condition: service_healthy}
@@ -106,6 +108,8 @@ services:
       ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-127.0.0.1/32,::1/128,172.30.44.0/24}
       MONITOR_CONCURRENCY: ${MONITOR_CONCURRENCY:-8}
       MONITOR_MODE: ${MONITOR_MODE:-production}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     depends_on:
       monitor-api: {condition: service_healthy}
     networks: [monitor-internal]
