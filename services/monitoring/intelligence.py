@@ -1,6 +1,8 @@
 """Application-owned database context and one authenticated AI entry point."""
 import json
 import os
+import re
+import unicodedata
 
 import httpx
 from fastapi import Depends, HTTPException, Request
@@ -11,6 +13,40 @@ from shared.contracts import sse, SSE_HEADERS
 from shared.product_contracts import ProductChatInput
 from services.monitoring.models import Device, Incident, AuditLog
 from services.monitoring.evidence import device_evidence, classify_evidence
+
+
+def inventory_count_status(question):
+    normalized = unicodedata.normalize('NFKD', question.casefold()).replace('đ', 'd')
+    normalized = ''.join(c for c in normalized if not unicodedata.combining(c))
+    normalized = re.sub(r'[^a-z0-9]+', ' ', normalized)
+    if not re.search(r'\b(?:bao nhieu|tong so|so luong)\s+(?:thiet bi|may chu|dich vu)\b', normalized):
+        return None
+    for status, words in (
+        ('disabled', ('tam dung', 'ngung giam sat', 'disabled')),
+        ('unauthorized', ('chua cap phep', 'unauthorized')),
+        ('offline', ('offline', 'mat ket noi', 'khong hoat dong', 'ngung hoat dong')),
+        ('unknown', ('chua do', 'chua ro', 'unknown')),
+        ('online', ('online', 'hoat dong', 'truc tuyen')),
+    ):
+        if any(word in normalized for word in words):
+            return status
+    return 'all'
+
+
+def inventory_count_answer(status, evidence):
+    counts = evidence['status_counts']
+    totals = {'all': evidence['inventory_total'], 'disabled': evidence['disabled_total'],
+              'unauthorized': evidence['unauthorized_total']}
+    count = totals.get(status, counts.get(status, 0))
+    label = {'all': 'đã khai báo', 'online': 'đang hoạt động', 'offline': 'mất kết nối',
+             'unknown': 'chưa có trạng thái đo', 'disabled': 'tạm dừng giám sát',
+             'unauthorized': 'chưa được cấp phép giám sát'}[status]
+    return (f'Hiện có {count} thiết bị {label}. '
+            f'Trong {evidence["monitored_total"]} thiết bị đang được giám sát: '
+            f'{counts.get("online", 0)} online, {counts.get("offline", 0)} offline, '
+            f'{counts.get("unknown", 0)} chưa rõ trạng thái. '
+            f'Tổng số đã khai báo là {evidence["inventory_total"]}; '
+            f'{evidence["disabled_total"]} thiết bị đang tạm dừng. Đây là trạng thái từ các phép đo đã lưu.')
 
 
 def context_for(session, data):
@@ -26,8 +62,22 @@ def context_for(session, data):
     devices = session.scalars(query.order_by(Device.id).limit(50)).all()
     if device_id and not devices:
         raise HTTPException(403, 'Authorized device not found')
-    counts = dict(session.execute(select(Device.status,func.count()).where(Device.authorized.is_(True),Device.enabled.is_(True)).group_by(Device.status)).all())
+    if inventory_count_status(data.question) is not None:
+        device_id, incident = None, None
+        devices = session.scalars(select(Device).where(Device.authorized.is_(True), Device.enabled.is_(True))
+                                  .order_by(Device.id).limit(50)).all()
+    groups = session.execute(select(Device.enabled, Device.authorized, Device.status, func.count())
+                             .group_by(Device.enabled, Device.authorized, Device.status)).all()
+    counts = {}
+    for enabled, authorized, status, count in groups:
+        if enabled and authorized:
+            counts[status] = counts.get(status, 0) + count
     evidence = {'source':'postgresql', 'status_counts':counts,
+                'scope':'device' if device_id else 'fleet',
+                'inventory_total':sum(count for _, _, _, count in groups),
+                'monitored_total':sum(counts.values()),
+                'disabled_total':sum(count for enabled, _, _, count in groups if not enabled),
+                'unauthorized_total':sum(count for _, authorized, _, count in groups if not authorized),
                 'open_incidents':session.scalar(select(func.count()).select_from(Incident).where(Incident.recovered_at.is_(None))),
                 'devices':[{'id':d.id,'alias':f'device-{d.id}','service_type':d.service_type,'status':d.status} for d in devices],
                 'inventory_limit':50}
@@ -61,6 +111,15 @@ def install_intelligence(app, get_session, operator):
         session.commit()
         async def events():
             yield sse('context', context['evidence'])
+            count_status = inventory_count_status(data.question)
+            if count_status is not None:
+                yield sse('meta', {'source':'monitoring.inventory', 'simulated':False})
+                yield sse('tool_result', {'call_id':'database', 'name':'monitoring_evidence',
+                                         'ok':True, 'simulated':False, 'source':'postgresql',
+                                         'data':context['evidence']})
+                yield sse('delta', {'text':inventory_count_answer(count_status, context['evidence'])})
+                yield sse('done', {'status':'ok'})
+                return
             try:
                 token = os.getenv('NETOPS_INTERNAL_TOKEN','')
                 if not token:

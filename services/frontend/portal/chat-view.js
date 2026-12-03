@@ -30,7 +30,7 @@ export function toolCards() {
       );
       const summary =
         t.name === "monitoring_evidence"
-          ? `${t.data?.devices?.length || 0} thiết bị trong tập dữ liệu · ${t.data?.open_incidents ?? "—"} sự cố đang mở`
+          ? `${t.data?.monitored_total ?? t.data?.devices?.length ?? 0} thiết bị đang giám sát · ${t.data?.inventory_total ?? t.data?.devices?.length ?? 0} đã khai báo · ${t.data?.open_incidents ?? "—"} sự cố đang mở${t.data?.scope === "device" ? " · Chi tiết thiết bị đã chọn" : ""}`
           : t.name === "get_metrics"
             ? `${t.data?.metrics?.length ?? 0} mẫu đã đo`
             : t.error || "";
@@ -65,13 +65,13 @@ export function chatView() {
     ? Object.entries(s.services)
         .map(
           ([name, d]) =>
-            `<span class="status-badge ${d.available ? "online" : "offline"}">${e({ agent: "AI Agent", gateway: "Gemini Gateway", mcp_tools: "MCP Tools" }[name] || name)} · ${e(d.available ? d.mode : "Không kết nối")}</span>`,
+            `<span class="status-badge ${d.available ? "online" : "offline"}">${e({ agent: "AI Agent", gateway: "AI Gateway", mcp_tools: "MCP Tools" }[name] || name)} · ${e(d.available ? d.mode : "Không kết nối")}</span>`,
         )
         .join(" ")
     : '<span class="muted">Đang kiểm tra dịch vụ AI…</span>';
   return panel(
     "Trợ lý AI thống nhất",
-    "Agent → Gemini Gateway → MCP Tools · Context lấy từ PostgreSQL.",
+    "Agent → AI Gateway → MCP Tools · Câu hỏi thống kê đọc trực tiếp PostgreSQL.",
     `<div class="chat-services">${services}</div>${canOperate() ? `<form id="chat-form" class="chat-composer"><label for="chat-question">Câu hỏi hoặc yêu cầu chẩn đoán<textarea id="chat-question" name="question" required maxlength="1200" placeholder="Phân tích các sự cố đang mở hoặc kiểm tra thiết bị đã chọn…" ${s.aiBusy ? "disabled" : ""}>${e(s.aiQuestion)}</textarea></label><div class="row-actions"><button class="button primary" type="submit" ${s.aiBusy ? "disabled" : ""}>${s.aiBusy ? "Đang phân tích…" : "Gửi cho Trợ lý AI"}</button>${s.aiBusy ? '<button class="button" type="button" data-action="cancel-ai">Dừng</button>' : ""}</div><p class="form-help">Chọn thiết bị để cho phép Agent chạy công cụ trên đúng đích được cấp phép. Không chọn thiết bị: phân tích tổng quan từ dữ liệu đã lưu.</p></form>` : '<div class="panel-body notice info">Viewer chỉ đọc bằng chứng. Operator và Admin có quyền sử dụng AI Agent.</div>'}<div id="ai-tools" class="chat-tools">${toolCards()}</div><div id="ai-status" class="notice info" role="status" style="margin:12px 14px" ${s.aiStatus ? "" : "hidden"}>${e(s.aiStatus)}</div><div id="ai-answer" class="ai-answer" ${s.answer ? "" : "hidden"}>${renderMarkdown(s.answer)}</div><div id="ai-usage" class="usage-row" ${s.aiUsage ? "" : "hidden"}>${usageView()}</div>`,
   );
 }

@@ -25,10 +25,15 @@ Sản phẩm đang chạy tại http://localhost:8010 bằng một Compose stack
 - Sau khi người dùng cho phép gửi bằng chứng đo tới Zoho, AI phân tích VM thành công,
   dùng cả PostgreSQL, monitoring MCP và ping qua MCP mạng thật.
 - Công cụ đọc được snapshot nhật ký của VM. Snapshot không phải log hệ điều hành guest.
-- 186 kiểm thử Python và 6 kiểm thử JavaScript đạt. Quét bí mật và kiểm tra whitespace đạt.
+- 193 kiểm thử Python và 7 kiểm thử JavaScript đạt. Quét bí mật và kiểm tra whitespace đạt.
 
 ## Sửa lỗi trong quá trình kiểm chứng
 
+- Câu hỏi đếm thiết bị đọc số tổng hợp PostgreSQL của toàn hệ thống, kể cả khi dropdown
+  đang chọn một thiết bị. Không yêu cầu AI lập kế hoạch ping cho câu hỏi thống kê.
+  Phân biệt số đã khai báo, số đang giám sát, online/offline và các mục tạm dừng.
+- Thẻ bằng chứng dùng số tổng hợp thay vì số phần tử trong mẫu chi tiết tối đa 50 thiết bị;
+  dropdown có lựa chọn rõ ràng “Tổng quan tất cả thiết bị”. Nhãn gateway dùng chung cho Zoho/Gemini.
 - HTTP thử GET khi dịch vụ từ chối HEAD bằng 405 hoặc 501, tránh báo offline sai.
 - ICMP dùng timeout của thiết bị, có giới hạn bởi cấu hình toàn cục.
 - Các dịch vụ dùng cùng mạng giám sát; tránh DNS trả thêm IP ngoài phạm vi cho phép.

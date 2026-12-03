@@ -122,7 +122,7 @@ export async function diagnose(render, question = null) {
   s.aiTools = [];
   s.aiUsage = null;
   s.aiContext = null;
-  s.aiStatus = "Đang kết nối Gemini và phân tích bằng chứng…";
+  s.aiStatus = "Đang đọc dữ liệu và phân tích yêu cầu…";
   render();
   let done = false,
     failed = false,

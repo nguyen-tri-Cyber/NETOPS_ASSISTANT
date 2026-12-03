@@ -76,8 +76,8 @@ function evidenceBody() {
   const data = s.evidence;
   if (!data)
     return empty(
-      "Chọn thiết bị hoặc một sự cố",
-      "Mở từ trang Sự cố để giữ ngữ cảnh, hoặc chọn một thiết bị phía trên.",
+      "Tổng quan tất cả thiết bị",
+      "Hỏi số lượng và trạng thái thiết bị để xem toàn hệ thống. Chọn một thiết bị khi cần chẩn đoán trực tiếp.",
     );
   const ev = data.evidence,
     checks = ev.checks || [],
@@ -97,5 +97,5 @@ export function aiView() {
     : s.evidenceError
       ? `<div class="panel-body"><div class="notice error">${e(s.evidenceError)}</div><button class="button" data-action="retry-evidence">Tải lại bằng chứng</button></div>`
       : evidenceBody();
-  return `<div class="filters"><label>Thiết bị cần phân tích<select id="ai-device" ${s.aiBusy ? "disabled" : ""}>${deviceOptions(s.evidenceDevice)}</select></label></div>${context}<div class="split">${chatView()}${panel("Bằng chứng", "Bằng chứng trước · Nhận định sau · Không tự động sửa cấu hình", body, tooltip("evidence", "Bằng chứng là kết quả kiểm tra đã lưu. AI có thể sai; cần phân biệt dữ kiện, giả thuyết và thông tin còn thiếu."))}</div>`;
+  return `<div class="filters"><label>Thiết bị cần phân tích<select id="ai-device" ${s.aiBusy ? "disabled" : ""}>${deviceOptions(s.evidenceDevice, "Tổng quan tất cả thiết bị")}</select></label></div>${context}<div class="split">${chatView()}${panel("Bằng chứng", "Bằng chứng trước · Nhận định sau · Không tự động sửa cấu hình", body, tooltip("evidence", "Bằng chứng là kết quả kiểm tra đã lưu. AI có thể sai; cần phân biệt dữ kiện, giả thuyết và thông tin còn thiếu."))}</div>`;
 }

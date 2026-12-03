@@ -67,7 +67,7 @@ Các test dùng database/fixture tạm, không được đóng gói trong image 
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -q
-node --test tests/test_portal_core.cjs tests/test_portal_request.cjs
+node --test tests/test_portal_core.cjs tests/test_portal_request.cjs tests/test_portal_chat.cjs
 ```
 
 Các thư mục lab Docker, API/giao diện mock, báo cáo lịch sử và cách chạy demo cũ đã loại bỏ.
