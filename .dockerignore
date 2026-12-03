@@ -14,7 +14,6 @@
 *.csr
 *.srl
 *.pcapng
-infra/tls_demo/certs
 logs
 node_modules
 backups
@@ -23,7 +22,5 @@ data
 certs
 .claude
 tests
-tasks
-labs
 **/tests
 **/evidence
