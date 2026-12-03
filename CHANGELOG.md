@@ -2,6 +2,16 @@
 
 ## 2026-12-03
 
+### Target management workspaces
+
+- Added separate business category and kind fields, with a history-preserving migration and legacy API compatibility.
+- Split management into Network Infrastructure and Services & Websites using the existing database, worker and MCP services.
+- Added category-aware dashboard, filters, forms, incidents, notifications, reports and AI context.
+- Verified 319 Python tests, 28 JavaScript tests, real PostgreSQL migration, HTTPS diagnostics, Zoho grounding and desktop/mobile browser flows.
+- Recorded Case Study Chapter 7 alignment and remaining evidence requirements in docs/TARGET_MANAGEMENT.md.
+
+### Earlier consolidation
+
 - Consolidated the product into one default Compose stack, one Python image and host port 8010.
 - Removed obsolete mock APIs, frontend, Docker labs, deployment variants and reports.
 - Retained authenticated monitoring, durable PostgreSQL data, real MCP tools and Zoho/Gemini AI.

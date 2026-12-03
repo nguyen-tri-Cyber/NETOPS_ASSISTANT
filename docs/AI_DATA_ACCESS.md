@@ -7,6 +7,11 @@ cấp quyền sửa dữ liệu hoặc dò mạng. Thiết bị tạm dừng/ch�
 
 Hợp đồng: truy vấn có kiểu, tối đa 3 truy vấn/lượt, 50 bản ghi/trang, lọc theo
 thiết bị (ID/tên/địa chỉ), dịch vụ, trạng thái và khoảng thời gian UTC có offset.
+Có thể lọc thêm `target_category` (infrastructure/services) và `target_kind`
+(router, switch, firewall, server, vm, website, api, database, dns, ssh, tls…).
+Phân loại nghiệp vụ độc lập với `service_type` là phép đo và `target_scope` là
+phạm vi kết nối. Có thể nhóm inventory theo category/kind. Chat mang phạm vi phân
+hệ đang chọn; câu hỏi có phân hệ tường minh được thể hiện trong bằng chứng truy vấn.
 Mỗi kết quả có tổng số khớp, con trỏ trang sau, nguồn và thời điểm đọc. Thống kê
 chạy trên toàn bộ tập khớp, không tính từ trang mẫu. Model đề xuất truy vấn;
 backend kiểm tra schema, quyền và dựng câu trả lời từ kết quả thật.
@@ -39,3 +44,11 @@ Câu hỏi đọc dữ liệu lưu nếu lập truy vấn thất bại không đ
 chạy chẩn đoán mạng. Danh mục chức năng là dữ liệu ứng dụng quản lý, không
 phải quyền tự đọc mã nguồn, filesystem hay tài liệu ngoài hệ thống. Không
 đảm bảo trả lời được câu hỏi về dữ liệu chưa thu thập hoặc đã hết hạn lưu trữ.
+
+Câu hỏi liệt kê thiết bị theo một dịch vụ (ví dụ “thiết bị nào đang dùng dịch
+vụ HTTPS”) được giải thành bộ lọc inventory tại backend, không phụ thuộc model
+lập truy vấn. Câu nối tiếp “còn TCP” kế thừa truy vấn thiết bị gần nhất trong
+hội thoại, đổi loại dịch vụ và bỏ con trỏ trang cũ. Sau khi đổi chủ đề không
+được lấy lại bộ lọc từ chủ đề cũ. Không có ngữ cảnh thì hỏi rõ phạm vi; không
+tự suy ra danh sách rỗng. Câu hỏi có điều kiện ngoài mẫu vẫn cần planner và
+phải báo lỗi truy vấn thay vì trả kết luận sự cố không liên quan.

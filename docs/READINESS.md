@@ -1,5 +1,9 @@
 # Kiểm chứng vận hành — 03/12/2026
 
+> Bản ghi lịch sử trước khi tách hai phân hệ. Số lượng mục tiêu và kiểm thử bên
+> dưới là snapshot cũ. Kết quả cập nhật, migration giữ dữ liệu và đối chiếu Case
+> Study Chương 7 nằm tại [TARGET_MANAGEMENT.md](TARGET_MANAGEMENT.md).
+
 NetOps chạy tại http://localhost:8010 bằng một Docker Compose stack.
 
 ## Phạm vi đang giám sát

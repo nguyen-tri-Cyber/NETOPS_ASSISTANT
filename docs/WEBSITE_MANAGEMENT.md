@@ -1,5 +1,10 @@
 # Quản trị website qua giao diện
 
+Website hiện nằm ở **Dịch vụ & Website**. Chọn loại **Website** hoặc **API**, sau đó
+cấu hình phép đo và phạm vi kết nối. `target_category`/`target_kind` phân loại
+nghiệp vụ; `target_scope` chỉ cấp phạm vi kết nối. Biểu mẫu mở từ **Hạ tầng mạng**
+mặc định Router/ICMP thay cho Website/HTTPS. Xem [phân hệ mục tiêu](TARGET_MANAGEMENT.md).
+
 ## Yêu cầu
 
 Admin thêm, sửa, bật/tắt và xóa website ngay trên portal. Không sửa `.env` hoặc

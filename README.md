@@ -16,9 +16,16 @@ Mở **http://localhost:8010**. Tài khoản có trong `.env`:
 Cấu hình hiện tại đã được giữ lại trong `.env`; không cần tạo lại database.
 
 Chỉ có một cấu hình mặc định: `compose.yaml`, project `netops-product`, cổng 8010.
-Quản trị viên thêm/sửa website ngay tại **Thiết bị** trên portal, chọn phạm vi
+Quản trị viên thêm/sửa website ngay tại **Dịch vụ & Website** trên portal, chọn phạm vi
 **Website công khai trên Internet** rồi lưu; không cần sửa `.env` hoặc khởi động lại dịch vụ.
 Các website đang giám sát được lưu trong database. Docker vận hành portal, database và worker.
+
+Quản lý mục tiêu nay chia thành **Hạ tầng mạng** (Router, Switch, Firewall, máy chủ,
+máy ảo) và **Dịch vụ & Website** (Website, API, Database, DNS, SSH, TLS).
+Chọn **Thêm mục tiêu**, khai báo loại rồi cấu hình phép đo và phạm vi kết nối.
+Loại mục tiêu độc lập với HTTP(S)/TCP/ICMP và quyền kết nối network/public_web.
+Dashboard, sự cố, thông báo và AI dùng được bộ lọc theo phân hệ.
+Xem [hợp đồng, migration và kiểm chứng](docs/TARGET_MANAGEMENT.md).
 
 ```powershell
 docker compose ps
