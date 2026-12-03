@@ -11,7 +11,8 @@ def add_device(session, data, actor: str) -> Device:
     session.flush()
     session.add(AuditLog(actor=actor, action="device.create", object_type="device", object_id=device.id,
                          detail={"name": device.name, "host": device.host, "authorized": device.authorized,
-                                 "target_scope": device.target_scope}))
+                                 "target_scope": device.target_scope, "target_category": device.target_category,
+                                 "target_kind": device.target_kind}))
     session.commit()
     return device
 
@@ -33,7 +34,7 @@ def save_check(session, device: Device, result):
 
 
 def serialize_device(device):
-    return {key: utc_timestamp(getattr(device, key)) for key in ("id", "name", "host", "service_type", "target_scope", "port", "path",
+    return {key: utc_timestamp(getattr(device, key)) for key in ("id", "name", "host", "service_type", "target_scope", "target_category", "target_kind", "port", "path",
             "interval_seconds", "timeout_seconds", "enabled", "authorized", "status", "next_check_at", "created_at")}
 
 

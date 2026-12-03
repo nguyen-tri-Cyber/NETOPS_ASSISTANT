@@ -130,7 +130,9 @@ async def product_events(data, request):
             catalog = [{'alias':t.alias,'service':t.service_type,'port':t.port,'log_source':t.log_source} for t in data.targets]
             selected = data.evidence.get('selected_device', {})
             latest = selected.get('checks', [])[:1]
-            measured_context = json.dumps({'latest_check': latest}, ensure_ascii=False, separators=(',', ':'))
+            measured_context = json.dumps({'latest_check': latest,
+                'target_category':selected.get('target_category'), 'target_kind':selected.get('target_kind')},
+                ensure_ascii=False, separators=(',', ':'))
             prompt = ('Lời chào xã giao. Hãy đáp lại thân thiện bằng một câu tiếng Việt ngắn, hỏi người dùng cần hỗ trợ gì. '
                       'Không phân tích mạng, không liệt kê dữ liệu, không dùng Markdown. Lời nhắn: '+data.question) if casual_greeting else (
                       f'Chỉ dùng host alias trong danh sách; không tự đặt IP/cổng. Tối đa {MAX_LIVE_DIAGNOSTICS} công cụ. '

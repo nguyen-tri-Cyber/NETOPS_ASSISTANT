@@ -6,6 +6,7 @@ from collections import Counter
 from pydantic import BaseModel, ConfigDict, Field
 from shared.timestamps import vietnam_time
 from shared.tool_errors import ERRORS, DNS_REASONS
+from shared.target_classification import CATEGORY_LABELS, KIND_LABELS
 
 
 class EvidenceSelection(BaseModel):
@@ -63,6 +64,15 @@ def build_grounding(evidence, results):
     checks = selected.get('checks', [])[:3]
     service = selected.get('service_type')
     service = service.upper() if service in ('icmp', 'dns', 'tcp', 'http', 'https', 'tls') else ''
+    kind = selected.get('target_kind')
+    category = selected.get('target_category')
+    if kind in KIND_LABELS and category in CATEGORY_LABELS:
+        text = f"Mục tiêu thuộc {CATEGORY_LABELS[category]}, loại {KIND_LABELS[kind]}, phép đo {service}."
+        if service == 'TCP' and kind in ('database', 'ssh'):
+            text += ' Chỉ kiểm tra kết nối cổng TCP; chưa xác minh truy vấn database hoặc đăng nhập SSH.'
+        observations['classification'] = text
+        briefs['classification'] = text
+        required.append('classification')
     for index, check in enumerate(checks):
         ref = f"check-{check.get('id', index + 1)}"
         code = check.get('error_code')
@@ -104,16 +114,17 @@ def build_grounding(evidence, results):
         briefs[ref] = f"Sự cố #{incident['id']} " + ('đã ghi nhận phục hồi.' if incident.get('recovered_at') else 'vẫn đang mở, chưa ghi nhận phục hồi.')
     if 'inventory_total' in evidence:
         counts = evidence.get('status_counts', {})
-        observations['inventory'] = (f"Toàn hệ thống: {evidence['inventory_total']} thiết bị đã khai báo; "
+        scope = CATEGORY_LABELS.get(evidence.get('target_category'), 'Toàn hệ thống')
+        observations['inventory'] = (f"{scope}: {evidence['inventory_total']} thiết bị đã khai báo; "
             f"{evidence.get('monitored_total', 0)} đang được giám sát; "
             f"{counts.get('online', 0)} có trạng thái online, {counts.get('offline', 0)} có trạng thái offline, "
             f"{counts.get('unknown', 0)} chưa rõ; {evidence.get('disabled_total', 0)} tạm dừng và "
             f"{evidence.get('unauthorized_total', 0)} chưa cấp phép. "
-            f"{evidence.get('open_incidents', 0)} sự cố đang mở trên toàn hệ thống. "
+            f"{evidence.get('open_incidents', 0)} sự cố đang mở trong phạm vi này. "
             f"Ảnh chụp PostgreSQL lúc {vietnam_time(evidence.get('observed_at'))}.")
         if not selected:
             required.append('inventory')
-        briefs['inventory'] = (f"Hệ thống đang giám sát {evidence.get('monitored_total', 0)} thiết bị: "
+        briefs['inventory'] = (f"{scope} đang giám sát {evidence.get('monitored_total', 0)} mục tiêu: "
             f"{counts.get('online', 0)} trực tuyến, {counts.get('offline', 0)} có phép đo không đạt và "
             f"{counts.get('unknown', 0)} chưa rõ trạng thái. Có {evidence.get('open_incidents', 0)} sự cố đang mở.")
     if not selected:

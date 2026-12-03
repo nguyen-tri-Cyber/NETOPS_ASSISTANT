@@ -13,6 +13,7 @@ from services.monitoring.models import Device, CheckResult, Metric, AuditLog, In
 from services.monitoring.incidents import serialize_incident
 from services.monitoring.evidence import device_evidence, classify_evidence
 from shared.contracts import sse, SSE_HEADERS
+from shared.target_classification import TargetCategory, TargetKind
 import json
 import httpx
 from services.monitoring.schemas import DeviceInput
@@ -128,8 +129,14 @@ def create_app(engine=None):
         return {"role": actor, "mode": monitor_mode}
 
     @app.get("/api/v2/devices")
-    def list_devices(session: Session = Depends(get_session), actor: str = Depends(viewer)):
-        return [serialize_device(x) for x in session.scalars(select(Device).order_by(Device.id)).all()]
+    def list_devices(target_category: TargetCategory | None = None, target_kind: TargetKind | None = None,
+                     session: Session = Depends(get_session), actor: str = Depends(viewer)):
+        query = select(Device)
+        if target_category:
+            query = query.where(Device.target_category == target_category)
+        if target_kind:
+            query = query.where(Device.target_kind == target_kind)
+        return [serialize_device(x) for x in session.scalars(query.order_by(Device.id)).all()]
 
     @app.post("/api/v2/devices", status_code=201)
     def create_device(data: DeviceInput, session: Session = Depends(get_session), actor: str = Depends(admin)):
@@ -154,14 +161,19 @@ def create_app(engine=None):
         changed_target = any(getattr(device, key) != getattr(data, key) for key in
                              ('host', 'service_type', 'target_scope', 'port', 'path', 'timeout_seconds'))
         restarted = (data.enabled and not device.enabled) or (data.authorized and not device.authorized)
-        for key, value in data.model_dump().items():
+        values = data.model_dump()
+        if not {'target_category', 'target_kind'}.intersection(data.model_fields_set):
+            values.pop('target_category')
+            values.pop('target_kind')
+        for key, value in values.items():
             setattr(device, key, value)
         if changed_target or restarted:
             device.status = 'unknown'
             device.next_check_at = None
         session.add(AuditLog(actor=actor, action="device.update", object_type="device", object_id=device_id,
                              detail={"name": device.name, "authorized": device.authorized,
-                                     "target_scope": device.target_scope}))
+                                     "target_scope": device.target_scope, "target_category": device.target_category,
+                                     "target_kind": device.target_kind}))
         try:
             session.commit()
         except IntegrityError:
@@ -218,10 +230,17 @@ def create_app(engine=None):
     @app.get("/api/v2/incidents")
     def list_incidents(open_only: bool = False, limit: int = 100,
                        before_id: int | None = Query(None, ge=1),
+                       target_category: TargetCategory | None = None, target_kind: TargetKind | None = None,
                        session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not 1 <= limit <= 500:
             raise HTTPException(422, "limit must be 1..500")
         query = select(Incident)
+        if target_category or target_kind:
+            query = query.join(Device, Incident.device_id == Device.id)
+            if target_category:
+                query = query.where(Device.target_category == target_category)
+            if target_kind:
+                query = query.where(Device.target_kind == target_kind)
         if before_id:
             query = query.where(Incident.id < before_id)
         if open_only:
@@ -242,12 +261,27 @@ def create_app(engine=None):
         return serialize_incident(incident)
 
     @app.get("/api/v2/notifications")
-    def list_notifications(limit: int = 100, before_id: int | None = Query(None, ge=1), session: Session = Depends(get_session), actor: str = Depends(viewer)):
+    def list_notifications(limit: int = 100, before_id: int | None = Query(None, ge=1),
+                           target_category: TargetCategory | None = None, target_kind: TargetKind | None = None,
+                           session: Session = Depends(get_session), actor: str = Depends(viewer)):
         if not 1 <= limit <= 500:
             raise HTTPException(422, "limit must be 1..500")
-        rows = session.scalars(select(Notification).where(Notification.id < before_id if before_id else True)
+        query = select(Notification)
+        if target_category or target_kind:
+            query = query.join(Incident, Notification.incident_id == Incident.id).join(Device, Incident.device_id == Device.id)
+            if target_category:
+                query = query.where(Device.target_category == target_category)
+            if target_kind:
+                query = query.where(Device.target_kind == target_kind)
+        rows = session.scalars(query.where(Notification.id < before_id if before_id else True)
                                .order_by(Notification.id.desc()).limit(limit)).all()
+        metadata = {nid: {'device_id':did, 'target_category':category, 'target_kind':kind}
+            for nid, did, category, kind in session.execute(
+                select(Notification.id, Device.id, Device.target_category, Device.target_kind)
+                .join(Incident, Notification.incident_id == Incident.id).join(Device, Incident.device_id == Device.id)
+                .where(Notification.id.in_([row.id for row in rows])))}
         return [{"id": x.id, "incident_id": x.incident_id, "event": x.event, "channel": x.channel,
+                 **metadata.get(x.id, {}),
                  "status": x.status, "attempts": x.attempts, "created_at": utc_timestamp(x.created_at), "sent_at": utc_timestamp(x.sent_at),
                  "next_attempt_at": utc_timestamp(x.next_attempt_at), "last_error": x.last_error,
                  "delivered_count": sum(v == 'sent' for v in (x.deliveries or {}).values())}

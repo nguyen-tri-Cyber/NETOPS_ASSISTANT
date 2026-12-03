@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from services.monitoring.db import Base
+from shared.target_classification import default_kind, default_category
 
 
 def utcnow():
@@ -20,6 +21,8 @@ class Device(Base):
     name: Mapped[str] = mapped_column(String(120), unique=True)
     host: Mapped[str] = mapped_column(String(253))
     service_type: Mapped[str] = mapped_column(String(16))
+    target_category: Mapped[str] = mapped_column(String(24), default=default_category, index=True)
+    target_kind: Mapped[str] = mapped_column(String(24), default=default_kind, index=True)
     target_scope: Mapped[str] = mapped_column(String(16), default="network", server_default="network")
     port: Mapped[int | None] = mapped_column(Integer, nullable=True)
     path: Mapped[str] = mapped_column(String(256), default="/")

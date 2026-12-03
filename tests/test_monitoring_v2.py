@@ -358,7 +358,9 @@ def test_telegram_notification_formats_opened_http_503_and_recovered_messages(mo
     assert payloads[0]["text"] == "\n".join([
         "🔴 <b>PHÁT HIỆN SỰ CỐ</b>",
         "Thiết bị: LMS &lt;Server&gt;",
-        "Trạng thái: Không khả dụng",
+        "Phân hệ: Dịch vụ &amp; Website · Website",
+        "Phép đo: HTTP:8080",
+        "Trạng thái: Phép đo không đạt",
         "Lỗi: HTTP 503",
         "Kiểm tra thất bại: 3 lần liên tiếp",
         "Vui lòng kiểm tra hệ thống.",
@@ -366,7 +368,9 @@ def test_telegram_notification_formats_opened_http_503_and_recovered_messages(mo
     assert payloads[1]["text"] == "\n".join([
         "🟢 <b>DỊCH VỤ ĐÃ PHỤC HỒI</b>",
         "Thiết bị: LMS &lt;Server&gt;",
-        "Trạng thái: Hoạt động bình thường",
+        "Phân hệ: Dịch vụ &amp; Website · Website",
+        "Phép đo: HTTP:8080",
+        "Trạng thái: Phép đo đã đạt trở lại",
         "Kiểm tra thành công: 2 lần liên tiếp",
     ])
 

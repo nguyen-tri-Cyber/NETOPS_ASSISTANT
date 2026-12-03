@@ -10,36 +10,37 @@ import {
 } from "./core.mjs";
 import { historyView, deviceOptions, setupView } from "./network-views.js";
 import { latencyChart } from "./chart.js";
+import { scopedDevices, classification } from "./targets.mjs";
 import { loadHistory } from "./data.js";
 
 let version = 0;
 export async function loadMonitoringWorkspace(render) {
   if (s.monitoringTab === "history") return loadHistory(render);
   const current = ++version,
-    csrf = s.csrf;
+    csrf = s.csrf, category = s.targetCategory;
   s.observabilityError = "";
   try {
     if (s.monitoringTab === "tools") {
       const rows = s.selected
         ? await request(`/devices/${s.selected}/diagnostics`)
         : [];
-      if (current === version && csrf === s.csrf) s.diagnostics = rows;
+      if (current === version && csrf === s.csrf && category === s.targetCategory) s.diagnostics = rows;
     }
     if (s.monitoringTab === "topology") {
-      const data = await request("/topology");
-      if (current === version && csrf === s.csrf) s.topology = data;
+      const data = await request("/topology" + (category ? "?target_category=" + category : ""));
+      if (current === version && csrf === s.csrf && category === s.targetCategory) s.topology = data;
     }
     if (s.monitoringTab === "telemetry") {
       const data = await request(
-        "/telemetry" + (s.selected ? "?device_id=" + s.selected : ""),
+        "/telemetry?" + new URLSearchParams({...(s.selected ? {device_id:s.selected} : {}), ...(category ? {target_category:category} : {})}),
       );
-      if (current === version && csrf === s.csrf) s.telemetry = data;
+      if (current === version && csrf === s.csrf && category === s.targetCategory) s.telemetry = data;
     }
   } catch (error) {
-    if (current === version && csrf === s.csrf)
+    if (current === version && csrf === s.csrf && category === s.targetCategory)
       s.observabilityError = error.message;
   }
-  if (current === version && csrf === s.csrf) render();
+  if (current === version && csrf === s.csrf && category === s.targetCategory) render();
 }
 
 export function monitoringWorkspace() {
@@ -179,7 +180,7 @@ function topologyView() {
       "Sơ đồ thiết bị và đích dịch vụ",
       "Nguồn: " + e(data.source) + " · Giới hạn 200 thiết bị.",
       data.nodes.length
-        ? `<div class="panel-body topology-grid">${data.nodes.map((d) => `<article class="topology-node"><h3>${e(d.name)}</h3><p class="mono">${e(d.host)} · ${e(d.service_type.toUpperCase())}</p><div>${badge(!d.authorized ? "unauthorized" : !d.enabled ? "disabled" : d.status)}</div><p>Phép đo: ${e(time(d.last_measured_at))}</p><p>Nguồn cấu hình: ${e(d.source)}</p><button class="button small" data-action="history" data-id="${d.id}">Xem lịch sử →</button></article>`).join("")}</div>`
+        ? `<div class="panel-body topology-grid">${scopedDevices(data.nodes, s.targetCategory).map((d) => `<article class="topology-node"><h3>${e(d.name)}</h3><p class="target-kind">${e(classification(d))}</p><p class="mono">${e(d.host)} · ${e(d.service_type.toUpperCase())}</p><div>${badge(!d.authorized ? "unauthorized" : !d.enabled ? "disabled" : d.status)}</div><p>Phép đo: ${e(time(d.last_measured_at))}</p><p>Nguồn cấu hình: ${e(d.source)}</p><button class="button small" data-action="history" data-id="${d.id}">Xem lịch sử →</button></article>`).join("")}</div>`
         : empty(
             "Chưa có thiết bị",
             "Thêm thiết bị để hiển thị inventory topology.",

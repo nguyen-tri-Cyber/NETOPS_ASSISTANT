@@ -1,6 +1,7 @@
 import { state as s, request, requestList } from "./state.js";
 import { SSEParser } from "./core.mjs";
 import { syncConversation } from "./chat-view.js";
+import { categoryOf } from './targets.mjs';
 
 let historyVersion = 0,
   overviewVersion = 0,
@@ -32,9 +33,9 @@ export function clearConversation(render = () => {}) {
   document.getElementById("chat-question")?.focus();
 }
 
-const contextKey = () => `${s.evidenceDevice || ""}:${s.incidentContext?.id || ""}`;
+const contextKey = () => `${s.evidenceDevice || ""}:${s.incidentContext?.id || ""}${s.targetCategory ? ':' + s.targetCategory : ''}`;
 
-function resetEvidenceContext(notice, keepDevice = false, invalidate = true) {
+export function resetEvidenceContext(notice, keepDevice = false, invalidate = true) {
   if (invalidate) {
     evidenceVersion++;
     conversationVersion++;
@@ -58,7 +59,7 @@ export function reconcileEvidenceContext() {
     return false;
   }
   const device = s.devices.find(d => String(d.id) === String(s.evidenceDevice));
-  if (!device || device.enabled === false || device.authorized === false)
+  if (!device || (s.targetCategory && categoryOf(device) !== s.targetCategory) || device.enabled === false || device.authorized === false)
     return resetEvidenceContext("Thiết bị đang chọn không còn khả dụng. Đã chuyển về tổng quan tất cả thiết bị.");
   if (s.incidentContext) {
     if (String(s.incidentContext.device_id) !== String(device.id))
@@ -232,6 +233,7 @@ export async function diagnose(render, question = null) {
       method: "POST",
       body: JSON.stringify({
         question: submitted,
+        ...(s.targetCategory ? {target_category:s.targetCategory} : {}),
         messages,
         ...(s.evidenceDevice ? { device_id: Number(s.evidenceDevice) } : {}),
         ...(s.incidentContext ? { incident_id: s.incidentContext.id } : {}),

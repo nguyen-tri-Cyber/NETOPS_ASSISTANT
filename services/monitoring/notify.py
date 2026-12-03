@@ -9,6 +9,7 @@ from sqlalchemy import or_, select
 from services.monitoring.db import make_engine, make_session_factory
 from services.monitoring.models import CheckResult, Device, Incident, Notification, utcnow
 from services.monitoring.operations import telegram_settings
+from shared.target_classification import CATEGORY_LABELS, KIND_LABELS
 
 logger = logging.getLogger("netops.notify")
 
@@ -74,13 +75,17 @@ def _format_error(check: CheckResult | None, incident: Incident) -> str:
 def format_notification_text(session, note: Notification, incident: Incident, device: Device) -> str:
     """Render Telegram HTML alert text from measured incident/check state."""
     name = html.escape(device.name)
+    classification = html.escape(f"Phân hệ: {CATEGORY_LABELS[device.target_category]} · {KIND_LABELS[device.target_kind]}")
+    measurement = f"Phép đo: {device.service_type.upper()}{':' + str(device.port) if device.port else ''}"
     if note.event == "opened":
         error_text = html.escape(_format_error(_latest_failed_check(session, incident), incident))
         failures = max(incident.failure_count, 1)
         return "\n".join([
             "🔴 <b>PHÁT HIỆN SỰ CỐ</b>",
             f"Thiết bị: {name}",
-            "Trạng thái: Không khả dụng",
+            classification,
+            measurement,
+            "Trạng thái: Phép đo không đạt",
             f"Lỗi: {error_text}",
             f"Kiểm tra thất bại: {failures} lần liên tiếp",
             "Vui lòng kiểm tra hệ thống.",
@@ -90,7 +95,9 @@ def format_notification_text(session, note: Notification, incident: Incident, de
         return "\n".join([
             "🟢 <b>DỊCH VỤ ĐÃ PHỤC HỒI</b>",
             f"Thiết bị: {name}",
-            "Trạng thái: Hoạt động bình thường",
+            classification,
+            measurement,
+            "Trạng thái: Phép đo đã đạt trở lại",
             f"Kiểm tra thành công: {recoveries} lần liên tiếp",
         ])
     return f"NetOps {html.escape(note.event)}: {name} ({html.escape(device.host)}), incident #{incident.id}"

@@ -18,6 +18,13 @@ import {
   icon,
 } from "./core.mjs";
 import { latencyChart } from "./chart.js";
+import { scopedDevices, categories, targetKinds, kindOf, kindLabel, classification, categoryCards } from './targets.mjs';
+
+const workspaceDevices = () => scopedDevices(s.devices, s.targetCategory);
+const workspaceIncidents = () => {
+  const ids = new Set(workspaceDevices().map(d => d.id));
+  return s.incidents.filter(i => ids.has(i.device_id));
+};
 
 export function setupView() {
   return panel(
@@ -28,11 +35,11 @@ export function setupView() {
 }
 
 export function statCards(interactive = false) {
-  const n = networkSummary(s.devices),
-    open = s.incidents.filter((i) => !i.recovered_at);
+  const n = networkSummary(workspaceDevices()),
+    open = workspaceIncidents().filter((i) => !i.recovered_at);
   const items = [
     [
-      "Thiết bị đã khai báo",
+      "Mục tiêu đã khai báo",
       n.total,
       `${n.disabled} tạm dừng · ${n.unauthorized} chưa cấp phép`,
       "devices",
@@ -48,7 +55,7 @@ export function statCards(interactive = false) {
       "online",
     ],
     [
-      "Mất kết nối",
+      "Phép đo không đạt",
       n.offline,
       `${n.unknown} thiết bị chưa có phép đo`,
       "incidents",
@@ -76,7 +83,7 @@ export function statCards(interactive = false) {
 function overviewServicesStrip() {
   const map = [
     ["agent", "AI Agent"],
-    ["gateway", "Gemini Gateway"],
+    ["gateway", "LLM Gateway"],
     ["mcp_tools", "MCP Tools"],
   ];
   const items = map
@@ -95,16 +102,16 @@ function overviewServicesStrip() {
 }
 
 export function overviewView() {
-  if (!s.devices.length) return statCards(true) + setupView();
-  const n = networkSummary(s.devices),
-    open = s.incidents.filter((i) => !i.recovered_at),
+  if (!workspaceDevices().length) return categoryCards(s.devices, s.incidents) + statCards(true) + setupView();
+  const n = networkSummary(workspaceDevices()),
+    open = workspaceIncidents().filter((i) => !i.recovered_at),
     needs = open.filter((i) => !i.acknowledged_at);
   const uncertain = n.unknown + n.disabled + n.unauthorized;
   const health = n.offline
-    ? `${n.offline} thiết bị đang mất kết nối`
+    ? `${n.offline} mục tiêu có phép đo không đạt`
     : uncertain
       ? `${uncertain} thiết bị cần kiểm tra cấu hình hoặc chờ phép đo`
-      : "Các thiết bị có phép đo đều đang trực tuyến";
+      : "Các mục tiêu đang giám sát có phép đo gần nhất đạt";
 
   const priority = [...open]
     .sort(
@@ -125,9 +132,9 @@ export function overviewView() {
     .join("");
 
   const overviewDevice =
-    s.devices.find((d) => String(d.id) === String(s.overviewDevice)) ||
-    s.devices.find((d) => d.status === "offline") ||
-    s.devices[0];
+    workspaceDevices().find((d) => String(d.id) === String(s.overviewDevice)) ||
+    workspaceDevices().find((d) => d.status === "offline") ||
+    workspaceDevices()[0];
   const overviewChecks = historyWindow(s.overviewChecks, s.overviewHours);
   const rangeButtons = `<div class="range" role="group" aria-label="Khoảng thời gian biểu đồ">${[
     [1, "1h"],
@@ -147,7 +154,7 @@ export function overviewView() {
     )
     .join("");
 
-  const prioritizedDevices = [...s.devices]
+  const prioritizedDevices = [...workspaceDevices()]
     .sort((a, b) => {
       const rank = (x) =>
         x.status === "offline" ? 0 : x.status === "unknown" ? 1 : 2;
@@ -155,21 +162,21 @@ export function overviewView() {
     })
     .slice(0, 7);
 
-  return `<div class="health-strip ${n.offline ? "danger" : uncertain ? "warning" : ""}"><div><div class="health-title">${e(health)}</div><p>${needs.length} sự cố cần xác nhận · ${s.refreshSeconds ? "Tự cập nhật mỗi " + s.refreshSeconds + " giây" : "Cập nhật thủ công"} · ${e(s.mode === "lab" ? "Môi trường Lab" : "Dữ liệu vận hành")}</p></div><a class="button small" href="#monitoring">Xem giám sát →</a></div>${statCards(true)}<div class="section-grid">${panel("Sự cố đang mở", `${needs.length} chưa tiếp nhận · ${open.length - needs.length} đã tiếp nhận`, priority ? `<div class="incident-list">${priority}</div>` : empty("Chưa có sự cố đang mở", "Các sự cố sẽ xuất hiện tại đây khi backend ghi nhận chuỗi phép đo thất bại."), "", '<span>Xác nhận không đồng nghĩa phục hồi</span><a class="link-button" href="#incidents">Mở hàng đợi →</a>')}${panel("Độ trễ theo thiết bị", "Dữ liệu đo thực tế từ check_results", `<div class="panel-body"><label style="margin-bottom:8px">Thiết bị hiển thị<select id="overview-device">${s.devices.map((d) => `<option value="${d.id}" ${overviewDevice && d.id === overviewDevice.id ? "selected" : ""}>${e(d.name)} · ${e(d.service_type.toUpperCase())}</option>`).join("")}</select></label></div>${s.overviewChecksLoading ? '<div class="panel-body"><div class="skeleton big"></div></div>' : `<div class="chart-wrap">${latencyChart(overviewChecks, true)}</div>`}`, rangeButtons, `<span class="mono">check_results</span><button type="button" class="link-button" data-action="history" data-id="${overviewDevice?.id || ""}">Xem đầy đủ →</button>`)}</div>${panel("Thiết bị &amp; dịch vụ", `${s.devices.length} đích · ưu tiên đích mất kết nối`, deviceTable(prioritizedDevices, false), '<a class="link-button" href="#devices">Xem toàn bộ →</a>')}${panel("Phân bố trạng thái thiết bị", "Trạng thái gần nhất được lưu bởi hệ thống monitoring.", `<div class="metric-bars metric-bars-grid">${bars}</div>`)}${overviewServicesStrip()}`;
+  return categoryCards(s.devices, s.incidents) + `<div class="health-strip ${n.offline ? "danger" : uncertain ? "warning" : ""}"><div><div class="health-title">${e(health)}</div><p>${needs.length} sự cố cần xác nhận · ${s.refreshSeconds ? "Tự cập nhật mỗi " + s.refreshSeconds + " giây" : "Cập nhật thủ công"} · ${e(s.mode === "lab" ? "Môi trường Lab" : "Dữ liệu vận hành")}</p></div><a class="button small" href="#monitoring">Xem giám sát →</a></div>${statCards(true)}<div class="section-grid">${panel("Sự cố đang mở", `${needs.length} chưa tiếp nhận · ${open.length - needs.length} đã tiếp nhận`, priority ? `<div class="incident-list">${priority}</div>` : empty("Chưa có sự cố đang mở", "Các sự cố sẽ xuất hiện tại đây khi backend ghi nhận chuỗi phép đo thất bại."), "", '<span>Xác nhận không đồng nghĩa phục hồi</span><a class="link-button" href="#incidents">Mở hàng đợi →</a>')}${panel("Độ trễ theo thiết bị", "Dữ liệu đo thực tế từ check_results", `<div class="panel-body"><label style="margin-bottom:8px">Thiết bị hiển thị<select id="overview-device">${workspaceDevices().map((d) => `<option value="${d.id}" ${overviewDevice && d.id === overviewDevice.id ? "selected" : ""}>${e(d.name)} · ${e(d.service_type.toUpperCase())}</option>`).join("")}</select></label></div>${s.overviewChecksLoading ? '<div class="panel-body"><div class="skeleton big"></div></div>' : `<div class="chart-wrap">${latencyChart(overviewChecks, true)}</div>`}`, rangeButtons, `<span class="mono">check_results</span><button type="button" class="link-button" data-action="history" data-id="${overviewDevice?.id || ""}">Xem đầy đủ →</button>`)}</div>${panel("Thiết bị &amp; dịch vụ", `${workspaceDevices().length} mục tiêu · ưu tiên phép đo không đạt`, deviceTable(prioritizedDevices, false), '<a class="link-button" href="#devices">Xem toàn bộ →</a>')}${panel("Phân bố trạng thái thiết bị", "Trạng thái gần nhất được lưu bởi hệ thống monitoring.", `<div class="metric-bars metric-bars-grid">${bars}</div>`)}${overviewServicesStrip()}`;
 }
 
 function deviceTable(devices, full = true) {
   const rows = devices
     .map(
       (d) =>
-        `<tr><td><div class="dev-cell"><span class="dev-icon">${icon(deviceKindIcon(d.service_type))}</span><div><button type="button" class="link-button device-name" data-action="device-drawer" data-id="${d.id}">${e(d.name)}</button><small>#${d.id} · ${e(d.host)}</small></div></div></td><td><span class="mono">${e(d.service_type.toUpperCase())}${d.port ? ":" + d.port : ""}</span><br><small>Chu kỳ ${d.interval_seconds}s</small></td><td>${badge(deviceState(d))}</td><td class="num">${e(time(d.next_check_at))}</td><td><div class="row-actions">${btn("history", d.id, "Lịch sử")}${btn("evidence", d.id, "Bằng chứng")}${full && canOperate() ? btn("check", d.id, "Kiểm tra", !d.enabled || !d.authorized ? 'disabled title="Cần bật và cấp phép thiết bị"' : "") : ""}${full && canAdmin() ? btn("edit", d.id, "Sửa") + btn("delete", d.id, "Xóa") : ""}</div></td></tr>`,
+        `<tr><td><div class="dev-cell"><span class="dev-icon">${icon(d.target_category === 'infrastructure' ? 'devices' : deviceKindIcon(d.service_type))}</span><div><button type="button" class="link-button device-name" data-action="device-drawer" data-id="${d.id}">${e(d.name)}</button><small>#${d.id} · ${e(d.host)}</small><span class="target-kind">${e(classification(d))}</span></div></div></td><td><span class="mono">${e(d.service_type.toUpperCase())}${d.port ? ":" + d.port : ""}</span><br><small>Chu kỳ ${d.interval_seconds}s</small></td><td>${badge(deviceState(d))}</td><td class="num">${e(time(d.next_check_at))}</td><td><div class="row-actions">${btn("history", d.id, "Lịch sử")}${btn("evidence", d.id, "Bằng chứng")}${full && canOperate() ? btn("check", d.id, "Kiểm tra", !d.enabled || !d.authorized ? 'disabled title="Cần bật và cấp phép thiết bị"' : "") : ""}${full && canAdmin() ? btn("edit", d.id, "Sửa") + btn("delete", d.id, "Xóa") : ""}</div></td></tr>`,
     )
     .join("");
   return table(
     [
-      "Thiết bị / Địa chỉ",
-      "Dịch vụ",
-      "Trạng thái",
+      "Mục tiêu / Địa chỉ",
+      "Phép đo",
+      "Trạng thái đo",
       "Lần kiểm tra tiếp theo",
       "Thao tác",
     ],
@@ -177,14 +184,17 @@ function deviceTable(devices, full = true) {
   );
 }
 export function devicesView() {
-  if (!s.devices.length) return setupView();
-  const rows = filterDevices(s.devices, s.query, s.deviceStatus, s.deviceService);
-  const serviceFilter = `<label>Dịch vụ<select id="device-service"><option value="">Tất cả dịch vụ</option>${["icmp", "dns", "tcp", "http", "https", "tls"].map((service) => `<option value="${service}" ${s.deviceService === service ? "selected" : ""}>${service === "icmp" ? "Ping · ICMP" : service.toUpperCase()}</option>`).join("")}</select></label>`;
-  return `<div class="filters"><label>Tìm thiết bị<input id="device-query" type="search" placeholder="Tên, địa chỉ hoặc dịch vụ…" value="${e(s.query)}"></label>${serviceFilter}<label>Trạng thái<select id="device-status"><option value="">Tất cả trạng thái</option>${["online", "offline", "unknown", "disabled", "unauthorized"].map((x) => `<option value="${x}" ${s.deviceStatus === x ? "selected" : ""}>${{ online: "Trực tuyến", offline: "Mất kết nối", unknown: "Chưa đo", disabled: "Tạm dừng", unauthorized: "Chưa cấp phép" }[x]}</option>`).join("")}</select></label></div>${panel("Danh sách thiết bị", `${rows.length} / ${s.devices.length} thiết bị · ${canAdmin() ? "Bạn có quyền quản lý cấu hình." : canOperate() ? "Bạn có quyền chạy kiểm tra." : "Phiên chỉ đọc."}`, rows.length ? deviceTable(rows) : empty("Không có thiết bị phù hợp", "Thử tìm bằng tên khác hoặc bỏ bộ lọc.", '<button class="button" data-action="clear-device-filter">Xóa bộ lọc</button>'))}`;
+  const devices = workspaceDevices();
+  const rows = filterDevices(devices, s.query, s.deviceStatus, s.deviceService).filter(d => !s.deviceKind || kindOf(d) === s.deviceKind);
+  const serviceFilter = `<label>Phép đo<select id="device-service"><option value="">Tất cả phép đo</option>${["icmp", "dns", "tcp", "http", "https", "tls"].map((service) => `<option value="${service}" ${s.deviceService === service ? "selected" : ""}>${service === "icmp" ? "Ping · ICMP" : service.toUpperCase()}</option>`).join("")}</select></label>`;
+  const kinds = Object.entries(targetKinds).filter(([, value]) => !s.targetCategory || value[0] === s.targetCategory);
+  const kindFilter = `<label>Loại mục tiêu<select id="device-kind"><option value="">Tất cả loại</option>${kinds.map(([kind, [, label]]) => `<option value="${kind}" ${s.deviceKind === kind ? "selected" : ""}>${e(label)}</option>`).join("")}</select></label>`;
+  return `${statCards(false)}<div class="filters target-filters"><label>Tìm mục tiêu<input id="device-query" type="search" placeholder="Tên hoặc địa chỉ…" value="${e(s.query)}"></label>${kindFilter}${serviceFilter}<label>Trạng thái<select id="device-status"><option value="">Tất cả trạng thái</option>${["online", "offline", "unknown", "disabled", "unauthorized"].map((x) => `<option value="${x}" ${s.deviceStatus === x ? "selected" : ""}>${{ online: "Phép đo đạt", offline: "Phép đo không đạt", unknown: "Chưa đo", disabled: "Tạm dừng", unauthorized: "Chưa cấp phép" }[x]}</option>`).join("")}</select></label></div>${panel("Danh sách mục tiêu", `${rows.length} / ${devices.length} mục tiêu · ${canAdmin() ? "Bạn có quyền quản lý cấu hình." : canOperate() ? "Bạn có quyền chạy kiểm tra." : "Phiên chỉ đọc."}`, rows.length ? deviceTable(rows) : empty("Không có thiết bị phù hợp", devices.length ? "Thử tìm bằng tên khác hoặc bỏ bộ lọc." : "Chưa có mục tiêu trong phân hệ này. Thêm mục tiêu để bắt đầu giám sát.", '<button class="button" data-action="clear-device-filter">Xóa bộ lọc</button>'))}`;
+
 }
 
 export function deviceOptions(selected = "", placeholder = "Chọn thiết bị") {
-  return `<option value="">${placeholder}</option>${s.devices.map((d) => `<option value="${d.id}" ${String(d.id) === String(selected) ? "selected" : ""}>${e(d.name)} · ${e(d.service_type.toUpperCase())}</option>`).join("")}`;
+  return `<option value="">${placeholder}</option>${workspaceDevices().map((d) => `<option value="${d.id}" ${String(d.id) === String(selected) ? "selected" : ""}>${e(d.name)} · ${e(kindLabel(d))} · ${e(d.service_type.toUpperCase())}</option>`).join("")}`;
 }
 export function historyView() {
   if (!s.devices.length) return setupView();
@@ -222,13 +232,13 @@ export function historyView() {
 }
 
 export function reportsView() {
-  const open = s.incidents.filter((i) => !i.recovered_at),
-    recovered = s.incidents.filter((i) => i.recovered_at);
-  const groups = s.devices
+  const open = workspaceIncidents().filter((i) => !i.recovered_at),
+    recovered = workspaceIncidents().filter((i) => i.recovered_at);
+  const groups = workspaceDevices()
     .map((d) => {
-      const rows = s.incidents.filter((i) => i.device_id === d.id);
+      const rows = workspaceIncidents().filter((i) => i.device_id === d.id);
       return `<tr><td><span class="device-name">${e(d.name)}</span></td><td>${badge(deviceState(d))}</td><td class="num">${rows.filter((i) => !i.recovered_at).length}</td><td class="num">${rows.filter((i) => i.recovered_at).length}</td><td class="num">${e(time(rows[0]?.opened_at))}</td></tr>`;
     })
     .join("");
-  return `<div class="notice info">Báo cáo tại ${e(time(s.updated))}. Phạm vi: toàn bộ thiết bị, tối đa 500 sự cố và 500 thông báo gần nhất. Đây là ảnh chụp dữ liệu đã tải; không phải báo cáo SLA toàn kỳ.</div>${statCards(false)}${panel("Báo cáo vận hành", `${open.length} sự cố đang mở · ${recovered.length} đã phục hồi trong tập dữ liệu.`, groups ? table(["Thiết bị", "Trạng thái hiện tại", "Đang mở", "Đã phục hồi", "Sự cố gần nhất"], groups) : empty("Chưa có dữ liệu báo cáo", "Thêm thiết bị để bắt đầu ghi nhận kết quả đo."), '<button class="button primary" data-action="export" ' + (!s.devices.length ? "disabled" : "") + ">↓ Xuất CSV</button>")}${panel("Kết quả gửi thông báo", "Tổng hợp trạng thái lưu bởi worker thông báo.", `<div class="panel-body info-grid">${["sent", "pending", "failed"].map((status) => `<div class="info-cell"><small>${badge(status)}</small><strong class="num">${s.notifications.filter((n) => n.status === status).length}</strong></div>`).join("")}</div>`)}`;
+  return `<div class="notice info">Báo cáo tại ${e(time(s.updated))}. Phạm vi: phân hệ đang chọn, tối đa 500 sự cố và 500 thông báo gần nhất. Đây là ảnh chụp dữ liệu đã tải; không phải báo cáo SLA toàn kỳ.</div>${statCards(false)}${panel("Báo cáo vận hành", `${open.length} sự cố đang mở · ${recovered.length} đã phục hồi trong tập dữ liệu.`, groups ? table(["Thiết bị", "Trạng thái hiện tại", "Đang mở", "Đã phục hồi", "Sự cố gần nhất"], groups) : empty("Chưa có dữ liệu báo cáo", "Thêm thiết bị để bắt đầu ghi nhận kết quả đo."), '<button class="button primary" data-action="export" ' + (!workspaceDevices().length ? "disabled" : "") + ">↓ Xuất CSV</button>")}${panel("Kết quả gửi thông báo", "Tổng hợp trạng thái lưu bởi worker thông báo.", `<div class="panel-body info-grid">${["sent", "pending", "failed"].map((status) => `<div class="info-cell"><small>${badge(status)}</small><strong class="num">${s.notifications.filter((n) => n.status === status && (!s.targetCategory || n.target_category === s.targetCategory)).length}</strong></div>`).join("")}</div>`)}`;
 }

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, or_
 
 from shared.data_access import DataQuery, DATA_FIELDS
+from shared.target_classification import CATEGORY_LABELS, KIND_LABELS
 from shared.timestamps import utc_iso, vietnam_time
 from services.monitoring.models import (Device, CheckResult, Metric, Incident,
     DiagnosticResult, Notification, AuditLog, ApiUser, RuntimeSetting)
@@ -41,6 +42,7 @@ KNOWLEDGE = [
 ]
 SECRET_KEY = re.compile(r'password|passwd|secret|token|authorization|cookie|api.?key|credential|session', re.I)
 AUDIT_KEYS = {'incident_id', 'device_id', 'enabled', 'authorized', 'service_type', 'protocol',
+              'target_category', 'target_kind',
               'source', 'status', 'role', 'resource', 'total', 'limit', 'returned', 'group_by', 'aggregate'}
 DIAGNOSTIC_KEYS = {'ok', 'simulated', 'data', 'error', 'name', 'error_code', 'error_kind',
                    'dns_reason', 'measured_at', 'source', 'protocol', 'status', 'http_status',
@@ -122,7 +124,7 @@ def execute_query(session, query: DataQuery, role: str):
     elif related:
         statement = statement.join(Device, model.device_id == Device.id)
     filters = []
-    for name in ('device_id', 'service_type', 'enabled', 'authorized'):
+    for name in ('device_id', 'service_type', 'target_category', 'target_kind', 'enabled', 'authorized'):
         value = getattr(query, name)
         if value is None:
             continue
@@ -242,17 +244,36 @@ def render_query(result):
         if result['groups_truncated']:
             text += '\nDanh sách nhóm đã rút gọn; cần thu hẹp bộ lọc để xem các nhóm còn lại.'
     elif result['query']['aggregate'] == 'count':
-        text = f"{header}{result['total']} bản ghi khớp bộ lọc."
+        text = (f"Có {result['total']} thiết bị được khai báo dùng dịch vụ {result['query']['service_type'].upper()}."
+                if result['resource'] == 'devices' and result['query'].get('service_type') else
+                f"{header}{result['total']} bản ghi khớp bộ lọc.")
     elif not result['total']:
-        text = f"{header}không có dữ liệu khớp bộ lọc."
+        text = (f"Không có thiết bị nào được khai báo dùng dịch vụ {result['query']['service_type'].upper()} khớp bộ lọc."
+                if result['resource'] == 'devices' and result['query'].get('service_type') else
+                f"{header}không có dữ liệu khớp bộ lọc.")
     else:
         text = f"{header}hiển thị {len(result['records'])}/{result['total']} bản ghi khớp bộ lọc."
+        compact_devices = (result['resource'] == 'devices' and result['query'].get('fields') and
+            {'name','host','service_type'}.issubset(result['query']['fields']) and
+            set(result['query']['fields']).issubset({'id','name','host','service_type','port','status','enabled','authorized','target_category','target_kind'}))
+        if compact_devices and result['query'].get('service_type'):
+            text = f"Có {result['total']} thiết bị được khai báo dùng dịch vụ {result['query']['service_type'].upper()}:"
+            if len(result['records']) < result['total']:
+                text += f" Đang hiển thị {len(result['records'])}/{result['total']}."
         lines = []
         for row in result['records']:
-            if result['resource'] == 'devices' and not result['query'].get('fields'):
+            if compact_devices:
+                state = ('chưa cấp phép' if row.get('authorized') is False else 'tạm dừng' if row.get('enabled') is False else
+                         {'online':'trực tuyến','offline':'phép đo không đạt','unknown':'chưa rõ trạng thái'}.get(row.get('status'), 'chưa rõ trạng thái'))
+                line = f"**{safe_text(row['name'])}** — {safe_text(row['host'])}" + (f":{row['port']}" if row.get('port') else '')
+                line += f" · {row['service_type'].upper()} · {state}"
+                if row.get('target_kind'):
+                    line += f" · {KIND_LABELS.get(row['target_kind'], row['target_kind'])}"
+            elif result['resource'] == 'devices' and not result['query'].get('fields'):
                 flags = ('đang giám sát' if row['enabled'] and row['authorized'] else 'tạm dừng' if not row['enabled'] else 'chưa cấp phép')
                 line = f"#{row['id']} {safe_text(row['name'])} — {row['service_type'].upper()} {safe_text(row['host'])}" + (f":{row['port']}" if row['port'] else '')
                 line += f" · {row['status']} · {flags}"
+                line += f" · {CATEGORY_LABELS.get(row.get('target_category'), '')} / {KIND_LABELS.get(row.get('target_kind'), '')}"
                 line += f" · đường dẫn {safe_text(row['path'])} · chu kỳ {row['interval_seconds']}s · timeout {row['timeout_seconds']}s"
             elif result['resource'] == 'knowledge' and 'name' in row and 'description' in row:
                 line = f"{safe_text(row['name'])}: {safe_text(row['description'])}"
@@ -266,6 +287,9 @@ def render_query(result):
         text += f"\nCòn dữ liệu. Để xem tiếp, hỏi trang tiếp theo của {label.lower()} với before_id={result['next_before_id']}."
     if result.get('search_mode') == 'keywords':
         text += '\n\nĐối chiếu theo từ khóa trong danh mục chức năng.'
+    category = result['query'].get('target_category')
+    if category in CATEGORY_LABELS:
+        text = f"Phân hệ: {CATEGORY_LABELS[category]}.\n\n" + text
     return text + f"\n\nNguồn: {result['source']} · Đọc lúc {vietnam_time(result['observed_at'])}."
 
 
@@ -274,6 +298,10 @@ def safe_text(value):
 
 
 def display_value(key, value):
+    if key == 'target_category':
+        return CATEGORY_LABELS.get(value, safe_text(value))
+    if key == 'target_kind':
+        return KIND_LABELS.get(value, safe_text(value))
     if isinstance(value, str) and (key.endswith('_at') or key in ('since','until')):
         return vietnam_time(value)
     if isinstance(value, (dict, list)):

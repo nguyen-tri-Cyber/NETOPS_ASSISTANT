@@ -70,7 +70,7 @@ export const deviceKindIcon = (serviceType) =>
     : "devices";
 export const labels = {
   online: "Trực tuyến",
-  offline: "Mất kết nối",
+  offline: "Phép đo không đạt",
   unknown: "Chưa có phép đo",
   disabled: "Tạm dừng",
   unauthorized: "Chưa cấp phép",

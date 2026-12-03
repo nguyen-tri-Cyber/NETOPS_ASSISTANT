@@ -33,6 +33,7 @@ def create_server(sessions=None):
             devices = session.scalars(select(Device).where(Device.authorized.is_(True), Device.enabled.is_(True))
                                       .order_by(Device.id).limit(100)).all()
             return payload({"devices": [{"id": d.id, "alias": f"device-{d.id}", "service_type": d.service_type,
+                                         "target_category": d.target_category, "target_kind": d.target_kind,
                                          "measured_status": d.status} for d in devices]})
 
     @server.tool()

@@ -17,6 +17,8 @@ def device_evidence(session, device_id: int):
         "device_id": device.id,
         "alias": f"device-{device.id}",
         "service_type": device.service_type,
+        "target_category": device.target_category,
+        "target_kind": device.target_kind,
         "measured_status": device.status,
         "checks": [{"id": c.id, "at": utc_iso(c.checked_at), "ok": c.ok, "latency_ms": c.latency_ms,
                     "http_status": c.http_status, "error_code": c.error_code,

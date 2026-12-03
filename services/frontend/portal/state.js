@@ -34,6 +34,8 @@ export const state = {
   query: "",
   deviceStatus: "",
   deviceService: "",
+  deviceKind: "",
+  targetCategory: "",
   incidentStatus: "",
   incidentDevice: "",
   selected: "",

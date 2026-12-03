@@ -25,7 +25,7 @@ test('device list retains selected service and shows filtered counts and empty r
   const html = devicesView();
   assert.match(html, /id="device-service"/);
   assert.match(html, /value="https" selected/);
-  assert.match(html, /2 \/ 4 thiết bị/);
+  assert.match(html, /2 \/ 4 mục tiêu/);
   assert.match(html, /Portal alternate/);
   assert.doesNotMatch(html, /http\.example/);
   s.query = 'DNS';

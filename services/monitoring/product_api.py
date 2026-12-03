@@ -14,6 +14,7 @@ from services.monitoring.models import Device, Metric, CheckResult, DiagnosticRe
 from services.monitoring.probe import probe
 from services.monitoring.schemas import DeviceInput
 from shared.timestamps import utc_iso
+from shared.target_classification import TargetCategory
 
 
 class DiagnosticInput(BaseModel):
@@ -70,8 +71,9 @@ def install_product_api(app, get_session, viewer, operator):
                 .order_by(DiagnosticResult.id.desc()).limit(limit))]
 
     @app.get('/api/v2/topology')
-    def topology(session=Depends(get_session), actor=Depends(viewer)):
-        devices = session.scalars(select(Device).order_by(Device.id).limit(200)).all()
+    def topology(target_category: TargetCategory | None = None, session=Depends(get_session), actor=Depends(viewer)):
+        devices = session.scalars(select(Device).where(Device.target_category == target_category if target_category else True)
+                                  .order_by(Device.id).limit(200)).all()
         checks = session.execute(select(CheckResult.device_id, CheckResult.checked_at)
                                  .order_by(CheckResult.id.desc()).limit(2000)).all()
         latest = {}
@@ -79,14 +81,18 @@ def install_product_api(app, get_session, viewer, operator):
             latest.setdefault(device_id, checked_at)
         return {'source':'postgresql.devices+check_results', 'kind':'service_inventory',
                 'nodes':[{'id':d.id, 'name':d.name, 'host':d.host, 'service_type':d.service_type,
+                          'target_category':d.target_category, 'target_kind':d.target_kind,
                           'status':d.status, 'authorized':d.authorized, 'enabled':d.enabled,
                           'last_measured_at':utc_iso(latest.get(d.id)), 'source':'devices'} for d in devices],
                 'links':[], 'physical_discovery_available':False,
                 'notice':'Chưa có nguồn LLDP/CDP/SNMP xác minh liên kết vật lý. Chỉ hiển thị thiết bị và đích dịch vụ đã khai báo, không suy diễn đường truyền.'}
 
     @app.get('/api/v2/telemetry')
-    def telemetry(device_id: int | None = None, before_id: int | None = Query(None, ge=1), limit: int = Query(500, ge=1, le=500), session=Depends(get_session), actor=Depends(viewer)):
+    def telemetry(device_id: int | None = None, before_id: int | None = Query(None, ge=1), limit: int = Query(500, ge=1, le=500),
+                  target_category: TargetCategory | None = None, session=Depends(get_session), actor=Depends(viewer)):
         query = select(Metric)
+        if target_category:
+            query = query.join(Device, Metric.device_id == Device.id).where(Device.target_category == target_category)
         if before_id:
             query = query.where(Metric.id < before_id)
         if device_id is not None:

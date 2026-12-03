@@ -5,6 +5,7 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 from shared.timestamps import utc_iso
+from shared.target_classification import CATEGORY_LABELS
 
 import httpx
 from fastapi import Depends, HTTPException, Request
@@ -44,7 +45,8 @@ def inventory_count_answer(status, evidence):
     label = {'all': 'đã khai báo', 'online': 'đang hoạt động', 'offline': 'mất kết nối',
              'unknown': 'chưa có trạng thái đo', 'disabled': 'tạm dừng giám sát',
              'unauthorized': 'chưa được cấp phép giám sát'}[status]
-    return (f'Hiện có {count} thiết bị {label}. '
+    scope = CATEGORY_LABELS.get(evidence.get('target_category'))
+    return ((f'{scope}: ' if scope else '') + f'Hiện có {count} thiết bị {label}. '
             f'Trong {evidence["monitored_total"]} thiết bị đang được giám sát: '
             f'{counts.get("online", 0)} online, {counts.get("offline", 0)} offline, '
             f'{counts.get("unknown", 0)} chưa rõ trạng thái. '
@@ -60,6 +62,8 @@ def context_for(session, data):
     if incident and device_id != incident.device_id:
         raise HTTPException(422, 'Incident and device do not match')
     query = select(Device).where(Device.authorized.is_(True), Device.enabled.is_(True))
+    if data.target_category:
+        query = query.where(Device.target_category == data.target_category)
     if device_id:
         query = query.where(Device.id==device_id)
     devices = session.scalars(query.order_by(Device.id).limit(50)).all()
@@ -67,23 +71,28 @@ def context_for(session, data):
         raise HTTPException(403, {'code':'AI_DEVICE_UNAVAILABLE'})
     if inventory_count_status(data.question) is not None:
         device_id, incident = None, None
-        devices = session.scalars(select(Device).where(Device.authorized.is_(True), Device.enabled.is_(True))
+        devices = session.scalars(select(Device).where(Device.authorized.is_(True), Device.enabled.is_(True),
+                                  Device.target_category == data.target_category if data.target_category else True)
                                   .order_by(Device.id).limit(50)).all()
     groups = session.execute(select(Device.enabled, Device.authorized, Device.status, func.count())
+                             .where(Device.target_category == data.target_category if data.target_category else True)
                              .group_by(Device.enabled, Device.authorized, Device.status)).all()
     counts = {}
     for enabled, authorized, status, count in groups:
         if enabled and authorized:
             counts[status] = counts.get(status, 0) + count
     evidence = {'source':'postgresql', 'status_counts':counts,
+                'target_category':data.target_category,
                 'observed_at':utc_iso(datetime.now(timezone.utc)), 'display_timezone':'Asia/Ho_Chi_Minh',
                 'scope':'device' if device_id else 'fleet',
                 'inventory_total':sum(count for _, _, _, count in groups),
                 'monitored_total':sum(counts.values()),
                 'disabled_total':sum(count for enabled, _, _, count in groups if not enabled),
                 'unauthorized_total':sum(count for _, authorized, _, count in groups if not authorized),
-                'open_incidents':session.scalar(select(func.count()).select_from(Incident).where(Incident.recovered_at.is_(None))),
-                'devices':[{'id':d.id,'alias':f'device-{d.id}','service_type':d.service_type,'status':d.status} for d in devices],
+                'open_incidents':session.scalar(select(func.count()).select_from(Incident).join(Device, Incident.device_id == Device.id)
+                    .where(Incident.recovered_at.is_(None), Device.target_category == data.target_category if data.target_category else True)),
+                'devices':[{'id':d.id,'alias':f'device-{d.id}','service_type':d.service_type,'status':d.status,
+                            'target_category':d.target_category, 'target_kind':d.target_kind} for d in devices],
                 'inventory_limit':50}
     if device_id:
         measured = device_evidence(session, device_id)
