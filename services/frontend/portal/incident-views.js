@@ -97,5 +97,5 @@ export function aiView() {
     : s.evidenceError
       ? `<div class="panel-body"><div class="notice error">${e(s.evidenceError)}</div><button class="button" data-action="retry-evidence">Tải lại bằng chứng</button></div>`
       : evidenceBody();
-  return `<div class="filters"><label>Thiết bị cần phân tích<select id="ai-device" ${s.aiBusy ? "disabled" : ""}>${deviceOptions(s.evidenceDevice, "Tổng quan tất cả thiết bị")}</select></label></div>${context}<div class="chat-workspace">${chatView()}<details class="chat-context-evidence"><summary>Xem bằng chứng của thiết bị đã chọn</summary>${panel("Bằng chứng", "Bằng chứng trước · Nhận định sau · Không tự động sửa cấu hình", body, tooltip("evidence", "Bằng chứng là kết quả kiểm tra đã lưu. AI có thể sai; cần phân biệt dữ kiện, giả thuyết và thông tin còn thiếu."))}</details></div>`;
+  return `<div class="filters"><label>Thiết bị cần phân tích<select id="ai-device" ${s.aiBusy ? "disabled" : ""}>${deviceOptions(s.evidenceDevice, "Tổng quan tất cả thiết bị")}</select></label></div>${context}<div class="split">${chatView()}${panel("Bằng chứng", "Bằng chứng trước · Nhận định sau · Không tự động sửa cấu hình", body, tooltip("evidence", "Bằng chứng là kết quả kiểm tra đã lưu. AI có thể sai; cần phân biệt dữ kiện, giả thuyết và thông tin còn thiếu."))}</div>`;
 }

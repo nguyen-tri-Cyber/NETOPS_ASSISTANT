@@ -4,6 +4,9 @@ Vào **Trợ lý AI** tại http://localhost:8010. Tin nhắn của bạn và c�
 theo thứ tự trong cùng một hội thoại. Gửi xong ô nhập trống ngay; có thể soạn câu tiếp theo
 khi trợ lý đang trả lời. Nhấn Enter để gửi, Shift + Enter để xuống dòng.
 
+Trên máy tính, khung chat nằm bên trái và bảng bằng chứng luôn hiển thị bên phải.
+Trên màn hình nhỏ, hai khung xếp dọc để dễ đọc.
+
 **Dừng** ngắt câu trả lời đang chạy. **Cuộc trò chuyện mới** bắt đầu lại. Đổi thiết bị hoặc
 ngữ cảnh sự cố cũng bắt đầu hội thoại mới để tránh trộn bằng chứng của các mục tiêu.
 Đăng xuất hoặc tải lại trang sẽ xóa lịch sử trong bộ nhớ trình duyệt.
