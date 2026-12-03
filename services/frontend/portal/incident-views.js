@@ -2,6 +2,8 @@ import { state as s, canOperate } from "./state.js";
 import {
   escapeHTML as e,
   badge,
+  deviceState,
+  networkSummary,
   filterIncidents,
   empty,
   panel,
@@ -72,13 +74,21 @@ export function notificationsView() {
   return `<div class="notice info">Thông báo được gửi theo cấu hình backend. Hệ thống chỉ tạo bản ghi Telegram khi bot token và chat ID đã được cấu hình; giao diện không tự gửi lại thông báo.</div>${panel("Nhật ký thông báo", "Trạng thái giao nhận thực tế từ PostgreSQL.", body ? table(["ID", "Sự cố", "Sự kiện", "Kênh", "Trạng thái", "Số lần thử", "Tạo lúc", "Gửi lúc"], body, "Tối đa 500 bản ghi gần nhất.") : empty("Chưa có thông báo", "Kiểm tra cấu hình Telegram ở backend. Thông báo được ghi nhận khi sự cố phát sinh hoặc phục hồi."))}`;
 }
 
+function fleetEvidenceBody() {
+  const summary = networkSummary(s.devices);
+  const counts = [
+    ["total", "Đã khai báo"], ["online", "Trực tuyến"],
+    ["offline", "Mất kết nối"], ["unknown", "Chưa đo"],
+    ["disabled", "Tạm dừng"], ["unauthorized", "Chưa cấp phép"],
+  ];
+  const rows = s.devices.map((d) => `<tr><td><button type="button" class="link-button device-name" data-action="evidence" data-id="${e(d.id)}">${e(d.name)}</button><small class="fleet-address">${e(d.host || "—")}</small></td><td class="mono">${e(String(d.service_type).toUpperCase())}${d.port ? ":" + e(d.port) : ""}</td><td>${badge(deviceState(d))}</td></tr>`).join("");
+  return `<div class="panel-body fleet-evidence"><h3>Tổng quan tất cả thiết bị</h3><p class="form-help">Dữ liệu monitoring đã lưu · Đồng bộ: ${e(time(s.updated))}. Trạng thái theo phép đo gần nhất; tạm dừng và chưa cấp phép được tính riêng.</p><div class="info-grid fleet-summary">${counts.map(([status, label]) => `<div class="info-cell"><small>${label}</small><strong class="num" data-fleet-status="${status}">${number(summary[status])}</strong></div>`).join("")}</div>${rows ? table(["Thiết bị / Địa chỉ", "Dịch vụ", "Trạng thái"], rows, "Chọn tên thiết bị để xem bằng chứng đo chi tiết.") : empty("Chưa có thiết bị", "Thêm thiết bị ở mục Thiết bị để bắt đầu giám sát.")}</div>`;
+}
+
 function evidenceBody() {
   const data = s.evidence;
-  if (!data)
-    return empty(
-      "Tổng quan tất cả thiết bị",
-      "Hỏi số lượng và trạng thái thiết bị để xem toàn hệ thống. Chọn một thiết bị khi cần chẩn đoán trực tiếp.",
-    );
+  if (!s.evidenceDevice) return fleetEvidenceBody();
+  if (!data) return empty("Chưa có bằng chứng", "Tải lại bằng chứng của thiết bị đã chọn.");
   const ev = data.evidence,
     checks = ev.checks || [],
     assessment = data.assessment;

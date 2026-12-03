@@ -6,6 +6,8 @@ khi trợ lý đang trả lời. Nhấn Enter để gửi, Shift + Enter để x
 
 Trên máy tính, khung chat nằm bên trái và bảng bằng chứng luôn hiển thị bên phải.
 Trên màn hình nhỏ, hai khung xếp dọc để dễ đọc.
+Khi chọn tổng quan, khung bằng chứng hiển thị số lượng theo từng trạng thái,
+danh sách toàn bộ thiết bị và thời điểm đồng bộ. Chọn tên thiết bị để xem các phép đo chi tiết.
 
 **Dừng** ngắt câu trả lời đang chạy. **Cuộc trò chuyện mới** bắt đầu lại. Đổi thiết bị hoặc
 ngữ cảnh sự cố cũng bắt đầu hội thoại mới để tránh trộn bằng chứng của các mục tiêu.

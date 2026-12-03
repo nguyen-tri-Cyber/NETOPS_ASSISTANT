@@ -1,4 +1,8 @@
 /* Conversation layout follows the portal's existing light/dark tokens. */
+.fleet-evidence h3 { margin: 0 0 8px; font-size: 14px; }
+.fleet-evidence .form-help { margin-bottom: 14px; }
+.fleet-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
+.fleet-address { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .chat-panel { display: flex; flex-direction: column; height: min(76vh, 860px); min-height: 520px; overflow: hidden; }
 .chat-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
 .chat-heading h2 { margin: 0; font-size: 16px; }
