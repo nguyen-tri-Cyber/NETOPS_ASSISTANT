@@ -6,6 +6,7 @@ export const state = {
   diagnostics: [],
   diagnosticBusy: false,
   diagnosticError: "",
+  diagnosticDrafts: {},
   topology: null,
   telemetry: null,
   observabilityError: "",
@@ -16,6 +17,7 @@ export const state = {
   aiTools: [],
   aiUsage: null,
   aiContext: null,
+  aiContextNotice: "",
   role: null,
   mode: null,
   connected: false,
@@ -31,6 +33,7 @@ export const state = {
   page: "overview",
   query: "",
   deviceStatus: "",
+  deviceService: "",
   incidentStatus: "",
   incidentDevice: "",
   selected: "",
@@ -59,9 +62,10 @@ export const canOperate = () =>
 export const canAdmin = () => state.connected && state.role === "admin";
 
 export class APIError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code = "") {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 const messages = {
@@ -97,14 +101,27 @@ export async function request(path, options = {}) {
       "Mất kết nối backend hoặc yêu cầu hết thời gian chờ. Kiểm tra mạng rồi thử lại.",
     );
   }
-  if (!response.ok)
+  if (!response.ok) {
+    const contextErrors = {
+      AI_INCIDENT_NOT_FOUND: "Sự cố đang chọn không còn tồn tại. Đã bỏ ngữ cảnh sự cố; bạn có thể gửi lại câu hỏi.",
+      AI_DEVICE_UNAVAILABLE: "Thiết bị đang chọn không còn khả dụng. Đã chuyển về tổng quan; bạn có thể gửi lại câu hỏi.",
+    };
+    let code = "";
+    if (path === "/chat" && [403, 404].includes(response.status)) {
+      try {
+        const body = await response.json();
+        if (Object.hasOwn(contextErrors, body?.detail?.code)) code = body.detail.code;
+      } catch { /* Preserve the ordinary HTTP error for non-JSON responses. */ }
+    }
     throw new APIError(
       response.status,
-      (response.status === 404 && path === "/session"
+      contextErrors[code] || (response.status === 404 && path === "/session"
         ? "Không tìm thấy API xác thực phiên. Backend chưa được cập nhật cùng phiên bản giao diện hoặc cổng quản trị đang trỏ sai Monitoring API. Cần cập nhật dịch vụ monitor-api rồi thử lại."
         : messages[response.status]) ||
         `Yêu cầu không thành công (HTTP ${response.status}).`,
+      code,
     );
+  }
   if (options.stream) return response;
   if (response.status === 204) return null;
   try {

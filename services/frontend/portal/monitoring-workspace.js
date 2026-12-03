@@ -64,9 +64,27 @@ export function monitoringWorkspace() {
 function selector() {
   return `<div class="filters"><label>Thiết bị<select id="history-device">${deviceOptions(s.selected)}</select></label></div>`;
 }
+function diagnosticDraft() {
+  const device = s.devices.find((d) => String(d.id) === s.selected);
+  const initial = device?.service_type === "icmp" ? "ping" : device?.service_type || "ping";
+  const draft = s.diagnosticDrafts[s.selected] ||= { protocol: initial, tools: {} };
+  const fields = draft.tools[draft.protocol] ||= { port: "", path: "" };
+  return { draft, fields };
+}
+
+// Store each tool independently so switching tools never overwrites another draft.
+export function updateDiagnosticDraft({ name, value }) {
+  if (!s.selected || !["protocol", "port", "path"].includes(name)) return;
+  const { draft, fields } = diagnosticDraft();
+  if (name === "protocol") {
+    if (["ping", "dns", "tcp", "http", "https", "tls"].includes(value)) draft.protocol = value;
+  } else fields[name] = value;
+}
+
 function diagnosticsView() {
   if (!s.devices.length) return setupView();
   const device = s.devices.find((d) => String(d.id) === s.selected);
+  const { draft, fields } = diagnosticDraft();
   const rows = s.diagnostics
     .map(
       (d) =>
@@ -74,7 +92,7 @@ function diagnosticsView() {
     )
     .join("");
   const form = canOperate()
-    ? `<form id="diagnostic-form" class="panel-body"><div class="form-grid"><label>Công cụ<select name="protocol">${[
+    ? `<form id="diagnostic-form" class="panel-body"><div class="form-grid"><label>Công cụ<select id="diagnostic-protocol" name="protocol">${[
         ["ping", "Ping · ICMP"],
         ["dns", "DNS"],
         ["tcp", "TCP"],
@@ -82,10 +100,10 @@ function diagnosticsView() {
         ["https", "HTTPS"],
         ["tls", "TLS · Chứng chỉ"],
       ]
-        .map(([v, t]) => `<option value="${v}">${t}</option>`)
+        .map(([v, t]) => `<option value="${v}"${v === draft.protocol ? " selected" : ""}>${t}</option>`)
         .join(
           "",
-        )}</select></label><label>Cổng tùy chọn<input name="port" type="number" min="1" max="65535" placeholder="TCP/TLS cần cổng"></label><label class="full">Đường dẫn / Tên cần phân giải<input name="path" placeholder="HTTP: /health · DNS server: /ten-mien"></label></div><p class="form-help" style="margin:12px 0">Chỉ chạy trên thiết bị đã chọn và được cấp phép. Kết quả lưu riêng; không thay đổi cấu hình hoặc trạng thái sự cố định kỳ.</p><button class="button primary" type="submit" ${!device || !device.authorized || !device.enabled || s.diagnosticBusy ? "disabled" : ""}>${s.diagnosticBusy ? "Đang kiểm tra…" : "Chạy chẩn đoán"}</button></form>`
+        )}</select></label><label>Cổng tùy chọn<input id="diagnostic-port" name="port" value="${e(fields.port)}" type="number" min="1" max="65535" placeholder="TCP/TLS cần cổng"></label><label class="full">Đường dẫn / Tên cần phân giải<input id="diagnostic-path" name="path" value="${e(fields.path)}" placeholder="HTTP: /health · DNS server: /ten-mien"></label></div><p class="form-help" style="margin:12px 0">Tự giữ nội dung theo từng thiết bị và công cụ trong phiên làm việc. Chỉ chạy trên thiết bị đã chọn và được cấp phép. Kết quả lưu riêng; không thay đổi cấu hình hoặc trạng thái sự cố định kỳ.</p><button class="button primary" type="submit" ${!device || !device.authorized || !device.enabled || s.diagnosticBusy ? "disabled" : ""}>${s.diagnosticBusy ? "Đang kiểm tra…" : "Chạy chẩn đoán"}</button></form>`
     : '<div class="panel-body notice info">Viewer chỉ đọc kết quả; Operator hoặc Admin có quyền chạy công cụ.</div>';
   return (
     selector() +
@@ -127,6 +145,8 @@ export async function runDiagnostic(render) {
     payload = { protocol: values.get("protocol") };
   if (values.get("port")) payload.port = Number(values.get("port"));
   if (values.get("path")) payload.path = values.get("path");
+  for (const name of ["protocol", "port", "path"])
+    updateDiagnosticDraft({ name, value: values.get(name) || "" });
   const id = s.selected,
     csrf = s.csrf;
   s.diagnosticBusy = true;

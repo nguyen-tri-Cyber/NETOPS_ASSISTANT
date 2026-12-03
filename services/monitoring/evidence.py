@@ -1,6 +1,7 @@
 """Minimal, redacted evidence for AI and read-only MCP tools."""
 from sqlalchemy import select
 from services.monitoring.models import Device, CheckResult, Metric, Incident
+from shared.timestamps import utc_iso
 
 
 def device_evidence(session, device_id: int):
@@ -17,12 +18,12 @@ def device_evidence(session, device_id: int):
         "alias": f"device-{device.id}",
         "service_type": device.service_type,
         "measured_status": device.status,
-        "checks": [{"at": c.checked_at.isoformat(), "ok": c.ok, "latency_ms": c.latency_ms,
+        "checks": [{"id": c.id, "at": utc_iso(c.checked_at), "ok": c.ok, "latency_ms": c.latency_ms,
                     "http_status": c.http_status, "error_code": c.error_code,
-                    "cert_expires_at": c.cert_expires_at.isoformat() if c.cert_expires_at else None}
+                    "cert_expires_at": utc_iso(c.cert_expires_at)}
                    for c in checks],
-        "incidents": [{"id": i.id, "severity": i.severity, "opened_at": i.opened_at.isoformat(),
-                       "recovered_at": i.recovered_at.isoformat() if i.recovered_at else None}
+        "incidents": [{"id": i.id, "severity": i.severity, "opened_at": utc_iso(i.opened_at),
+                       "recovered_at": utc_iso(i.recovered_at)}
                       for i in incidents],
     }
 

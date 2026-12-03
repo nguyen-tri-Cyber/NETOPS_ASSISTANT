@@ -20,6 +20,7 @@ class Device(Base):
     name: Mapped[str] = mapped_column(String(120), unique=True)
     host: Mapped[str] = mapped_column(String(253))
     service_type: Mapped[str] = mapped_column(String(16))
+    target_scope: Mapped[str] = mapped_column(String(16), default="network", server_default="network")
     port: Mapped[int | None] = mapped_column(Integer, nullable=True)
     path: Mapped[str] = mapped_column(String(256), default="/")
     interval_seconds: Mapped[int] = mapped_column(Integer, default=60)

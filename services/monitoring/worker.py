@@ -35,10 +35,7 @@ async def check_one(sessions, device_id: int):
             return None
         result = await probe(device)
         if result.error_code == "TARGET_REJECTED":
-            logger.warning("Device %s target rejected; disabling to avoid repeated attempts", device_id)
-            device.enabled = False
-            session.commit()
-            return None
+            logger.warning("Device %s target rejected: %s", device_id, result.detail)
         check = save_check(session, device, result)
         return check.id
 

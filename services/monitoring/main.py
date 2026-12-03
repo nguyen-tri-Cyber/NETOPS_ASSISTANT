@@ -24,6 +24,7 @@ from services.monitoring.product_api import install_product_api
 from services.monitoring.intelligence import install_intelligence
 from services.monitoring.rate_limit import consume
 from services.monitoring.operations import install_operations
+from services.agent.llm_client import LLMGatewayError
 
 
 def build_diagnosis_prompt(evidence: dict, assessment: dict) -> str:
@@ -150,10 +151,17 @@ def create_app(engine=None):
         device = session.get(Device, device_id)
         if not device:
             raise HTTPException(404, "Device not found")
+        changed_target = any(getattr(device, key) != getattr(data, key) for key in
+                             ('host', 'service_type', 'target_scope', 'port', 'path', 'timeout_seconds'))
+        restarted = (data.enabled and not device.enabled) or (data.authorized and not device.authorized)
         for key, value in data.model_dump().items():
             setattr(device, key, value)
+        if changed_target or restarted:
+            device.status = 'unknown'
+            device.next_check_at = None
         session.add(AuditLog(actor=actor, action="device.update", object_type="device", object_id=device_id,
-                             detail={"name": device.name, "authorized": device.authorized}))
+                             detail={"name": device.name, "authorized": device.authorized,
+                                     "target_scope": device.target_scope}))
         try:
             session.commit()
         except IntegrityError:
@@ -179,8 +187,9 @@ def create_app(engine=None):
         if not device.authorized or not device.enabled:
             raise HTTPException(403, "Device is not authorized or enabled")
         result = await probe(device)
-        if result.error_code == "TARGET_REJECTED":
-            raise HTTPException(403, "Target is outside allowed networks or invalid")
+        if result.error_code == "TARGET_REJECTED" and device.target_scope == "network":
+            save_check(session, device, result)
+            raise HTTPException(403, result.detail or "Target is outside allowed networks or invalid")
         return serialize_check(save_check(session, device, result))
 
     @app.get("/api/v2/devices/{device_id}/checks")
@@ -262,7 +271,7 @@ def create_app(engine=None):
         return {"evidence": evidence, "assessment": classify_evidence(evidence)}
 
     @app.post("/api/v2/devices/{device_id}/diagnose")
-    async def diagnose(device_id: int, session: Session = Depends(get_session), actor: str = Depends(operator)):
+    async def diagnose(device_id: int, request: Request, session: Session = Depends(get_session), actor: str = Depends(operator)):
         try:
             evidence = device_evidence(session, device_id)
         except ValueError:
@@ -276,15 +285,21 @@ def create_app(engine=None):
                 async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=3), trust_env=False) as client:
                     health = await client.get(gateway + "/health", timeout=3)
                     health.raise_for_status()
-                    if health.json().get("mode") != "gemini":
-                        raise ValueError("Gateway is not in Gemini mode")
-                    prompt = build_diagnosis_prompt(evidence, assessment)
-                    async with client.stream("POST", gateway + "/v1/answer",
-                                             json={"question": prompt, "results": []}) as response:
-                        response.raise_for_status()
-                        async for chunk in response.aiter_text():
-                            yield chunk
-            except (httpx.HTTPError, ValueError):
+                    if health.json().get("mode") not in ("gemini", "zoho"):
+                        raise ValueError("Real provider required")
+                    from services.agent.grounding import build_grounding, guard_answer, GROUNDING_INSTRUCTION
+                    from services.agent.llm_client import stream_answer
+                    from shared.contracts import ToolResult
+                    grounding = build_grounding({'selected_device':evidence}, [])
+                    yield sse('tool_result', {'call_id':'grounding', 'name':'evidence_references', 'ok':True,
+                        'simulated':False, 'data':grounding, 'source':'agent.evidence_guard'})
+                    result = ToolResult(name='monitoring_evidence', ok=True, simulated=False,
+                        data={'selected_device':evidence, 'grounding':grounding})
+                    chunks = stream_answer(client, GROUNDING_INSTRUCTION + 'Phân tích thiết bị đã chọn.', [result], request)
+                    async for chunk in guard_answer(chunks, grounding):
+                        yield sse(chunk['event'], chunk['data'])
+                    yield sse('done', {'status':'ok'})
+            except (httpx.HTTPError, ValueError, LLMGatewayError):
                 yield sse("error", {"code": "LLM_UNAVAILABLE", "message": "AI unavailable; measured evidence remains available."})
                 yield sse("done", {"status": "error"})
 

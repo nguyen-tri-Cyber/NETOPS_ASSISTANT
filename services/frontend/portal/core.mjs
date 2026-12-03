@@ -51,7 +51,7 @@ export const icon = (name, cls = "ic") =>
   `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name] || iconPaths.devices}</svg>`;
 
 export const formatTime = (value) =>
-  value ? new Date(value).toLocaleString("vi-VN") : "Chưa có";
+  value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false }) + " (UTC+7)" : "Chưa có";
 export const durationSince = (iso, now = Date.now()) => {
   const sec = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000));
   if (!Number.isFinite(sec)) return "—";
@@ -116,11 +116,12 @@ export function networkSummary(devices) {
     summary[deviceState(device) in summary ? deviceState(device) : "unknown"]++;
   return summary;
 }
-export function filterDevices(devices, query = "", status = "") {
+export function filterDevices(devices, query = "", status = "", service = "") {
   const q = query.trim().toLocaleLowerCase("vi");
   return devices.filter(
     (d) =>
       (!status || deviceState(d) === status) &&
+      (!service || d.service_type === service) &&
       `${d.name} ${d.host} ${d.service_type}`
         .toLocaleLowerCase("vi")
         .includes(q),

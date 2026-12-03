@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from services.mcp_tools.config import Settings
 from services.mcp_tools.security import resolve_host_addresses, validate_address_scope
 from services.mcp_tools.tools import dns_lookup_impl, ping_host_impl
+from shared.tool_errors import DiagnosticError
 
 
 @dataclass(frozen=True)
@@ -87,7 +88,19 @@ async def probe(device, settings: Settings | None = None) -> ProbeResult:
     started = time.perf_counter()
     try:
         addresses = await asyncio.wait_for(asyncio.to_thread(resolve_host_addresses, device.host), cfg.dns_timeout_sec)
-        validate_address_scope(addresses, cfg.allowed_networks)
+        scope = getattr(device, 'target_scope', 'network')
+        if scope == 'public_web':
+            if device.service_type not in ('http', 'https', 'tls'):
+                raise ValueError('Website công khai chỉ hỗ trợ HTTP, HTTPS hoặc TLS.')
+            # Validate every DNS answer, then connect to the same pinned IP below.
+            # Private destinations still require the existing explicit CIDR policy.
+            if not addresses or any(not ip.is_global or ip.is_multicast or ip.is_reserved or
+                                    getattr(ip, 'is_site_local', False) for ip in addresses):
+                raise ValueError('Đích website công khai phải chỉ trả địa chỉ IP Internet; DNS chứa địa chỉ nội bộ hoặc không hợp lệ.')
+        elif scope == 'network':
+            validate_address_scope(addresses, cfg.allowed_networks)
+        else:
+            raise ValueError('Phạm vi giám sát không hợp lệ.')
         ip = str(next((a for a in addresses if a.version == 4), addresses[0]))
         kind = device.service_type
         if kind == "dns":
@@ -115,7 +128,11 @@ async def probe(device, settings: Settings | None = None) -> ProbeResult:
                                                        device.timeout_seconds, kind), device.timeout_seconds + 1)
     except ssl.SSLCertVerificationError:
         return ProbeResult(False, error_code="TLS_CERT_INVALID")
-    except (ValueError, socket.gaierror) as exc:
+    except socket.gaierror:
+        return ProbeResult(False, error_code="DNS_RESOLUTION_FAILED", detail="Không phân giải được tên miền; kiểm tra hostname hoặc DNS.")
+    except DiagnosticError as exc:
+        return ProbeResult(False, error_code=exc.code, detail=str(exc))
+    except ValueError as exc:
         return ProbeResult(False, error_code="TARGET_REJECTED", detail=str(exc)[:240])
     except (asyncio.TimeoutError, TimeoutError, socket.timeout):
         return ProbeResult(False, error_code="TIMEOUT")

@@ -3,6 +3,8 @@ import json
 import os
 import re
 import unicodedata
+from datetime import datetime, timezone
+from shared.timestamps import utc_iso
 
 import httpx
 from fastapi import Depends, HTTPException, Request
@@ -12,6 +14,7 @@ from sqlalchemy import select, func
 from shared.contracts import sse, SSE_HEADERS
 from shared.product_contracts import ProductChatInput
 from services.monitoring.models import Device, Incident, AuditLog
+from services.monitoring.ai_reader import install_data_reader, data_events, simple_count_question
 from services.monitoring.evidence import device_evidence, classify_evidence
 
 
@@ -52,7 +55,7 @@ def inventory_count_answer(status, evidence):
 def context_for(session, data):
     incident = session.get(Incident, data.incident_id) if data.incident_id else None
     if data.incident_id and not incident:
-        raise HTTPException(404, 'Incident not found')
+        raise HTTPException(404, {'code':'AI_INCIDENT_NOT_FOUND'})
     device_id = data.device_id or (incident.device_id if incident else None)
     if incident and device_id != incident.device_id:
         raise HTTPException(422, 'Incident and device do not match')
@@ -61,7 +64,7 @@ def context_for(session, data):
         query = query.where(Device.id==device_id)
     devices = session.scalars(query.order_by(Device.id).limit(50)).all()
     if device_id and not devices:
-        raise HTTPException(403, 'Authorized device not found')
+        raise HTTPException(403, {'code':'AI_DEVICE_UNAVAILABLE'})
     if inventory_count_status(data.question) is not None:
         device_id, incident = None, None
         devices = session.scalars(select(Device).where(Device.authorized.is_(True), Device.enabled.is_(True))
@@ -73,6 +76,7 @@ def context_for(session, data):
         if enabled and authorized:
             counts[status] = counts.get(status, 0) + count
     evidence = {'source':'postgresql', 'status_counts':counts,
+                'observed_at':utc_iso(datetime.now(timezone.utc)), 'display_timezone':'Asia/Ho_Chi_Minh',
                 'scope':'device' if device_id else 'fleet',
                 'inventory_total':sum(count for _, _, _, count in groups),
                 'monitored_total':sum(counts.values()),
@@ -87,7 +91,7 @@ def context_for(session, data):
         evidence['assessment'] = classify_evidence(measured)
     if incident:
         evidence['incident'] = {'id':incident.id, 'device_id':incident.device_id, 'severity':incident.severity,
-                                'opened_at':incident.opened_at.isoformat(), 'recovered_at':incident.recovered_at.isoformat() if incident.recovered_at else None}
+                                'opened_at':utc_iso(incident.opened_at), 'recovered_at':utc_iso(incident.recovered_at)}
     try:
         sources = json.loads(os.getenv('NETOPS_DEVICE_LOG_SOURCES','{}'))
     except ValueError:
@@ -106,6 +110,7 @@ def context_for(session, data):
 
 
 def install_intelligence(app, get_session, operator):
+    install_data_reader(app, get_session, operator)
     @app.post('/api/v2/chat')
     async def chat(data: ProductChatInput, request: Request, session=Depends(get_session), actor=Depends(operator)):
         context = context_for(session, data)
@@ -115,6 +120,8 @@ def install_intelligence(app, get_session, operator):
         async def events():
             yield sse('context', context['evidence'])
             count_status = inventory_count_status(data.question)
+            if not simple_count_question(data.question):
+                count_status = None
             if count_status is not None:
                 yield sse('meta', {'source':'monitoring.inventory', 'simulated':False})
                 yield sse('tool_result', {'call_id':'database', 'name':'monitoring_evidence',
@@ -123,6 +130,12 @@ def install_intelligence(app, get_session, operator):
                 yield sse('delta', {'text':inventory_count_answer(count_status, context['evidence'])})
                 yield sse('done', {'status':'ok'})
                 return
+            read_events = await data_events(session, data, request, actor)
+            if read_events:
+                for event in read_events:
+                    yield event
+                if any('event: done' in event for event in read_events):
+                    return
             try:
                 token = os.getenv('NETOPS_INTERNAL_TOKEN','')
                 if not token:

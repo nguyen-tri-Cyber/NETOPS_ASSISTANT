@@ -12,6 +12,9 @@ from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 from mcp.types import CallToolResult, TextContent
 from shared.contracts import ToolResult
+from shared.tool_errors import ERRORS, DNS_REASONS, error_data
+from shared.timestamps import utc_iso
+from datetime import datetime, timezone
 
 from services.mcp_tools.config import Settings
 from services.mcp_tools.security import configure_audit_logger
@@ -27,10 +30,20 @@ async def _contract_result(name: str, operation: Awaitable[dict[str, Any]]) -> C
         elif name == "check_port":
             data["open"] = data["status"] == "open"
         failed = name == "ping_host" and data.get("returncode") == -1
+        if failed:
+            data.update(error_data('ICMP_TIMEOUT'))
         result = ToolResult(name=name, ok=not failed, simulated=False, data=data,
                             error="Ping quá thời gian chờ." if failed else None)
     except ValueError as exc:
-        result = ToolResult(name=name, ok=False, simulated=False, error=str(exc))
+        code = getattr(exc, 'code', 'INVALID_ARGUMENTS')
+        result = ToolResult(name=name, ok=False, simulated=False,
+                            data=error_data(code), error=ERRORS.get(code, ERRORS['TOOL_FAILED'])[1])
+        if getattr(exc, 'dns_reason', None) in DNS_REASONS:
+            result.data['dns_reason'] = exc.dns_reason
+    except OSError:
+        result = ToolResult(name=name, ok=False, simulated=False,
+                            data=error_data('TOOL_EXECUTION_FAILED'), error=ERRORS['TOOL_EXECUTION_FAILED'][1])
+    result.data.update(measured_at=utc_iso(datetime.now(timezone.utc)), source='mcp_tools')
     payload = result.model_dump()
     return CallToolResult(
         content=[TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))],

@@ -24,6 +24,7 @@ import {
   loadMonitoringWorkspace,
   monitoringWorkspace,
   runDiagnostic,
+  updateDiagnosticDraft,
 } from "./monitoring-workspace.js";
 import { createUserDialog } from "./user-management.js";
 import {
@@ -34,6 +35,7 @@ import {
   stopAI,
   invalidateRequests,
   clearConversation,
+  reconcileEvidenceContext,
 } from "./data.js";
 
 const $ = (id) => document.getElementById(id);
@@ -164,6 +166,8 @@ function render() {
     bottom: oldTranscript.scrollHeight - oldTranscript.scrollTop - oldTranscript.clientHeight < 80} : null;
   const active = document.activeElement;
   const activeId = $("view").contains(active) ? active.id : null;
+  const selection = activeId && typeof active.selectionStart === "number"
+    ? [active.selectionStart, active.selectionEnd] : null;
   $("login-screen").hidden = s.connected;
   $("app-shell").hidden = !s.connected;
   const page = pages[s.page];
@@ -200,7 +204,7 @@ function render() {
     s.mode === "lab" ? "Môi trường Lab" : "Vận hành thực tế";
   $("connect-button").textContent = "Đăng xuất";
   $("updated-at").textContent = s.updated
-    ? "Đồng bộ " + new Date(s.updated).toLocaleTimeString("vi-VN")
+    ? "Đồng bộ " + formatTime(s.updated)
     : "Chưa đồng bộ";
   $("view").setAttribute("aria-busy", String(s.busy && !s.loaded));
 
@@ -226,6 +230,7 @@ function render() {
   const themeSelect = $("theme-select");
   if (themeSelect) themeSelect.value = theme;
   if (activeId) $(activeId)?.focus({ preventScroll: true });
+  if (selection) $(activeId)?.setSelectionRange?.(...selection);
   const transcript = $("chat-transcript");
   if (transcript) transcript.scrollTop = !chatScroll || chatScroll.bottom ? transcript.scrollHeight : chatScroll.top;
   const composer = $("chat-question");
@@ -300,6 +305,7 @@ async function refresh() {
     s.notifications = notifications;
     s.loaded = true;
     s.updated = new Date().toISOString();
+    reconcileEvidenceContext();
     if (s.selected && !devices.some((d) => String(d.id) === s.selected)) {
       s.selected = "";
       s.checks = [];
@@ -322,6 +328,8 @@ async function refresh() {
         await loadMonitoringWorkspace(render);
     }
     if (s.page === "settings" && canAdmin()) await loadAudit();
+    if (s.page === "ai" && s.evidenceDevice && !s.aiBusy)
+      await loadEvidence(s.evidenceDevice, s.incidentContext, render, { refresh:true });
   } catch (error) {
     if (version !== sessionVersion) return;
     connection(
@@ -383,6 +391,8 @@ function disconnect() {
     diagnostics: [],
     diagnosticBusy: false,
     diagnosticError: "",
+    diagnosticDrafts: {},
+    deviceService: "",
     topology: null,
     telemetry: null,
     observabilityError: "",
@@ -393,6 +403,7 @@ function disconnect() {
     aiTools: [],
     aiUsage: null,
     aiContext: null,
+    aiContextNotice: "",
     role: null,
     mode: null,
     connected: false,
@@ -579,6 +590,7 @@ async function action(name, id) {
       go("incidents");
     } else {
       s.deviceStatus = id === "all" ? "" : id;
+      s.deviceService = "";
       s.query = "";
       go("devices");
     }
@@ -668,8 +680,9 @@ async function action(name, id) {
       `Gửi một phép kiểm tra thực tế tới ${d.name}. Kết quả được lưu vào lịch sử và có thể thay đổi trạng thái sự cố.`,
       "Chạy kiểm tra",
       async () => {
-        await request(`/devices/${d.id}/check`, { method: "POST" });
-        await saved("Đã hoàn thành và lưu phép kiểm tra.");
+        const result = await request(`/devices/${d.id}/check`, { method: "POST" });
+        await saved(result.ok ? "Kiểm tra thành công, đã lưu kết quả." :
+          `Phép kiểm tra không đạt: ${result.detail || result.error_code || "Chưa xác định nguyên nhân"}. Xem lịch sử để biết chi tiết.`);
       },
     );
   if (name === "acknowledge" && canOperate())
@@ -690,6 +703,7 @@ async function action(name, id) {
   if (name === "clear-device-filter") {
     s.query = "";
     s.deviceStatus = "";
+    s.deviceService = "";
     render();
     return;
   }
@@ -754,6 +768,8 @@ document.addEventListener("click", (event) => {
   }
 });
 document.addEventListener("input", (event) => {
+  if (event.target.form?.id === "diagnostic-form" && event.target.name !== "protocol")
+    updateDiagnosticDraft(event.target);
   if (event.target.id === "chat-question") {
     event.target.style.height = "auto";
     event.target.style.height = Math.min(event.target.scrollHeight, 160) + "px";
@@ -780,11 +796,19 @@ document.addEventListener("submit", (event) => {
 });
 document.addEventListener("change", async (event) => {
   const value = event.target.value;
+  if (event.target.form?.id === "diagnostic-form") {
+    updateDiagnosticDraft(event.target);
+    if (event.target.name === "protocol") render();
+  }
   if (event.target.id === "overview-device") {
     await loadOverviewChecks(value, render);
   }
   if (event.target.id === "device-status") {
     s.deviceStatus = value;
+    render();
+  }
+  if (event.target.id === "device-service") {
+    s.deviceService = value;
     render();
   }
   if (event.target.id === "incident-status") {

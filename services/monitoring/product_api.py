@@ -13,6 +13,7 @@ from sqlalchemy import select
 from services.monitoring.models import Device, Metric, CheckResult, DiagnosticResult, AuditLog
 from services.monitoring.probe import probe
 from services.monitoring.schemas import DeviceInput
+from shared.timestamps import utc_iso
 
 
 class DiagnosticInput(BaseModel):
@@ -23,7 +24,9 @@ class DiagnosticInput(BaseModel):
 
 
 def diagnostic_json(row):
-    return {key:getattr(row,key) for key in ('id','device_id','measured_at','actor','protocol','source','result')}
+    data = {key:getattr(row,key) for key in ('id','device_id','measured_at','actor','protocol','source','result')}
+    data['measured_at'] = utc_iso(row.measured_at)
+    return data
 
 
 def install_product_api(app, get_session, viewer, operator):
@@ -39,15 +42,15 @@ def install_product_api(app, get_session, viewer, operator):
         port = data.port if data.port is not None else device.port if kind == device.service_type else None
         path = data.path if data.path is not None else device.path if kind == device.service_type else '/'
         try:
-            target = DeviceInput(name=device.name, host=device.host, service_type=kind, port=port, path=path,
+            target = DeviceInput(name=device.name, host=device.host, service_type=kind, target_scope=device.target_scope, port=port, path=path,
                                  timeout_seconds=device.timeout_seconds, authorized=True, enabled=True)
         except ValueError:
-            raise HTTPException(422, 'Cổng hoặc đường dẫn không phù hợp với công cụ đã chọn.')
+            raise HTTPException(422, 'Giao thức, phạm vi, cổng hoặc đường dẫn không phù hợp với công cụ đã chọn.')
         measured = await probe(SimpleNamespace(**target.model_dump()))
-        if measured.error_code == 'TARGET_REJECTED':
+        if measured.error_code == 'TARGET_REJECTED' and device.target_scope == 'network':
             raise HTTPException(403, 'Target outside allowed networks')
         result = asdict(measured)
-        result['cert_expires_at'] = measured.cert_expires_at.isoformat() if measured.cert_expires_at else None
+        result['cert_expires_at'] = utc_iso(measured.cert_expires_at)
         principal = getattr(request.state, 'principal', None)
         row = DiagnosticResult(device_id=device.id, actor=principal.username if principal else actor,
                                protocol=kind, source='monitoring.probe', result=result)
@@ -77,7 +80,7 @@ def install_product_api(app, get_session, viewer, operator):
         return {'source':'postgresql.devices+check_results', 'kind':'service_inventory',
                 'nodes':[{'id':d.id, 'name':d.name, 'host':d.host, 'service_type':d.service_type,
                           'status':d.status, 'authorized':d.authorized, 'enabled':d.enabled,
-                          'last_measured_at':latest.get(d.id), 'source':'devices'} for d in devices],
+                          'last_measured_at':utc_iso(latest.get(d.id)), 'source':'devices'} for d in devices],
                 'links':[], 'physical_discovery_available':False,
                 'notice':'Chưa có nguồn LLDP/CDP/SNMP xác minh liên kết vật lý. Chỉ hiển thị thiết bị và đích dịch vụ đã khai báo, không suy diễn đường truyền.'}
 
@@ -92,7 +95,7 @@ def install_product_api(app, get_session, viewer, operator):
             query = query.where(Metric.device_id==device_id)
         rows = session.scalars(query.order_by(Metric.id.desc()).limit(limit)).all()
         return {'source':'postgresql.metrics', 'limit':limit, 'next_before_id': rows[-1].id if len(rows) == limit else None,
-                'metrics':[{'id':m.id,'device_id':m.device_id,'measured_at':m.measured_at,
+                'metrics':[{'id':m.id,'device_id':m.device_id,'measured_at':utc_iso(m.measured_at),
                             'name':m.name,'value':m.value,'unit':m.unit} for m in rows],
                 'available_metrics':sorted({m.name for m in rows}),
                 'notice':'Chỉ số đo đã lưu; chưa có nguồn CPU, bộ nhớ, băng thông hoặc packet loss định lượng.'}

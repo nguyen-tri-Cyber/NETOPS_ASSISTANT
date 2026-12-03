@@ -32,13 +32,62 @@ export function clearConversation(render = () => {}) {
   document.getElementById("chat-question")?.focus();
 }
 
+const contextKey = () => `${s.evidenceDevice || ""}:${s.incidentContext?.id || ""}`;
+
+function resetEvidenceContext(notice, keepDevice = false, invalidate = true) {
+  if (invalidate) {
+    evidenceVersion++;
+    conversationVersion++;
+    stopAI();
+    s.aiBusy = false;
+  }
+  if (!keepDevice) {
+    s.evidenceDevice = "";
+    s.evidence = null;
+  }
+  Object.assign(s, { incidentContext:null, evidenceError:"", evidenceLoading:false,
+    aiContext:null, aiTools:[], aiUsage:null, answer:"", aiContextNotice:notice });
+  return true;
+}
+
+export function reconcileEvidenceContext() {
+  if (!s.loaded) return false;
+  if (!s.evidenceDevice) {
+    if (s.incidentContext || s.evidence)
+      return resetEvidenceContext("Đã bỏ ngữ cảnh cũ và chuyển về tổng quan tất cả thiết bị.");
+    return false;
+  }
+  const device = s.devices.find(d => String(d.id) === String(s.evidenceDevice));
+  if (!device || device.enabled === false || device.authorized === false)
+    return resetEvidenceContext("Thiết bị đang chọn không còn khả dụng. Đã chuyển về tổng quan tất cả thiết bị.");
+  if (s.incidentContext) {
+    if (String(s.incidentContext.device_id) !== String(device.id))
+      return resetEvidenceContext("Đã bỏ ngữ cảnh sự cố không khớp với thiết bị đang chọn.", true);
+    // The incident list is paginated; absence here alone does not prove deletion.
+    const incident = s.incidents.find(i => i.id === s.incidentContext.id);
+    if (incident) s.incidentContext = incident;
+  }
+  return false;
+}
+
+function historyContent(message) {
+  const reads = (message.tools || []).filter(t => t.name === "query_data" && t.ok)
+    .map(t => ({resource:t.data.resource, query:t.data.query, next_before_id:t.data.next_before_id}));
+  if (!reads.length) return message.content.slice(0, 4000);
+  let metadata = JSON.stringify(reads);
+  if (metadata.length > 3000) metadata = JSON.stringify(reads.slice(-1));
+  const suffix = `\nNgữ cảnh tra cứu (bộ lọc và con trỏ): ${metadata}`;
+  return message.content.slice(0, Math.max(0, 4000 - suffix.length)) + suffix;
+}
+
 function completedHistory() {
   const history = [];
   for (let i = 0; i + 1 < s.aiMessages.length; i += 2) {
     const user = s.aiMessages[i], assistant = s.aiMessages[i + 1];
-    if (user.role === "user" && assistant.role === "assistant" && assistant.status === "done" && assistant.content) {
+    if (user.role === "user" && assistant.role === "assistant" && assistant.status === "done" && assistant.content
+        && user.contextKey === contextKey() && assistant.contextKey === contextKey()) {
       history.push({role: "user", content: user.content.slice(0, 4000)},
-        {role: "assistant", content: assistant.content.slice(0, 4000)});
+        {role: "assistant", content: historyContent(assistant)});
     }
   }
   return history.slice(-8);
@@ -99,23 +148,27 @@ export async function loadHistory(render) {
   }
 }
 
-export async function loadEvidence(id, incident, render) {
-  if (String(id || "") !== String(s.evidenceDevice || "") || incident?.id !== s.incidentContext?.id)
+export async function loadEvidence(id, incident, render, { refresh = false } = {}) {
+  if (refresh && s.aiBusy) return;
+  if (!refresh && (String(id || "") !== String(s.evidenceDevice || "") || incident?.id !== s.incidentContext?.id))
     clearConversation();
-  stopAI();
+  if (!refresh) stopAI();
   const version = ++evidenceVersion,
     token = s.token;
   s.evidenceDevice = String(id || "");
-  s.incidentContext = incident;
-  s.evidence = null;
-  s.answer = "";
-  s.aiTools = [];
-  s.aiUsage = null;
-  s.aiContext = null;
-  s.aiStatus = "";
-  s.aiBusy = false;
+  s.incidentContext = id ? incident || null : null;
+  if (!refresh) {
+    s.evidence = null;
+    s.answer = "";
+    s.aiTools = [];
+    s.aiUsage = null;
+    s.aiContext = null;
+    s.aiStatus = "";
+    s.aiBusy = false;
+    s.aiContextNotice = "";
+  }
   s.evidenceError = "";
-  s.evidenceLoading = !!id;
+  s.evidenceLoading = !!id && !s.evidence;
   render();
   if (!id) return;
   try {
@@ -128,8 +181,11 @@ export async function loadEvidence(id, incident, render) {
       throw Error("Backend trả về bằng chứng không hợp lệ. Hãy thử tải lại.");
     if (version === evidenceVersion && token === s.token) s.evidence = data;
   } catch (error) {
-    if (version === evidenceVersion && token === s.token)
-      s.evidenceError = error.message;
+    if (version === evidenceVersion && token === s.token) {
+      if ([403, 404].includes(error.status))
+        resetEvidenceContext("Thiết bị đang chọn không còn khả dụng. Đã chuyển về tổng quan tất cả thiết bị.", false, false);
+      else s.evidenceError = error.message;
+    }
   } finally {
     if (version === evidenceVersion && token === s.token) {
       s.evidenceLoading = false;
@@ -144,7 +200,9 @@ export async function diagnose(render, question = null) {
     ? "Phân tích tình trạng hiện tại, các sự cố và bằng chứng đo. Nêu nguyên nhân còn cần kiểm chứng."
     : question.trim();
   if (!submitted) return;
+  reconcileEvidenceContext();
   const messages = completedHistory();
+  const scope = contextKey();
   stopAI();
   const controller = new AbortController();
   aiController = controller;
@@ -160,8 +218,8 @@ export async function diagnose(render, question = null) {
   s.aiContext = null;
   s.aiStatus = "Đang đọc dữ liệu và phân tích yêu cầu…";
   s.aiQuestion = "";
-  const assistant = {role: "assistant", content: "", status: "pending", tools: [], usage: null, notice: ""};
-  s.aiMessages.push({role: "user", content: submitted, status: "done"}, assistant);
+  const assistant = {role: "assistant", content: "", status: "pending", tools: [], usage: null, notice: "", contextKey:scope};
+  s.aiMessages.push({role: "user", content: submitted, status: "done", contextKey:scope}, assistant);
   s.aiMessages = s.aiMessages.slice(-40);
   render();
   syncConversation(true);
@@ -229,7 +287,7 @@ export async function diagnose(render, question = null) {
       assistant.tools = s.aiTools;
       assistant.usage = s.aiUsage;
       assistant.status = failed ? "error" : done ? "done" : s.answer ? "streaming" : "pending";
-      assistant.notice = failed || event === "notice" ? s.aiStatus : "";
+      if (failed || event === "notice") assistant.notice = s.aiStatus;
       syncConversation();
     });
     while (true) {
@@ -242,6 +300,8 @@ export async function diagnose(render, question = null) {
       s.aiStatus =
         "Luồng AI bị gián đoạn. Phân tích nhận được chưa đầy đủ; bằng chứng đo vẫn có sẵn.";
   } catch (error) {
+    if (current() && ["AI_INCIDENT_NOT_FOUND", "AI_DEVICE_UNAVAILABLE"].includes(error.code))
+      resetEvidenceContext(error.message, error.code === "AI_INCIDENT_NOT_FOUND", false);
     if (current())
       s.aiStatus = controller.signal.aborted
         ? controller.signal.reason === "timeout"

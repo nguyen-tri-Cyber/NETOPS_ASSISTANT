@@ -62,17 +62,18 @@ export function deviceDialog(device, saved) {
   const d = device || {
     name: "",
     host: "",
-    service_type: "tcp",
-    port: "",
+    service_type: "https",
+    target_scope: "public_web",
+    port: 443,
     path: "/",
     interval_seconds: 60,
-    timeout_seconds: 3,
+    timeout_seconds: 10,
     enabled: true,
     authorized: false,
   };
   openDialog(
     device ? "Sửa thiết bị" : "Thêm thiết bị",
-    `<p>Khai báo đích được phép giám sát. Backend kiểm tra dải mạng trước khi gửi phép đo.</p><form id="device-form"><div class="form-grid"><label>Tên thiết bị<input name="name" value="${e(d.name)}" required maxlength="120" pattern="[A-Za-z0-9][A-Za-z0-9 _.\\-]*"><span class="form-help">Chữ Latin không dấu, số, khoảng trắng, dấu . _ -</span></label><label>Địa chỉ IP / hostname<input name="host" value="${e(d.host)}" required maxlength="253" placeholder="Địa chỉ thiết bị được phép"></label><label>Dịch vụ<select name="service_type">${[
+    `<p>Website công khai được quản lý ngay tại đây. Chọn mạng nội bộ nếu cần giám sát hạ tầng riêng.</p><form id="device-form"><div class="form-grid"><label>Tên thiết bị<input name="name" value="${e(d.name)}" required maxlength="120" pattern="[A-Za-z0-9][A-Za-z0-9 _.\\-]*"><span class="form-help">Chữ Latin không dấu, số, khoảng trắng, dấu . _ -</span></label><label>Địa chỉ IP / hostname<input name="host" value="${e(d.host)}" required maxlength="253" placeholder="portal.ut.edu.vn"><span class="form-help">Nhập hostname, không gồm https:// hoặc đường dẫn.</span></label><label class="full">Phạm vi giám sát<select name="target_scope"><option value="public_web" ${d.target_scope === "public_web" ? "selected" : ""}>Website công khai trên Internet</option><option value="network" ${(d.target_scope || "network") === "network" ? "selected" : ""}>Mạng nội bộ đã được cấu hình</option></select><span class="form-help">Website công khai: lưu là có hiệu lực, chỉ kết nối IP Internet. Mạng nội bộ: dùng phạm vi mạng quản trị đã cấp.</span></label><label>Dịch vụ<select name="service_type">${[
       ["tcp", "TCP · Kiểm tra cổng"],
       ["icmp", "ICMP · Kiểm tra khả dụng"],
       ["dns", "DNS · Phân giải tên"],
@@ -94,8 +95,20 @@ export function deviceDialog(device, saved) {
       form.elements.service_type.value,
     );
   };
+  const syncScope = () => {
+    const isPublic = form.elements.target_scope.value === "public_web";
+    for (const option of form.elements.service_type.options) {
+      option.disabled = isPublic && !["http", "https", "tls"].includes(option.value);
+    }
+    if (form.elements.service_type.selectedOptions[0]?.disabled) {
+      form.elements.service_type.value = "https";
+      form.elements.port.value = 443;
+    }
+    syncPort();
+  };
+  form.elements.target_scope.onchange = syncScope;
   form.elements.service_type.onchange = syncPort;
-  syncPort();
+  syncScope();
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (!canAdmin()) return;

@@ -31,6 +31,8 @@ async def execute_real_mcp_tool(client, call_id, tool_call):
                         return result
     except TimeoutError as exc:
         raise MCPExecutionError("TOOL_TIMEOUT", "MCP quá thời gian chờ.") from exc
+    except MCPExecutionError:
+        raise
     except Exception as exc:
         # SDK task groups wrap failures; don't expose transport internals or credentials.
         raise MCPExecutionError("MCP_CONNECTION_ERROR", "Không đọc được kết quả MCP thật.") from exc

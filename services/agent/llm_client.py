@@ -4,7 +4,7 @@ import os
 from typing import AsyncGenerator, Dict, Any, List
 import httpx
 from fastapi import Request
-from shared.contracts import PlanRequest, PlanResponse, AnswerRequest, ToolResult
+from shared.contracts import PlanRequest, PlanResponse, AnswerRequest, ToolResult, MAX_LIVE_DIAGNOSTICS
 
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
 LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT_SECONDS", "60.0"))
@@ -22,7 +22,7 @@ async def request_plan(
     client: httpx.AsyncClient, question: str, allowed_tools: List[str]
 ) -> PlanResponse:
     """Gọi /v1/plan để lấy kế hoạch gọi công cụ từ LLM."""
-    payload = PlanRequest(question=question, allowed_tools=allowed_tools).model_dump()
+    payload = PlanRequest(question=question, allowed_tools=allowed_tools, max_calls=MAX_LIVE_DIAGNOSTICS).model_dump()
     try:
         response = await client.post(
             f"{LLM_BASE_URL}/v1/plan",

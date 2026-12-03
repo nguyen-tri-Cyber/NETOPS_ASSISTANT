@@ -1,5 +1,5 @@
 import { state as s, canOperate } from "./state.js";
-import { escapeHTML as e, number, renderMarkdown } from "./core.mjs";
+import { escapeHTML as e, number, renderMarkdown, formatTime } from "./core.mjs";
 
 const names = {
   ping_host: "Ping / ICMP",
@@ -8,6 +8,8 @@ const names = {
   read_log: "Đọc nhật ký đã cấp phép",
   monitoring_evidence: "Bằng chứng PostgreSQL",
   get_metrics: "Telemetry qua Monitoring MCP",
+  evidence_references: "Tham chiếu bằng chứng đã kiểm tra",
+  query_data: "Tra cứu dữ liệu hệ thống",
 };
 const fields = {
   reachable: "Có phản hồi",
@@ -20,6 +22,13 @@ const fields = {
   address_count: "Số địa chỉ",
   line_count: "Số dòng",
   resolved_ip: "IP đã phân giải",
+  error_code: "Mã lỗi",
+  error_kind: "Loại lỗi",
+  measured_at: "Thời điểm đo",
+  dns_reason: "Chi tiết bộ phân giải DNS",
+  observed_at: "Thời điểm đọc",
+  total: "Tổng bản ghi khớp",
+  next_before_id: "Con trỏ trang tiếp",
 };
 export function toolCards(tools = s.aiTools) {
   return tools
@@ -33,13 +42,21 @@ export function toolCards(tools = s.aiTools) {
           ? `${t.data?.monitored_total ?? t.data?.devices?.length ?? 0} thiết bị đang giám sát · ${t.data?.inventory_total ?? t.data?.devices?.length ?? 0} đã khai báo · ${t.data?.open_incidents ?? "—"} sự cố đang mở${t.data?.scope === "device" ? " · Chi tiết thiết bị đã chọn" : ""}`
           : t.name === "get_metrics"
             ? `${t.data?.metrics?.length ?? 0} mẫu đã đo`
-            : t.error || "";
+            : t.name === "evidence_references"
+              ? `${Object.keys(t.data?.observations || {}).length} nhận xét từ dữ liệu thực tế`
+              : t.name === "query_data" && t.ok
+                ? `${t.data?.resource || ""} · ${t.data?.records?.length ?? 0}/${t.data?.total ?? 0} bản ghi · ${t.data?.next_before_id ? "Còn trang tiếp" : t.data?.groups_truncated ? "Danh sách nhóm đã rút gọn" : "Đã đọc"}`
+                : t.error || "";
       const status = t.running
         ? '<span class="status-badge">Đang thực thi</span>'
         : t.incomplete
           ? '<span class="status-badge unknown">Chưa nhận đủ kết quả</span>'
-          : `<span class="status-badge ${t.ok ? "online" : "offline"}">${t.ok ? "Đã thực thi" : "Thực thi thất bại"}</span>`;
-      return `<article class="tool-card"><strong>${e(names[t.name] || t.name)}</strong> ${status}<p>Nguồn: ${e(t.source || "agent")} · ${e(summary)}</p>${entries.length ? `<dl>${entries.map(([k, v]) => `<dt>${e(fields[k])}</dt><dd>${e(typeof v === "boolean" ? (v ? "Có" : "Không") : v)}</dd>`).join("")}</dl>` : ""}</article>`;
+          : `<span class="status-badge ${t.ok ? "online" : "offline"}">${t.ok ? "Đã thực thi" : ({ measurement: "Phép đo không đạt", policy: "Bị chặn phạm vi", execution: "Không thực thi được", validation: "Tham số không hợp lệ" }[t.data?.error_kind] || "Thực thi thất bại")}</span>`;
+      const references = t.name === "query_data" && t.ok
+        ? `<details><summary>Bộ lọc và dữ liệu đã đọc (JSON)</summary><pre>${e(JSON.stringify(t.data, null, 2))}</pre></details>`
+        : t.name === "evidence_references"
+        ? Object.entries(t.data?.observations || {}).map(([ref, text]) => `<p><span class="mono">[${e(ref)}]</span> ${e(text)}</p>`).join("") : "";
+      return `<article class="tool-card"><strong>${e(names[t.name] || t.name)}</strong> ${status}<p>Nguồn: ${e(t.source || "agent")} · ${e(summary)}</p>${entries.length ? `<dl>${entries.map(([k, v]) => `<dt>${e(fields[k])}</dt><dd>${e(["measured_at", "observed_at"].includes(k) ? formatTime(v) : typeof v === "boolean" ? (v ? "Có" : "Không") : v)}</dd>`).join("")}</dl>` : ""}${references}</article>`;
     })
     .join("");
 }
@@ -76,7 +93,7 @@ export function conversationView() {
     const waiting = ["pending", "streaming"].includes(message.status);
     const content = message.content ? renderMarkdown(message.content) : waiting ? '<span class="chat-thinking" role="status">Đang trả lời<span aria-hidden="true">…</span></span>' : "";
     const tools = message.tools || [];
-    return `<article class="chat-message chat-message-assistant" aria-label="Phản hồi của trợ lý"><span class="chat-avatar" aria-hidden="true">N</span><div class="chat-reply"><div class="chat-message-heading">${message.source === "monitoring.inventory" ? "Dữ liệu giám sát · PostgreSQL" : "NetOps Assistant"}</div><div class="chat-message-content">${content}</div>${message.notice ? `<p class="chat-message-notice ${message.status === "error" ? "chat-error" : ""}" role="status">${e(message.notice)}</p>` : ""}${tools.length ? `<details class="chat-evidence"><summary>Bằng chứng và công cụ · ${tools.length}</summary><div class="chat-tools">${toolCards(tools)}</div></details>` : ""}${message.usage ? `<div class="chat-message-usage">${usageView(message.usage)}</div>` : ""}</div></article>`;
+    return `<article class="chat-message chat-message-assistant" aria-label="Phản hồi của trợ lý"><span class="chat-avatar" aria-hidden="true">N</span><div class="chat-reply"><div class="chat-message-heading">${["monitoring.inventory", "monitoring.data"].includes(message.source) ? "Dữ liệu giám sát · PostgreSQL" : "NetOps Assistant"}</div><div class="chat-message-content">${content}</div>${message.notice ? `<p class="chat-message-notice ${message.status === "error" ? "chat-error" : ""}" role="status">${e(message.notice)}</p>` : ""}${tools.length ? `<details class="chat-evidence"><summary>Bằng chứng và công cụ · ${tools.length}</summary><div class="chat-tools">${toolCards(tools)}</div></details>` : ""}${message.usage ? `<div class="chat-message-usage">${usageView(message.usage)}</div>` : ""}</div></article>`;
   }).join("");
 }
 
@@ -99,5 +116,5 @@ export function chatView() {
         )
         .join(" ")
     : '<span class="muted">Đang kiểm tra dịch vụ AI…</span>';
-  return `<section class="panel chat-panel" aria-label="Hội thoại với trợ lý"><header class="chat-heading"><div><h2>Trợ lý NetOps</h2><p id="chat-model-label">${e(modelLabel())}</p></div><button class="button small" type="button" data-action="new-chat" aria-label="Bắt đầu cuộc trò chuyện mới">＋ Cuộc trò chuyện mới</button></header><div id="chat-transcript" class="chat-transcript" role="log" aria-label="Lịch sử hội thoại" aria-live="polite" aria-relevant="additions text" tabindex="0">${conversationView()}</div>${canOperate() ? `<form id="chat-form" class="chat-composer"><label class="sr-only" for="chat-question">Tin nhắn cho trợ lý</label><div class="chat-input-box"><textarea id="chat-question" name="question" rows="2" required maxlength="1200" placeholder="Nhắn cho trợ lý NetOps…" aria-describedby="chat-input-help">${e(s.aiQuestion)}</textarea><div class="chat-input-actions"><span class="chat-input-hint">${s.aiBusy ? "Bạn có thể soạn câu tiếp theo" : "Enter để gửi · Shift + Enter xuống dòng"}</span>${s.aiBusy ? '<button class="button" type="button" data-action="cancel-ai" aria-label="Dừng câu trả lời">■ Dừng</button>' : '<button class="button primary chat-send" type="submit" aria-label="Gửi tin nhắn">↑ Gửi</button>'}</div></div><p id="chat-input-help" class="form-help">Chọn thiết bị để chẩn đoán trực tiếp. Câu hỏi thống kê dùng dữ liệu toàn hệ thống. AI có thể sai; hãy đối chiếu bằng chứng.</p></form>` : '<div class="panel-body notice info">Operator và Admin có quyền gửi tin nhắn. Viewer chỉ đọc bằng chứng.</div>'}<details class="chat-service-details"><summary>Kết nối dịch vụ</summary><div class="chat-services">${services}</div></details></section>`;
+  return `<section class="panel chat-panel" aria-label="Hội thoại với trợ lý"><header class="chat-heading"><div><h2>Trợ lý NetOps</h2><p id="chat-model-label">${e(modelLabel())}</p></div><button class="button small" type="button" data-action="new-chat" aria-label="Bắt đầu cuộc trò chuyện mới">＋ Cuộc trò chuyện mới</button></header><div id="chat-transcript" class="chat-transcript" role="log" aria-label="Lịch sử hội thoại" aria-live="polite" aria-relevant="additions text" tabindex="0">${conversationView()}</div>${canOperate() ? `<form id="chat-form" class="chat-composer"><label class="sr-only" for="chat-question">Tin nhắn cho trợ lý</label><div class="chat-input-box"><textarea id="chat-question" name="question" rows="2" required maxlength="1200" placeholder="Nhắn cho trợ lý NetOps…" aria-describedby="chat-input-help">${e(s.aiQuestion)}</textarea><div class="chat-input-actions"><span class="chat-input-hint">${s.aiBusy ? "Bạn có thể soạn câu tiếp theo" : "Enter để gửi · Shift + Enter xuống dòng"}</span>${s.aiBusy ? '<button class="button" type="button" data-action="cancel-ai" aria-label="Dừng câu trả lời">■ Dừng</button>' : '<button class="button primary chat-send" type="submit" aria-label="Gửi tin nhắn">↑ Gửi</button>'}</div></div><p id="chat-input-help" class="form-help">Chọn thiết bị để chẩn đoán trực tiếp. Có thể hỏi tên, địa chỉ, cấu hình, lịch sử đo, sự cố và thông báo toàn hệ thống; mỗi trang tối đa 50 bản ghi. AI có thể sai; hãy đối chiếu bằng chứng.</p></form>` : '<div class="panel-body notice info">Operator và Admin có quyền gửi tin nhắn. Viewer chỉ đọc bằng chứng.</div>'}<details class="chat-service-details"><summary>Kết nối dịch vụ</summary><div class="chat-services">${services}</div></details></section>`;
 }

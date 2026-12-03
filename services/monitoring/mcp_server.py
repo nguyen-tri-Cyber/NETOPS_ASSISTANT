@@ -9,6 +9,7 @@ from sqlalchemy import select
 from services.monitoring.db import make_engine, make_session_factory
 from services.monitoring.evidence import device_evidence
 from services.monitoring.models import Device, Metric, Incident, CheckResult
+from shared.timestamps import utc_iso
 
 
 def create_server(sessions=None):
@@ -42,7 +43,7 @@ def create_server(sessions=None):
             authorized_evidence(session, device_id)
             rows = session.scalars(select(Metric).where(Metric.device_id == device_id)
                                    .order_by(Metric.id.desc()).limit(limit)).all()
-            return payload({"device_id": device_id, "metrics": [{"at": x.measured_at.isoformat(), "name": x.name,
+            return payload({"device_id": device_id, "metrics": [{"at": utc_iso(x.measured_at), "name": x.name,
                          "value": x.value, "unit": x.unit} for x in rows]})
 
     @server.tool()

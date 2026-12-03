@@ -25,16 +25,23 @@ from services.mcp_tools.security import (
 
 
 async def _resolve_allowed(host: str, settings: Settings) -> list[ipaddress._BaseAddress]:
+    from shared.tool_errors import DiagnosticError
     cleaned = validate_host_syntax(host)
     try:
         addresses = await asyncio.wait_for(
             asyncio.to_thread(resolve_host_addresses, cleaned), settings.dns_timeout_sec
         )
     except asyncio.TimeoutError as exc:
-        raise ValueError(f"Phân giải DNS cho {cleaned!r} quá thời gian chờ.") from exc
+        raise DiagnosticError('DNS_TIMEOUT') from exc
     except socket.gaierror as exc:
-        raise ValueError(f"Không phân giải được tên miền {cleaned!r}: {exc}") from exc
-    validate_address_scope(addresses, settings.allowed_networks)
+        reason = 'EAI_AGAIN' if exc.errno == socket.EAI_AGAIN else 'EAI_NONAME' if exc.errno == socket.EAI_NONAME else 'EAI_OTHER'
+        raise DiagnosticError('DNS_RESOLUTION_FAILED', dns_reason=reason) from exc
+    except ValueError as exc:
+        raise DiagnosticError('DNS_RESOLUTION_FAILED') from exc
+    try:
+        validate_address_scope(addresses, settings.allowed_networks)
+    except ValueError as exc:
+        raise DiagnosticError('TARGET_REJECTED') from exc
     return addresses
 
 
@@ -115,7 +122,8 @@ async def ping_host_impl(host: str, count: int, settings: Settings) -> dict[str,
         }
     except OSError as exc:
         audit_log("ping_host", {"host": host, "ip": ip}, "error", str(exc))
-        raise ValueError("Không chạy được ping. Hãy kiểm tra lệnh ping của hệ điều hành.") from exc
+        from shared.tool_errors import DiagnosticError
+        raise DiagnosticError('TOOL_EXECUTION_FAILED') from exc
 
 
 async def dns_lookup_impl(name: str, settings: Settings) -> dict[str, Any]:
