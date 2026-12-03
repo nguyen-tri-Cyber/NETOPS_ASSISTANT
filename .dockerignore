@@ -18,6 +18,7 @@ infra/tls_demo/certs
 logs
 node_modules
 backups
+dist
 data
 certs
 .claude
