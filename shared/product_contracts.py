@@ -1,5 +1,6 @@
 """Private Agent contracts; only the application gateway can supply device targets."""
 from pydantic import BaseModel, ConfigDict, Field
+from shared.contracts import ConversationMessage
 
 
 class ProductTarget(BaseModel):
@@ -17,6 +18,7 @@ class ProductAgentRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1600)
     targets: list[ProductTarget] = Field(max_length=5)
     evidence: dict
+    messages: list[ConversationMessage] = Field(default_factory=list, max_length=8)
 
 
 class ProductChatInput(BaseModel):
@@ -24,3 +26,4 @@ class ProductChatInput(BaseModel):
     question: str = Field(min_length=1, max_length=1200)
     device_id: int | None = Field(default=None, ge=1)
     incident_id: int | None = Field(default=None, ge=1)
+    messages: list[ConversationMessage] = Field(default_factory=list, max_length=8)

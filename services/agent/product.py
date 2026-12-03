@@ -140,7 +140,7 @@ async def product_events(data, request):
                 'Chỉ đề xuất bước tiếp theo nếu có ích; không bịa số liệu hoặc nguyên nhân gốc. '
                 'Chỉ dùng danh sách khi người dùng yêu cầu hoặc câu trả lời thật sự cần nhiều bước. '
                 'Câu hỏi của người dùng: '+data.question)
-            async for chunk in stream_answer(client, question[:2000], results, request):
+            async for chunk in stream_answer(client, question[:2000], results, request, messages=data.messages):
                 yield sse(chunk['event'], chunk['data'])
             yield sse('done', {'status':'ok'})
     except (LLMGatewayError, ToolValidationError, MCPExecutionError) as exc:

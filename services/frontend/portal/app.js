@@ -33,6 +33,7 @@ import {
   diagnose,
   stopAI,
   invalidateRequests,
+  clearConversation,
 } from "./data.js";
 
 const $ = (id) => document.getElementById(id);
@@ -158,6 +159,9 @@ function renderDrawer() {
 }
 
 function render() {
+  const oldTranscript = $("chat-transcript");
+  const chatScroll = oldTranscript ? {top: oldTranscript.scrollTop,
+    bottom: oldTranscript.scrollHeight - oldTranscript.scrollTop - oldTranscript.clientHeight < 80} : null;
   const active = document.activeElement;
   const activeId = $("view").contains(active) ? active.id : null;
   $("login-screen").hidden = s.connected;
@@ -222,6 +226,10 @@ function render() {
   const themeSelect = $("theme-select");
   if (themeSelect) themeSelect.value = theme;
   if (activeId) $(activeId)?.focus({ preventScroll: true });
+  const transcript = $("chat-transcript");
+  if (transcript) transcript.scrollTop = !chatScroll || chatScroll.bottom ? transcript.scrollHeight : chatScroll.top;
+  const composer = $("chat-question");
+  if (composer) composer.style.height = Math.min(composer.scrollHeight, 160) + "px";
   syncMenu();
 }
 
@@ -381,6 +389,7 @@ function disconnect() {
     services: null,
     users: [],
     aiQuestion: "",
+    aiMessages: [],
     aiTools: [],
     aiUsage: null,
     aiContext: null,
@@ -510,6 +519,7 @@ function go(page) {
 }
 
 async function action(name, id) {
+  if (name === "new-chat") return clearConversation(render);
   if (name === "older-history" && s.selected) {
     const version = sessionVersion, selected = s.selected;
     const beforeCheck = s.checks.at(-1)?.id, beforeMetric = s.metrics.at(-1)?.id;
@@ -744,6 +754,10 @@ document.addEventListener("click", (event) => {
   }
 });
 document.addEventListener("input", (event) => {
+  if (event.target.id === "chat-question") {
+    event.target.style.height = "auto";
+    event.target.style.height = Math.min(event.target.scrollHeight, 160) + "px";
+  }
   if (event.target.id === "chat-question") s.aiQuestion = event.target.value;
   if (event.target.id === "device-query") {
     const start = event.target.selectionStart;
@@ -814,6 +828,11 @@ $("menu-toggle").onclick = () => {
 };
 window.addEventListener("resize", syncMenu);
 document.addEventListener("keydown", (event) => {
+  if (event.target.id === "chat-question" && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (!s.aiBusy && canOperate()) event.target.form.requestSubmit();
+    return;
+  }
   if (event.key === "Escape" && s.drawer && !$("dialog").open) {
     s.drawer = null;
     render();

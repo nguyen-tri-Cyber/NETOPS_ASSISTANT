@@ -97,9 +97,12 @@ def context_for(session, data):
     targets = [{'device_id':d.id,'alias':f'device-{d.id}','host':d.host,'port':d.port,
                 'service_type':d.service_type,'log_source':sources.get(str(d.id))} for d in devices[:1] if device_id]
     question = data.question
+    messages = [message.model_dump() for message in data.messages]
     for d in sorted(devices, key=lambda d:len(d.host), reverse=True):
         question = question.replace(d.host, f'device-{d.id}').replace(d.name,f'device-{d.id}')
-    return {'question':question, 'targets':targets, 'evidence':evidence}
+        for message in messages:
+            message['content'] = message['content'].replace(d.host, f'device-{d.id}').replace(d.name, f'device-{d.id}')
+    return {'question':question, 'targets':targets, 'evidence':evidence, 'messages':messages}
 
 
 def install_intelligence(app, get_session, operator):

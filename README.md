@@ -39,6 +39,7 @@ Sau đó chạy cùng lệnh Compose ở trên.
 - [Demo với VMware/VirtualBox](docs/VM_DEMO.md)
 - [Thiết lập Zoho QuickML và OAuth](docs/ZOHO_QUICKML.md)
 - [Dữ liệu và kết quả kiểm chứng vận hành](docs/READINESS.md)
+- [Hội thoại và model Zoho](docs/CHAT.md)
 
 ## Các dịch vụ
 
@@ -67,7 +68,7 @@ Các test dùng database/fixture tạm, không được đóng gói trong image 
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -q
-node --test tests/test_portal_core.cjs tests/test_portal_request.cjs tests/test_portal_chat.cjs
+node --test tests/test_portal_core.cjs tests/test_portal_request.cjs tests/test_portal_chat.cjs tests/test_chat_conversation.cjs
 ```
 
 Các thư mục lab Docker, API/giao diện mock, báo cáo lịch sử và cách chạy demo cũ đã loại bỏ.

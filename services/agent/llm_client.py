@@ -43,9 +43,10 @@ async def stream_answer(
     results: List[ToolResult],
     request: Request,
     real: bool = False,
+    messages=None,
 ) -> AsyncGenerator[Dict[str, Any], None]:
     """Gọi /v1/answer và đọc luồng SSE trả về từng event chuẩn hóa."""
-    payload = AnswerRequest(question=question, results=results).model_dump()
+    payload = AnswerRequest(question=question, results=results, messages=messages or []).model_dump()
     try:
         async with client.stream(
             "POST",

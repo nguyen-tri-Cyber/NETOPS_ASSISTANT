@@ -25,7 +25,9 @@ Sản phẩm đang chạy tại http://localhost:8010 bằng một Compose stack
 - Sau khi người dùng cho phép gửi bằng chứng đo tới Zoho, AI phân tích VM thành công,
   dùng cả PostgreSQL, monitoring MCP và ping qua MCP mạng thật.
 - Công cụ đọc được snapshot nhật ký của VM. Snapshot không phải log hệ điều hành guest.
-- 193 kiểm thử Python và 7 kiểm thử JavaScript đạt. Quét bí mật và kiểm tra whitespace đạt.
+- 198 kiểm thử Python và 10 kiểm thử JavaScript đạt. Quét bí mật và kiểm tra whitespace đạt.
+- [Giao diện hội thoại](CHAT.md) đã được kiểm chứng qua Zoho thật, có lịch sử trong phiên,
+  ngữ cảnh gần nhất và metadata model lấy từ phản hồi nhà cung cấp.
 
 ## Sửa lỗi trong quá trình kiểm chứng
 

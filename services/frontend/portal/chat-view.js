@@ -1,5 +1,5 @@
 import { state as s, canOperate } from "./state.js";
-import { escapeHTML as e, panel, number, renderMarkdown } from "./core.mjs";
+import { escapeHTML as e, number, renderMarkdown } from "./core.mjs";
 
 const names = {
   ping_host: "Ping / ICMP",
@@ -21,8 +21,8 @@ const fields = {
   line_count: "Số dòng",
   resolved_ip: "IP đã phân giải",
 };
-export function toolCards() {
-  return s.aiTools
+export function toolCards(tools = s.aiTools) {
+  return tools
     .map((t) => {
       const entries = Object.entries(t.data || {}).filter(
         ([k, v]) =>
@@ -43,10 +43,11 @@ export function toolCards() {
     })
     .join("");
 }
-export function usageView() {
-  const u = s.aiUsage;
+export function usageView(u = s.aiUsage) {
   if (!u) return "";
-  return [
+  const provider = u.provider === "zoho" ? "Zoho QuickML" : u.provider;
+  const source = provider ? `<span>${e(provider)}${u.model ? ` · ${e(u.model)}` : ""}</span>` : "";
+  return source + [
     ["input_tokens", "Token đầu vào"],
     ["output_tokens", "Token đầu ra"],
     ["cost_usd", "Chi phí (USD)"],
@@ -60,6 +61,35 @@ export function usageView() {
     )
     .join("");
 }
+function modelLabel() {
+  const gateway = s.services?.gateway;
+  if (!gateway) return "Đang kiểm tra mô hình…";
+  if (!gateway.available) return "Chưa kết nối được dịch vụ AI";
+  const provider = gateway.mode === "zoho" ? "Zoho QuickML" : gateway.mode === "gemini" ? "Gemini" : "AI Gateway";
+  return `${provider}${gateway.model || gateway.deployment ? " · " + (gateway.model || gateway.deployment) : ""}`;
+}
+
+export function conversationView() {
+  if (!s.aiMessages.length) return `<div class="chat-empty"><span class="chat-avatar" aria-hidden="true">N</span><h3>Bạn cần kiểm tra điều gì?</h3><p>Hỏi về thiết bị, sự cố hoặc tình trạng hệ thống.<br>Các câu trả lời sẽ được giữ trong cuộc trò chuyện này.</p></div>`;
+  return s.aiMessages.map(message => {
+    if (message.role === "user") return `<article class="chat-message chat-message-user" aria-label="Tin nhắn của bạn"><div class="chat-user-bubble">${e(message.content)}</div></article>`;
+    const waiting = ["pending", "streaming"].includes(message.status);
+    const content = message.content ? renderMarkdown(message.content) : waiting ? '<span class="chat-thinking" role="status">Đang trả lời<span aria-hidden="true">…</span></span>' : "";
+    const tools = message.tools || [];
+    return `<article class="chat-message chat-message-assistant" aria-label="Phản hồi của trợ lý"><span class="chat-avatar" aria-hidden="true">N</span><div class="chat-reply"><div class="chat-message-heading">${message.source === "monitoring.inventory" ? "Dữ liệu giám sát · PostgreSQL" : "NetOps Assistant"}</div><div class="chat-message-content">${content}</div>${message.notice ? `<p class="chat-message-notice ${message.status === "error" ? "chat-error" : ""}" role="status">${e(message.notice)}</p>` : ""}${tools.length ? `<details class="chat-evidence"><summary>Bằng chứng và công cụ · ${tools.length}</summary><div class="chat-tools">${toolCards(tools)}</div></details>` : ""}${message.usage ? `<div class="chat-message-usage">${usageView(message.usage)}</div>` : ""}</div></article>`;
+  }).join("");
+}
+
+export function syncConversation(forceScroll = false) {
+  const log = document.getElementById("chat-transcript");
+  if (!log) return;
+  const nearBottom = forceScroll || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  log.innerHTML = conversationView();
+  if (nearBottom) log.scrollTop = log.scrollHeight;
+  const label = document.getElementById("chat-model-label");
+  if (label) label.textContent = modelLabel();
+}
+
 export function chatView() {
   const services = s.services
     ? Object.entries(s.services)
@@ -69,9 +99,5 @@ export function chatView() {
         )
         .join(" ")
     : '<span class="muted">Đang kiểm tra dịch vụ AI…</span>';
-  return panel(
-    "Trợ lý AI thống nhất",
-    "Agent → AI Gateway → MCP Tools · Câu hỏi thống kê đọc trực tiếp PostgreSQL.",
-    `<div class="chat-services">${services}</div>${canOperate() ? `<form id="chat-form" class="chat-composer"><label for="chat-question">Câu hỏi hoặc yêu cầu chẩn đoán<textarea id="chat-question" name="question" required maxlength="1200" placeholder="Phân tích các sự cố đang mở hoặc kiểm tra thiết bị đã chọn…" ${s.aiBusy ? "disabled" : ""}>${e(s.aiQuestion)}</textarea></label><div class="row-actions"><button class="button primary" type="submit" ${s.aiBusy ? "disabled" : ""}>${s.aiBusy ? "Đang phân tích…" : "Gửi cho Trợ lý AI"}</button>${s.aiBusy ? '<button class="button" type="button" data-action="cancel-ai">Dừng</button>' : ""}</div><p class="form-help">Chọn thiết bị để cho phép Agent chạy công cụ trên đúng đích được cấp phép. Không chọn thiết bị: phân tích tổng quan từ dữ liệu đã lưu.</p></form>` : '<div class="panel-body notice info">Viewer chỉ đọc bằng chứng. Operator và Admin có quyền sử dụng AI Agent.</div>'}<div id="ai-tools" class="chat-tools">${toolCards()}</div><div id="ai-status" class="notice info" role="status" style="margin:12px 14px" ${s.aiStatus ? "" : "hidden"}>${e(s.aiStatus)}</div><div id="ai-answer" class="ai-answer" ${s.answer ? "" : "hidden"}>${renderMarkdown(s.answer)}</div><div id="ai-usage" class="usage-row" ${s.aiUsage ? "" : "hidden"}>${usageView()}</div>`,
-  );
+  return `<section class="panel chat-panel" aria-label="Hội thoại với trợ lý"><header class="chat-heading"><div><h2>Trợ lý NetOps</h2><p id="chat-model-label">${e(modelLabel())}</p></div><button class="button small" type="button" data-action="new-chat" aria-label="Bắt đầu cuộc trò chuyện mới">＋ Cuộc trò chuyện mới</button></header><div id="chat-transcript" class="chat-transcript" role="log" aria-label="Lịch sử hội thoại" aria-live="polite" aria-relevant="additions text" tabindex="0">${conversationView()}</div>${canOperate() ? `<form id="chat-form" class="chat-composer"><label class="sr-only" for="chat-question">Tin nhắn cho trợ lý</label><div class="chat-input-box"><textarea id="chat-question" name="question" rows="2" required maxlength="1200" placeholder="Nhắn cho trợ lý NetOps…" aria-describedby="chat-input-help">${e(s.aiQuestion)}</textarea><div class="chat-input-actions"><span class="chat-input-hint">${s.aiBusy ? "Bạn có thể soạn câu tiếp theo" : "Enter để gửi · Shift + Enter xuống dòng"}</span>${s.aiBusy ? '<button class="button" type="button" data-action="cancel-ai" aria-label="Dừng câu trả lời">■ Dừng</button>' : '<button class="button primary chat-send" type="submit" aria-label="Gửi tin nhắn">↑ Gửi</button>'}</div></div><p id="chat-input-help" class="form-help">Chọn thiết bị để chẩn đoán trực tiếp. Câu hỏi thống kê dùng dữ liệu toàn hệ thống. AI có thể sai; hãy đối chiếu bằng chứng.</p></form>` : '<div class="panel-body notice info">Operator và Admin có quyền gửi tin nhắn. Viewer chỉ đọc bằng chứng.</div>'}<details class="chat-service-details"><summary>Kết nối dịch vụ</summary><div class="chat-services">${services}</div></details></section>`;
 }

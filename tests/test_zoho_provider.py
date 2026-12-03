@@ -58,6 +58,26 @@ def test_answer_uses_screenshot_contract_and_reports_real_usage(zoho, monkeypatc
     assert '"simulated":false' in response.text and '"status":"ok"' in response.text
 
 
+def test_conversation_history_reaches_zoho_and_actual_model_is_reported(zoho, monkeypatch):
+    def respond(request):
+        messages = json.loads(json.loads(request.content)['prompt'].split('Messages: ', 1)[1])
+        assert [message['role'] for message in messages] == ['system', 'user', 'assistant', 'user']
+        assert messages[1]['content'] == 'My reference is alpha.'
+        assert messages[2]['content'] == 'I will remember alpha.'
+        return httpx.Response(200, json=reply(text='alpha'))
+    transport(monkeypatch, respond)
+    response = TestClient(gateway.app).post('/v1/answer', json={
+        'question':'What reference did I give?', 'results':[], 'messages':[
+            {'role':'user','content':'My reference is alpha.'},
+            {'role':'assistant','content':'I will remember alpha.'}]})
+    assert response.status_code == 200
+    assert '"provider":"zoho"' in response.text
+    assert '"model":"crm-di-glm47b_30b_it"' in response.text
+    health = TestClient(gateway.app).get('/health').json()
+    assert health['model'] == 'crm-di-glm47b_30b_it'
+    assert health['deployment'] == 'glm-flash-47'
+
+
 @pytest.mark.parametrize('missing', ['ZOHO_ACCESS_TOKEN', 'ZOHO_ENDPOINT_KEY', 'ZOHO_ENDPOINT_URL', 'ZOHO_ORG_ID'])
 def test_missing_configuration_fails_before_network(zoho, monkeypatch, missing):
     monkeypatch.setenv(missing, '')

@@ -12,6 +12,7 @@ export const state = {
   services: null,
   users: [],
   aiQuestion: "",
+  aiMessages: [],
   aiTools: [],
   aiUsage: null,
   aiContext: null,

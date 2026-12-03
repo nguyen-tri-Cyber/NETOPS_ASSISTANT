@@ -29,9 +29,15 @@ class PlanRequest(StrictModel):
 class PlanResponse(StrictModel):
     calls: list[ToolCall] = Field(max_length=3)
 
+class ConversationMessage(StrictModel):
+    role: Literal['user', 'assistant']
+    content: str = Field(min_length=1, max_length=4000)
+
+
 class AnswerRequest(StrictModel):
     question: str = Field(min_length=1, max_length=2000)
     results: list[ToolResult] = Field(max_length=3)
+    messages: list[ConversationMessage] = Field(default_factory=list, max_length=8)
 
 
 def sse(event: str, data: dict) -> str:

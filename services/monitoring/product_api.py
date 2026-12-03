@@ -106,7 +106,9 @@ def install_product_api(app, get_session, viewer, operator):
             try:
                 result = await client.get(base.rstrip('/')+'/health')
                 result.raise_for_status()
-                return name, {'available':True, 'mode':result.json().get('mode','unknown')}
+                body = result.json()
+                return name, {'available':True, 'mode':body.get('mode','unknown'),
+                              **({key:body.get(key) for key in ('model', 'deployment')} if name == 'gateway' else {})}
             except (httpx.HTTPError, ValueError):
                 return name, {'available':False, 'mode':'unknown'}
         async with httpx.AsyncClient(timeout=2, trust_env=False) as client:
