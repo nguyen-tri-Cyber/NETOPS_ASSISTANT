@@ -16,8 +16,9 @@ Mở **http://localhost:8010**. Tài khoản có trong `.env`:
 Cấu hình hiện tại đã được giữ lại trong `.env`; không cần tạo lại database.
 
 Chỉ có một cấu hình mặc định: `compose.yaml`, project `netops-product`, cổng 8010.
-Không chạy `run_demo.py` hoặc thêm một stack demo. Máy VMware/VirtualBox là mục tiêu
-được giám sát từ sản phẩm này, không phải một bản ứng dụng khác.
+Quản trị viên thêm/sửa website ngay tại **Thiết bị** trên portal, chọn phạm vi
+**Website công khai trên Internet** rồi lưu; không cần sửa `.env` hoặc khởi động lại dịch vụ.
+Các website đang giám sát được lưu trong database. Docker vận hành portal, database và worker.
 
 ```powershell
 docker compose ps
@@ -42,7 +43,8 @@ Sinh từng token bằng `python -c "import secrets; print(secrets.token_urlsafe
 Sau đó chạy cùng lệnh Compose ở trên.
 
 - [Triển khai, HTTPS và backup](docs/DEPLOYMENT.md)
-- [Demo với VMware/VirtualBox](docs/VM_DEMO.md)
+- [Cấu hình ba website đang giám sát](deploy/monitoring-targets.json)
+- [Quản trị website qua giao diện](docs/WEBSITE_MANAGEMENT.md)
 - [Thiết lập Zoho QuickML và OAuth](docs/ZOHO_QUICKML.md)
 - [Dữ liệu và kết quả kiểm chứng vận hành](docs/READINESS.md)
 - [Hội thoại và model Zoho](docs/CHAT.md)
@@ -74,8 +76,13 @@ Các test dùng database/fixture tạm, không được đóng gói trong image 
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -q
-node --test tests/test_portal_core.cjs tests/test_portal_request.cjs tests/test_portal_chat.cjs tests/test_chat_conversation.cjs
+node --test tests/*.cjs
 ```
 
-Các thư mục lab Docker, API/giao diện mock, báo cáo lịch sử và cách chạy demo cũ đã loại bỏ.
-Máy VMware/VirtualBox và Docker thuộc dự án khác không bị tác động.
+Tài liệu demo và báo cáo kiểm thử cũ đã được lưu riêng trong `backups/`.
+Các lần kiểm thử mới dùng thư mục tạm của hệ điều hành; không tạo dữ liệu trong sản phẩm.
+
+Biểu mẫu **Công cụ chẩn đoán** giữ bản nháp riêng cho từng thiết bị và công cụ.
+Đổi tab, đổi thiết bị, đồng bộ định kỳ hoặc chạy chẩn đoán báo lỗi không xóa cổng và
+đường dẫn đang nhập. Bản nháp chỉ nằm trong bộ nhớ của tab trình duyệt, được xóa khi
+tải lại trang hoặc đăng xuất; kết quả chẩn đoán đã lưu vẫn nằm trong database.

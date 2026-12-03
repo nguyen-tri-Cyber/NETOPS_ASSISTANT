@@ -22,6 +22,23 @@ vào Zoho AppSail để thay thế PostgreSQL và worker chạy thường trực
 
 ## HTTPS khi đưa ra Internet
 
+### Giám sát website công khai
+
+Đăng nhập Admin → Thiết bị → Thêm thiết bị. Chọn **Website công khai trên Internet**,
+nhập hostname (không thêm `https://` hoặc đường dẫn), chọn HTTPS, cổng 443, đường dẫn `/`,
+chu kỳ 60 giây và timeout 10 giây. Xác nhận được phép giám sát rồi lưu.
+Thêm, sửa, bật/tắt và xóa website có hiệu lực ngay qua database; không sửa `.env`,
+không khởi động lại container. Xem [quản trị website](WEBSITE_MANAGEMENT.md).
+API và worker phân giải DNS mỗi lần kiểm tra, giữ xác thực chứng chỉ/SNI và chỉ kết nối
+tới IP đã kiểm tra. Domain được phép phải chỉ trả địa chỉ IP public; DNS trả cả địa chỉ
+nội bộ bị từ chối. Không cần cấp toàn bộ dải IP Cloudflare/Vercel khi CDN đổi IP.
+Phạm vi `public_web` áp dụng cho probe HTTP/HTTPS/TLS trong monitoring; công cụ MCP mạng vẫn
+tuân theo `MONITOR_ALLOWED_NETWORKS`. Kiểm tra trang chủ không thay thế kiểm tra API,
+database hay luồng đăng nhập của ứng dụng. HTTP 3xx hiện được ghi nhận là khả dụng;
+probe không theo redirect để tránh kết nối sang đích ngoài phạm vi.
+
+### Cung cấp HTTPS cho portal NetOps
+
 Cần tên miền, chứng chỉ được tin cậy và reverse proxy. Không công khai PostgreSQL, Agent hay MCP.
 Có thể dùng reverse proxy trên host tới `127.0.0.1:8010`, hoặc overlay cùng sản phẩm:
 
@@ -54,9 +71,10 @@ Không xóa database hiện hành để thử restore. Công cụ từ chối đ
 
 ## Đặc điểm vận hành
 
-Đã có cấu hình đích dịch vụ thật trong `deploy/monitoring-targets.json`; máy hiện tại đã được
-bổ sung các mục này qua API có xác thực. Không tự nạp chúng vào database khác hoặc giả lập trạng thái.
-Máy VMware demo và thời gian cảnh báo được mô tả trong [hướng dẫn VM](VM_DEMO.md).
+`deploy/monitoring-targets.json` chứa ba website Internet thật đã được thêm qua API có xác thực.
+Danh sách giám sát hiện chỉ giữ ba website này; các mục nội bộ và VMware không còn được giám sát.
+Mỗi mục website cần `target_scope=public_web` trong cấu hình API khi dùng trên máy mới.
+Không tự nạp chúng vào database khác hoặc giả lập trạng thái.
 
 Để cập nhật các file nhật ký bằng chứng đo thực tế đã cấp quyền cho AI:
 
@@ -74,5 +92,5 @@ chạy lại lệnh để làm mới. Khi thêm thiết bị mới, thêm mappin
 - `monitor-worker` và `monitor-notify` phải chạy liên tục; restart policy `unless-stopped`.
 - Chỉ cung cấp log vận hành được phép trong `data/device-logs/`, map ID qua `NETOPS_DEVICE_LOG_SOURCES`.
 - Telegram chưa cấu hình thì không gửi. Không dùng thông báo thử để kiểm tra triển khai.
-- VM nằm trên laptop chỉ được cloud probe khi có VPN/route phù hợp.
+- Máy chạy NetOps cần luôn bật và có Internet để worker đo các website đúng chu kỳ.
 - Khi đổi secrets/database/AI provider, chạy `docker compose up -d --wait` để cập nhật environment.

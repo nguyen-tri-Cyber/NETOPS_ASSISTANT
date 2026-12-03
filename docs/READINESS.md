@@ -1,48 +1,46 @@
 # Kiểm chứng vận hành — 03/12/2026
 
-Sản phẩm đang chạy tại http://localhost:8010 bằng một Compose stack.
+NetOps chạy tại http://localhost:8010 bằng một Docker Compose stack.
 
-## Dữ liệu đã bổ sung
+## Phạm vi đang giám sát
 
-- 6 mục giám sát dịch vụ thật: Portal HTTP, Agent HTTP, Zoho Gateway HTTP,
-  Network Tools HTTP, Monitoring MCP TCP và PostgreSQL TCP.
-- VMware Ubuntu Demo: ICMP tới `192.168.246.136`, chu kỳ 10 giây, timeout 3 giây.
-  IP được VMware Tools cung cấp và đối chiếu đúng MAC của VM.
-- Giữ mục worker-to-api có sẵn. Tổng cộng 8 mục tiêu đang bật, đều online ở lần kiểm chứng cuối.
-- Ngừng đo hai mục thử lỗi cũ; giữ nguyên cấu hình, lịch sử và sự cố để đối chiếu.
-- Bật lại bot Telegram và người nhận cũ. Secrets chỉ trong `.env`, không đóng gói vào image.
-- 8 snapshot nhật ký phép đo từ PostgreSQL, có timestamp và nguồn rõ ràng,
-  được map theo ID thiết bị để công cụ chỉ đọc đúng file đã cấp phép.
+| Website | Phép đo | Chu kỳ | Timeout |
+| --- | --- | --- | --- |
+| sannha.site | HTTPS, cổng 443, đường dẫn / | 60 giây | 10 giây |
+| uth.dashboardg4.click | HTTPS, cổng 443, đường dẫn / | 60 giây | 10 giây |
+| 3-d-map-uth.vercel.app | HTTPS, cổng 443, đường dẫn / | 60 giây | 10 giây |
 
-## Kết quả kiểm chứng
+Cả ba đã trả HTTP 200 và có lượt đo định kỳ do worker lưu trong PostgreSQL.
+Trạng thái tiếp tục cập nhật theo phép đo thật; xem portal để biết kết quả mới nhất.
+Danh sách cấu hình nằm trong [monitoring-targets.json](../deploy/monitoring-targets.json).
 
-- Tắt Ubuntu bằng VMware soft shutdown: worker ghi nhận lỗi ICMP thực tế,
-  mở sự cố sau 3 lần lỗi và Telegram xác nhận đã gửi cảnh báo.
-- Bật lại Ubuntu: worker ghi nhận 2 phép đo thành công liên tiếp, đóng sự cố
-  và Telegram xác nhận đã gửi thông báo phục hồi. VM đang được giữ ở trạng thái bật.
-- API thiết bị, trạng thái dịch vụ, inventory topology, telemetry, lịch sử,
-  bằng chứng, chẩn đoán ICMP, sự cố, thông báo, tài khoản, audit và cấu hình Telegram trả thành công.
-- Sau khi người dùng cho phép gửi bằng chứng đo tới Zoho, AI phân tích VM thành công,
-  dùng cả PostgreSQL, monitoring MCP và ping qua MCP mạng thật.
-- Công cụ đọc được snapshot nhật ký của VM. Snapshot không phải log hệ điều hành guest.
-- 198 kiểm thử Python và 10 kiểm thử JavaScript đạt. Quét bí mật và kiểm tra whitespace đạt.
-- [Giao diện hội thoại](CHAT.md) đã được kiểm chứng qua Zoho thật, có lịch sử trong phiên,
-  ngữ cảnh gần nhất và metadata model lấy từ phản hồi nhà cung cấp.
+## Cấu hình và dữ liệu
 
-## Sửa lỗi trong quá trình kiểm chứng
+- Chỉ ba website trên có trong danh sách thiết bị. Các mục tự giám sát nội bộ đã được xóa.
+- Quyền domain chính xác đặt trong `MONITOR_ALLOWED_HOSTS`; HTTPS xác thực chứng chỉ,
+  kiểm tra mọi địa chỉ DNS và kết nối tới IP đã kiểm tra. DNS trỏ về mạng riêng bị từ chối.
+- Volume `netops-product_monitor_pgdata` giữ tài khoản, lịch sử đo và sự cố của website.
+- Snapshot `measurement-11.log`, `measurement-12.log`, `measurement-13.log` chứa phép đo
+  thật đã xuất. Đây là snapshot, không phải log backend của các website và không tự cập nhật.
+- Bí mật nằm trong `.env`, không có trong Git hoặc gói Docker.
+- Database đã được sao lưu trước khi dọn mục tiêu. Tài liệu demo và báo cáo cũ đã chuyển
+  vào ZIP lịch sử trong `backups/`; các bản backup không đưa vào gói phát hành.
 
-- Câu hỏi đếm thiết bị đọc số tổng hợp PostgreSQL của toàn hệ thống, kể cả khi dropdown
-  đang chọn một thiết bị. Không yêu cầu AI lập kế hoạch ping cho câu hỏi thống kê.
-  Phân biệt số đã khai báo, số đang giám sát, online/offline và các mục tạm dừng.
-- Thẻ bằng chứng dùng số tổng hợp thay vì số phần tử trong mẫu chi tiết tối đa 50 thiết bị;
-  dropdown có lựa chọn rõ ràng “Tổng quan tất cả thiết bị”. Nhãn gateway dùng chung cho Zoho/Gemini.
-- HTTP thử GET khi dịch vụ từ chối HEAD bằng 405 hoặc 501, tránh báo offline sai.
-- ICMP dùng timeout của thiết bị, có giới hạn bởi cấu hình toàn cục.
-- Các dịch vụ dùng cùng mạng giám sát; tránh DNS trả thêm IP ngoài phạm vi cho phép.
+## Kiểm chứng phần mềm
 
-## Giới hạn dữ liệu
+- 213 kiểm thử Python đạt sau thay đổi giám sát theo tên miền.
+- 11 kiểm thử JavaScript đạt ở lần kiểm chứng giao diện gần nhất.
+- Build Docker và khởi động stack thành công; portal và endpoint health trả HTTP 200.
+- Test dùng dữ liệu tạm riêng, không ghi dữ liệu giả vào database đang vận hành.
 
-Telemetry hiện chứa độ trễ đo thật; chưa có collector CPU/RAM/băng thông.
-Topology hiện là inventory thiết bị, chưa có nguồn LLDP/CDP/SNMP để xác minh liên kết vật lý.
-Không chèn các chỉ số hoặc liên kết giả để lấp chỗ trống.
-Tham khảo [demo VMware](VM_DEMO.md) và [triển khai](DEPLOYMENT.md).
+## Giới hạn hiện tại
+
+- Kiểm tra trang chủ HTTPS chưa chứng minh backend, database hay nghiệp vụ đăng nhập hoạt động.
+- HTTP 3xx được xem là khả dụng; probe không đi theo redirect sang đích khác.
+- Telemetry có độ trễ đo thật; chưa có collector CPU/RAM/băng thông.
+- Topology thể hiện danh sách thiết bị, chưa xác minh liên kết vật lý.
+- Zoho QuickML trả câu trả lời hoàn chỉnh rồi mới gửi SSE; chưa có token streaming thật từ Zoho.
+- Portal mặc định dùng HTTP trên loopback. HTTPS cần bật overlay và cung cấp chứng chỉ hợp lệ.
+- Chưa có minh chứng MCP Inspector hoặc bảng phân tích đủ OWASP Top 10 for LLM.
+
+Xem [triển khai và backup](DEPLOYMENT.md), [hội thoại AI](CHAT.md) và [Zoho](ZOHO_QUICKML.md).
