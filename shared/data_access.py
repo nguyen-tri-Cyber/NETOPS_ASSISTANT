@@ -3,10 +3,11 @@ from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from shared.target_classification import TargetCategory, TargetKind
 
 
 DATA_FIELDS = {
-    'devices':'id name host service_type target_scope port path interval_seconds timeout_seconds enabled authorized status next_check_at created_at',
+    'devices':'id name host service_type target_scope target_category target_kind port path interval_seconds timeout_seconds enabled authorized status next_check_at created_at',
     'checks':'id device_id checked_at ok latency_ms http_status cert_expires_at error_code detail',
     'metrics':'id device_id measured_at name value unit',
     'incidents':'id device_id opened_at recovered_at acknowledged_at acknowledged_by severity failure_count recovery_count summary',
@@ -29,6 +30,8 @@ class DataQuery(BaseModel):
     incident_id: int | None = Field(default=None, ge=1)
     search: str | None = Field(default=None, min_length=1, max_length=253)
     service_type: Literal['icmp', 'dns', 'tcp', 'http', 'https', 'tls'] | None = None
+    target_category: TargetCategory | None = None
+    target_kind: TargetKind | None = None
     status: str | None = Field(default=None, min_length=1, max_length=48)
     enabled: bool | None = None
     authorized: bool | None = None
@@ -47,7 +50,7 @@ class DataQuery(BaseModel):
     before_id: int | None = Field(default=None, ge=1)
     limit: int = Field(default=50, ge=1, le=50)
     aggregate: Literal['count', 'values', 'stats'] = 'values'
-    group_by: Literal['service_type', 'status', 'device_id', 'name', 'error_code',
+    group_by: Literal['service_type', 'target_category', 'target_kind', 'status', 'device_id', 'name', 'error_code',
                       'protocol', 'severity', 'channel', 'action', 'role'] | None = None
 
     @field_validator('since', 'until')
@@ -74,5 +77,6 @@ class DataPlanRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1200)
     messages: list[dict[str, str]] = Field(default_factory=list, max_length=8)
     device_id: int | None = Field(default=None, ge=1)
+    target_category: TargetCategory | None = None
     observed_at: datetime
     resources: list[str] = Field(max_length=10)
