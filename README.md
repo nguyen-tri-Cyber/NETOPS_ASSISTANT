@@ -29,6 +29,12 @@ docker compose up -d --wait
 
 ## Cài trên máy chủ mới
 
+Có thể dùng gói `dist/netops-assistant-docker.zip`: giải nén rồi mở thư mục
+`netops-assistant`. Xem [START_HERE.md](START_HERE.md) để thiết lập lần đầu.
+Gói chứa mã nguồn, giao diện, Dockerfile, Compose và migration; Docker tự build image,
+cài thư viện và khởi động cả tám dịch vụ bằng lệnh ở trên. Máy chạy chỉ cần Docker,
+không cần cài Python, Node.js hay PostgreSQL riêng.
+
 Cần Docker Engine/Desktop với Compose v2, Internet tới nhà cung cấp AI và kết nối tới thiết bị.
 Copy `.env.example` thành `.env`, điền mật khẩu database, tài khoản admin (mật khẩu >=12 ký tự),
 hai token nội bộ ngẫu nhiên, thông tin Zoho/Gemini và CIDR mạng được phép.
