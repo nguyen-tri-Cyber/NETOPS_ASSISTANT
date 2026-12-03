@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field, ConfigDict
 import json
 
 VERSION = "0.1"
+MAX_LIVE_DIAGNOSTICS = 2
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -25,6 +26,7 @@ class ToolResult(StrictModel):
 class PlanRequest(StrictModel):
     question: str = Field(min_length=1, max_length=2000)
     allowed_tools: list[str]
+    max_calls: int = Field(default=3, ge=1, le=3)
 
 class PlanResponse(StrictModel):
     calls: list[ToolCall] = Field(max_length=3)
