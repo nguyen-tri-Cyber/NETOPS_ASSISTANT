@@ -68,55 +68,6 @@ def test_sdk_http_real_tools_and_agent_adapter():
 
         asyncio.run(verify())
 
-        # Exercise the real orchestration path end to end. Only Gemini is replaced
-        # with deterministic provider frames; MCP still uses the actual TCP server.
-        from contextlib import asynccontextmanager
-        from unittest.mock import patch
-        from fastapi.testclient import TestClient
-        from services.frontend import main as frontend
-        from services.agent import main as agent
-        from services.llm_gateway import main as gateway
-        from services.agent import llm_client
-
-        @asynccontextmanager
-        async def provider(headers, messages, **options):
-            if options.get("stream"):
-                assert '"simulated":false' in messages[-1]["content"]
-                assert '"open":true' in messages[-1]["content"]
-                yield httpx.Response(200, text=(
-                    'data: {"choices":[{"delta":{"content":"TCP lab open"},"finish_reason":"stop"}]}\n\n'
-                    'data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":3}}\n\n'
-                    'data: [DONE]\n\n'))
-            else:
-                import json
-                yield httpx.Response(200, json={"choices": [{"finish_reason": "tool_calls", "message": {
-                    "tool_calls": [{"function": {"name": "check_port", "arguments": json.dumps({
-                        "host": "127.0.0.1", "port": port})}}]}}]})
-
-        apps = {"agent": agent.app, "llm": gateway.app}
-
-        class Routing(httpx.AsyncBaseTransport):
-            async def handle_async_request(self, request):
-                return await httpx.ASGITransport(app=apps[request.url.host]).handle_async_request(request)
-
-        original_client = httpx.AsyncClient
-        with (
-            patch.dict(os.environ, {"LLM_MODE": "gemini", "GEMINI_API_KEY": "test-placeholder",
-                                    "GEMINI_MODEL": "test-model", "MCP_SERVER_URL": base + "/mcp"}),
-            patch.object(frontend, "MODE", "real"), patch.object(agent, "MODE", "real"),
-            patch.object(frontend, "AGENT_URL", "http://agent"),
-            patch.object(llm_client, "LLM_BASE_URL", "http://llm"),
-            patch.object(gateway, "provider_response", provider),
-            patch.object(httpx, "AsyncClient", lambda **kw: original_client(**kw, transport=Routing())),
-        ):
-            response = TestClient(frontend.app).post("/api/v1/chat", json={"question": "TCP lab"})
-        assert response.status_code == 200
-        assert '"simulated":false' in response.text
-        assert '"open":true' in response.text
-        assert "TCP lab open" in response.text
-        assert '"input_tokens":10' in response.text
-        assert '"status":"ok"' in response.text
-        assert "event: error" not in response.text
     finally:
         proc.terminate()
         proc.wait(timeout=10)

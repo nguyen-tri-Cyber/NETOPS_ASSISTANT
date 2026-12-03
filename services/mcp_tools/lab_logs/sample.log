@@ -1,4 +1,0 @@
-2026-12-01T01:12:04Z [ERROR] nginx: upstream timed out (110: Connection timed out) while reading response header from upstream (server: 127.0.0.1:8002)
-2026-12-01T01:14:22Z [WARN] tls: SSL_do_handshake() failed (SSL: error:0A000086:SSL routines::certificate verify failed) for peer lms-backend.lab.local
-2026-12-01T01:15:01Z [ERROR] portal-api: HTTP 503 Service Unavailable after 3 upstream retries
-2026-12-01T01:16:30Z [INFO] healthcheck: recovered loopback probe 127.0.0.1:8002 (open)

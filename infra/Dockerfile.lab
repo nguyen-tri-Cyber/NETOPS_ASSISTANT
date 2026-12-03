@@ -1,6 +1,0 @@
-FROM python:3.13-slim
-WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends iproute2 && rm -rf /var/lib/apt/lists/*
-RUN useradd -m -u 10002 labuser && mkdir /labstate && chown labuser:labuser /labstate
-COPY labs/v2_lab ./labs/v2_lab
-USER labuser

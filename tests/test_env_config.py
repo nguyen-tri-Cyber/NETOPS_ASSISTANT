@@ -6,7 +6,6 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from scripts import run_demo
 from services.llm_gateway import main as gateway
 from shared import config
 
@@ -66,58 +65,3 @@ def test_plan_accepts_tool_calls_with_stop_finish_reason(monkeypatch):
         })
     assert res.status_code == 200
     assert res.json()["calls"] == [{"name": "dns_lookup", "arguments": {"host": "localhost"}}]
-
-
-def test_run_demo_real_uses_local_env_and_isolates_key_to_gateway(monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
-
-    spawned = []
-
-    class FakeProc:
-        def poll(self):
-            return None
-
-        def terminate(self):
-            pass
-
-        def wait(self, timeout=None):
-            return 0
-
-    def fake_popen(cmd, cwd=None, env=None):
-        spawned.append((cmd, env))
-        return FakeProc()
-
-    class FakeSocket:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def bind(self, addr):
-            pass
-
-    fake_client = MagicMock()
-    fake_client.__enter__.return_value = fake_client
-    fake_client.__exit__.return_value = False
-    fake_client.get.return_value.raise_for_status.return_value = None
-
-    with (
-        patch.object(run_demo, "load_local_env", return_value={
-            "GEMINI_API_KEY": "from-dotenv", "GEMINI_MODEL": "gemini-3.5-flash-lite",
-        }),
-        patch.object(run_demo.socket, "socket", return_value=FakeSocket()),
-        patch.object(run_demo.subprocess, "Popen", side_effect=fake_popen),
-        patch.object(run_demo.httpx, "Client", return_value=fake_client),
-    ):
-        procs = run_demo.start("real")
-
-    assert len(procs) == 4
-    by_port = {int(cmd[cmd.index("--port") + 1]): (cmd, env) for cmd, env in spawned}
-    assert by_port[8001][1]["GEMINI_API_KEY"] == "from-dotenv"
-    assert by_port[8001][1]["GEMINI_MODEL"] == "gemini-3.5-flash-lite"
-    assert by_port[8001][1]["LLM_MODE"] == "gemini"
-    for port in (3000, 8000, 8002):
-        assert "GEMINI_API_KEY" not in by_port[port][1]
-    assert "services.mcp_tools.http_app:app" in by_port[8002][0]

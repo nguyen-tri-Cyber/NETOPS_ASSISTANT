@@ -1,17 +1,9 @@
-"""Configuration supported by the reference starter, before real adapters exist."""
-import os
+"""Read private local configuration without changing the process environment."""
 from pathlib import Path
 
 ROOT_ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
 
 
-def read_mode(variable: str) -> str:
-    mode = os.getenv(variable, "mock")
-    if mode not in ("mock", "connected", "real"):
-        raise ValueError(
-            f"{variable}={mode!r} is unsupported. Use mock, connected or real."
-        )
-    return mode
 
 
 def load_local_env(env_path: Path | None = None) -> dict[str, str]:

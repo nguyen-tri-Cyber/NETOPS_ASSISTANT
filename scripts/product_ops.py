@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -12,16 +13,6 @@ def docker(*args, **kwargs):
     return subprocess.run(['docker', *args], check=True, cwd=ROOT, **kwargs)
 
 
-def build(args):
-    # Dependency installation cannot be silently skipped when requirements changed.
-    expected = hashlib.sha256((ROOT / 'requirements.txt').read_bytes()).hexdigest()
-    actual = docker('run', '--rm', '--network', 'none', '--pull=never', args.cached_base,
-        'python', '-c', "import hashlib;print(hashlib.sha256(open('/app/requirements.txt','rb').read()).hexdigest())",
-        capture_output=True, text=True).stdout.strip()
-    if actual != expected:
-        raise SystemExit('Cached image dependencies differ: build infra/Dockerfile with network access first.')
-    docker('build', '--pull=false', '--network=none', '-f', 'infra/Dockerfile.cached',
-           '--build-arg', 'NETOPS_CACHED_BASE=' + args.cached_base, '-t', args.image, '.')
 
 
 def backup(args):
@@ -54,13 +45,36 @@ def restore(args):
     print('Restored verified backup into empty database.')
 
 
+def export_check_logs(args):
+    """Export dated snapshots of real checks, without device hosts or secrets."""
+    query = """SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json) FROM (
+        SELECT c.device_id,c.id,c.checked_at,c.ok,c.latency_ms,c.http_status,c.error_code
+        FROM devices d JOIN LATERAL (
+            SELECT * FROM check_results WHERE device_id=d.id ORDER BY id DESC LIMIT 10
+        ) c ON TRUE WHERE d.enabled AND d.authorized ORDER BY c.device_id,c.id DESC
+    ) t"""
+    result = docker('exec', args.container, 'psql', '-U', 'netops', '-d', 'netops',
+                    '-Atc', query, capture_output=True, text=True)
+    rows = json.loads(result.stdout)
+    grouped = {}
+    for row in rows:
+        grouped.setdefault(str(row['device_id']), []).append(row)
+    target = Path(args.output).resolve()
+    target.mkdir(parents=True, exist_ok=True)
+    mapping = {}
+    for device_id, checks in grouped.items():
+        log_id = f'measurement-{int(device_id)}'
+        metadata = {'source': 'postgresql.check_results', 'kind': 'snapshot',
+                    'exported_at': datetime.now(timezone.utc).isoformat()}
+        lines = [json.dumps(metadata), *(json.dumps(row) for row in checks)]
+        (target / f'{log_id}.log').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        mapping[device_id] = log_id
+    print(json.dumps({'device_log_sources': mapping, 'kind': 'measured snapshots'}))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    p = commands.add_parser('build-cached')
-    p.add_argument('--cached-base', required=True)
-    p.add_argument('--image', default='netops-product:local')
-    p.set_defaults(run=build)
     p = commands.add_parser('backup')
     p.add_argument('--container', required=True)
     p.add_argument('--output', required=True)
@@ -69,6 +83,10 @@ def main():
     p.add_argument('--container', required=True)
     p.add_argument('--input', required=True)
     p.set_defaults(run=restore)
+    p = commands.add_parser('export-check-logs')
+    p.add_argument('--container', required=True)
+    p.add_argument('--output', default=str(ROOT / 'data' / 'device-logs'))
+    p.set_defaults(run=export_check_logs)
     args = parser.parse_args()
     args.run(args)
 

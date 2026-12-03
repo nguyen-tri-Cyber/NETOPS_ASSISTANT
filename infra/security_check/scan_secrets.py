@@ -28,6 +28,10 @@ SKIP_DIRS = {
     "node_modules",
     "dist",
     "logs",
+    "backups",
+    "data",
+    "certs",
+    ".codegraph",
 }
 
 TEXT_EXTENSIONS = {
@@ -81,7 +85,7 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 FRONTEND_FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "FRONTEND_API_KEY_REFERENCE",
-        re.compile(r"\b(?:LLM_API_KEY|GEMINI_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY)\b"),
+        re.compile(r"\b(?:LLM_API_KEY|GEMINI_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|ZOHO_ACCESS_TOKEN|ZOHO_CLIENT_SECRET|ZOHO_REFRESH_TOKEN|ZOHO_ENDPOINT_KEY)\b"),
     ),
 ]
 

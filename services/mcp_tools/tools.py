@@ -206,7 +206,7 @@ async def check_port_impl(
 
 
 async def read_log_impl(log_id: str, max_lines: int, settings: Settings) -> dict[str, Any]:
-    """Read a bounded allowlisted lab log file with path-traversal and secret protection."""
+    """Read a bounded allowlisted operational log file with path-traversal and secret protection."""
     try:
         safe_id = validate_log_id(log_id)
         if isinstance(max_lines, bool) or not isinstance(max_lines, int) or not 1 <= max_lines <= settings.max_log_lines:
@@ -217,7 +217,7 @@ async def read_log_impl(log_id: str, max_lines: int, settings: Settings) -> dict
             raise ValueError("Không cho phép đọc liên kết tượng trưng (symlink).")
         resolved = candidate.resolve()
         if resolved.parent != log_dir or not resolved.is_file():
-            raise ValueError(f"Không tìm thấy nhật ký lab hợp lệ cho log_id={safe_id!r}.")
+            raise ValueError(f"Không tìm thấy nhật ký vận hành hợp lệ cho log_id={safe_id!r}.")
     except Exception as exc:
         audit_log("read_log", {"log_id": log_id, "max_lines": max_lines}, "rejected", str(exc))
         raise

@@ -4,7 +4,7 @@ import os
 import socket
 import ssl
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from services.mcp_tools.config import Settings
 from services.mcp_tools.security import resolve_host_addresses, validate_address_scope
@@ -21,7 +21,7 @@ class ProbeResult:
     detail: str | None = None
 
 
-def _http_or_tls(host: str, ip: str, port: int, path: str, timeout: float, kind: str) -> ProbeResult:
+def _http_or_tls(host: str, ip: str, port: int, path: str, timeout: float, kind: str, method: str = "HEAD") -> ProbeResult:
     started = time.perf_counter()
     raw = socket.create_connection((ip, port), timeout=timeout)
     raw.settimeout(timeout)
@@ -36,7 +36,7 @@ def _http_or_tls(host: str, ip: str, port: int, path: str, timeout: float, kind:
                 expiry = datetime.fromtimestamp(ssl.cert_time_to_seconds(cert["notAfter"]), timezone.utc)
         if kind == "tls":
             return ProbeResult(True, round((time.perf_counter() - started) * 1000, 2), cert_expires_at=expiry)
-        request = f"HEAD {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nUser-Agent: NetOps-Monitor/2\r\n\r\n"
+        request = f"{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nUser-Agent: NetOps-Monitor/2\r\n\r\n"
         sock.sendall(request.encode("ascii"))
         line = bytearray()
         while len(line) < 128:
@@ -48,6 +48,9 @@ def _http_or_tls(host: str, ip: str, port: int, path: str, timeout: float, kind:
         if len(parts) < 2 or not parts[0].startswith("HTTP/"):
             return ProbeResult(False, error_code="INVALID_HTTP_RESPONSE")
         status = int(parts[1])
+        if status in (405, 501) and method == "HEAD":
+            sock.close()
+            return _http_or_tls(host, ip, port, path, timeout, kind, method="GET")
         return ProbeResult(200 <= status < 400, round((time.perf_counter() - started) * 1000, 2), status, expiry,
                            None if 200 <= status < 400 else "HTTP_STATUS")
     finally:
@@ -95,7 +98,8 @@ async def probe(device, settings: Settings | None = None) -> ProbeResult:
             await dns_lookup_impl(device.host, cfg)
             return ProbeResult(True, round((time.perf_counter() - started) * 1000, 2))
         if kind == "icmp":
-            result = await ping_host_impl(device.host, 1, cfg)
+            ping_settings = replace(cfg, ping_timeout_sec=min(device.timeout_seconds, cfg.ping_timeout_sec))
+            result = await ping_host_impl(device.host, 1, ping_settings)
             return ProbeResult(bool(result["reachable"]), round((time.perf_counter() - started) * 1000, 2),
                                error_code=None if result["reachable"] else "ICMP_UNREACHABLE")
         port = device.port or (443 if kind == "https" else 80)

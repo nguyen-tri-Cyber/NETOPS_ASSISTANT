@@ -1,4 +1,4 @@
-"""Production orchestration reusing V1 planner, real MCP executor and Gemini stream."""
+"""Production orchestration using the AI gateway, real MCP and measured evidence."""
 import asyncio
 import json
 import os
@@ -36,7 +36,7 @@ def bind_call(call, targets):
         allowed = {t.log_source for t in targets if t.log_source}
         if call.arguments.get('log_id') not in allowed:
             raise ToolValidationError('LOG_NOT_CONFIGURED', 'Chưa cấu hình nguồn nhật ký cho thiết bị này.')
-        validate_tool_plan([call], real=True)
+        validate_tool_plan([call])
         return call
     target = next((t for t in targets if t.alias == call.arguments.get('host')), None)
     if target is None:
@@ -48,7 +48,7 @@ def bind_call(call, targets):
         if not port or args.get('port') != port:
             raise ToolValidationError('PORT_SCOPE', 'Cổng do AI chọn không khớp cấu hình thiết bị.')
     bound = ToolCall(name=call.name, arguments=args)
-    validate_tool_plan([bound], real=True)
+    validate_tool_plan([bound])
     return bound
 
 
@@ -98,8 +98,8 @@ async def product_events(data, request):
             gateway = os.getenv('LLM_BASE_URL','http://127.0.0.1:8001').rstrip('/')
             health = await client.get(gateway+'/health', timeout=3)
             health.raise_for_status()
-            if health.json().get('mode') != 'gemini':
-                raise LLMGatewayError('GEMINI_REQUIRED', 'Trợ lý sản phẩm yêu cầu Gateway Gemini thật; không dùng dữ liệu mô phỏng.')
+            if health.json().get('mode') not in ('gemini', 'zoho'):
+                raise LLMGatewayError('REAL_PROVIDER_REQUIRED', 'Trợ lý yêu cầu Gateway Zoho hoặc Gemini thật.')
             if data.targets and not casual_greeting:
                 try:
                     metrics = await monitoring_metrics(data.targets[0])
@@ -140,7 +140,7 @@ async def product_events(data, request):
                 'Chỉ đề xuất bước tiếp theo nếu có ích; không bịa số liệu hoặc nguyên nhân gốc. '
                 'Chỉ dùng danh sách khi người dùng yêu cầu hoặc câu trả lời thật sự cần nhiều bước. '
                 'Câu hỏi của người dùng: '+data.question)
-            async for chunk in stream_answer(client, question[:2000], results, request, real=True):
+            async for chunk in stream_answer(client, question[:2000], results, request):
                 yield sse(chunk['event'], chunk['data'])
             yield sse('done', {'status':'ok'})
     except (LLMGatewayError, ToolValidationError, MCPExecutionError) as exc:

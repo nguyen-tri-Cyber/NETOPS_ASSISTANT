@@ -240,78 +240,14 @@ def test_rbac_and_rate_limit(monkeypatch):
     assert limited.get("/api/v2/devices", headers=viewer).status_code == 429
 
 
-def test_lab_dns_fault_and_recovery_are_real_udp_queries(monkeypatch, tmp_path):
-    import asyncio
-    import socketserver
-    from labs.v2_lab import control, fault_dns
-    from services.monitoring.schemas import DeviceInput
-    monkeypatch.setenv("LAB_MODE", "1")
-    monkeypatch.setattr(control, "STATE", tmp_path / "mode.json")
-    server = socketserver.ThreadingUDPServer(("127.0.0.1", 0), fault_dns.Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    device = Device(**DeviceInput(name="DNS lab", host="127.0.0.1", service_type="dns",
-                                  port=server.server_address[1], path="/lab.test", authorized=True).model_dump())
-    try:
-        assert asyncio.run(probe(device)).ok is True
-        control.set_fault("dns", "nxdomain")
-        failed = asyncio.run(probe(device))
-        assert failed.ok is False and failed.error_code == "DNS_RCODE_3"
-        control.set_fault("dns", "ok")
-        assert asyncio.run(probe(device)).ok is True
-    finally:
-        server.shutdown()
 
 
-def test_fault_injection_requires_lab_mode(monkeypatch, tmp_path):
-    from labs.v2_lab import control
-    monkeypatch.delenv("LAB_MODE", raising=False)
-    monkeypatch.setattr(control, "STATE", tmp_path / "mode.json")
-    import pytest
-    with pytest.raises(RuntimeError):
-        control.set_fault("web", "503")
 
 
-def test_mode_is_explicit_and_validated(monkeypatch):
-    monkeypatch.setenv("MONITOR_MODE", "lab")
-    api, engine = client(monkeypatch)
-    assert api.get("/health").json()["mode"] == "lab"
-    monkeypatch.setenv("MONITOR_MODE", "mock")
-    from services.monitoring.main import create_app
-    import pytest
-    with pytest.raises(RuntimeError):
-        create_app(engine)
 
 
-def test_lab_packet_loss_uses_fixed_netem_profiles(monkeypatch, tmp_path):
-    from labs.v2_lab import control
-    import pytest
-
-    calls = []
-    monkeypatch.setenv("LAB_MODE", "1")
-    monkeypatch.setenv("LAB_NETEM", "1")
-    monkeypatch.setattr(control, "STATE", tmp_path / "mode.json")
-    monkeypatch.setattr(control.subprocess, "run", lambda args, **kwargs: calls.append(args))
-    control.set_fault("loss", "50")
-    assert calls == [["tc", "qdisc", "replace", "dev", "eth0", "root", "netem", "loss", "50%"]]
-    assert control.current()["loss"] == "50"
-    control.set_fault("loss", "ok")
-    assert calls[-1] == ["tc", "qdisc", "del", "dev", "eth0", "root"]
-    with pytest.raises(ValueError):
-        control.set_fault("loss", "100; id")
 
 
-def test_lab_tls_profile_requires_lab_mode(monkeypatch, tmp_path):
-    from labs.v2_lab import control
-    import pytest
-
-    monkeypatch.setattr(control, "STATE", tmp_path / "mode.json")
-    monkeypatch.delenv("LAB_MODE", raising=False)
-    with pytest.raises(RuntimeError):
-        control.set_fault("tls", "expired")
-    monkeypatch.setenv("LAB_MODE", "1")
-    control.set_fault("tls", "expired")
-    assert control.current()["tls"] == "expired"
 
 
 def test_tls_certificate_error_is_not_allowlist_rejection(monkeypatch):
@@ -370,7 +306,7 @@ def test_compose_telegram_env_wired_to_api_worker_and_notify():
     import re
 
     root = Path(__file__).resolve().parents[1]
-    for compose_name in ("compose.product.yaml", "compose.monitoring.yaml"):
+    for compose_name in ("compose.yaml",):
         text = (root / compose_name).read_text(encoding="utf-8")
         for service in ("monitor-api", "monitor-worker", "monitor-notify"):
             match = re.search(rf"^  {service}:\r?\n(.*?)(?=^  \S|\Z)", text, re.MULTILINE | re.DOTALL)

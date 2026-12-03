@@ -1,0 +1,31 @@
+# Optional loopback TLS edge. Supply trusted certificate/key files locally.
+services:
+  monitor-api:
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn services.monitoring.main:app --host 0.0.0.0 --port 8010 --proxy-headers --forwarded-allow-ips=172.30.76.2"]
+    environment:
+      NETOPS_COOKIE_SECURE: "1"
+    networks:
+      monitor-internal: {}
+      default: {}
+      tls-edge: {ipv4_address: 172.30.76.3}
+  tls-edge:
+    image: ${NETOPS_IMAGE:-netops-product:latest}
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    command: ["uvicorn", "infra.https_proxy.product_tls:app", "--host", "0.0.0.0", "--port", "3443", "--ssl-certfile", "/certs/server.crt", "--ssl-keyfile", "/certs/server.key", "--no-proxy-headers"]
+    environment:
+      NETOPS_TLS_UPSTREAM: http://172.30.76.3:8010
+    volumes:
+      - ${NETOPS_TLS_CERT_DIR:?Set NETOPS_TLS_CERT_DIR to trusted certificate directory}:/certs:ro
+    ports: ["127.0.0.1:${NETOPS_TLS_PORT:-3443}:3443"]
+    depends_on:
+      monitor-api: {condition: service_healthy}
+    networks:
+      tls-edge: {ipv4_address: 172.30.76.2}
+      default: {}
+networks:
+  tls-edge:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.76.0/29}]

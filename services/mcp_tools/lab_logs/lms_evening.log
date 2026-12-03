@@ -1,4 +1,0 @@
-2026-11-30T21:40:10Z [ERROR] lms-gateway: DNS lookup latency spike 420ms for internal resolver
-2026-11-30T21:42:10Z [ERROR] nginx: connect() failed (111: Connection refused) while connecting to upstream 127.0.0.1:8443
-2026-11-30T21:43:05Z [WARN] firewall: blocked outbound probe from diagnostic container to 203.0.113.1
-2026-11-30T21:45:00Z [INFO] systemd: restarted lms-worker.service cleanly

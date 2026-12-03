@@ -1,6 +1,6 @@
 """Configuration loader for NetOps MCP Server.
 
-Reads settings from environment variables with safe defaults for lab environments.
+Reads settings from environment variables with safe production defaults.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ DEFAULT_ALLOWED_NETWORKS = (
     "127.0.0.1/32",
     "::1/128",
 )
-DEFAULT_LOG_DIR = Path(__file__).resolve().parent / "lab_logs"
+DEFAULT_LOG_DIR = Path(__file__).resolve().parents[2] / "data" / "device-logs"
 
 
 def parse_allowed_networks(raw: str | None) -> tuple[ipaddress._BaseNetwork, ...]:

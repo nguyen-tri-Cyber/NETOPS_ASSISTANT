@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from services.llm_gateway import main as gateway
 from services.mcp_tools.config import Settings
 from services.mcp_tools.tools import read_log_impl
-from shared.lab_tools import validate_lab_call
+from shared.tool_catalog import validate_tool_call
 
 
 @pytest.mark.anyio
@@ -49,11 +49,11 @@ async def test_read_log_blocks_traversal_and_invalid_ids(tmp_path, bad_id):
         await read_log_impl(bad_id, max_lines=10, settings=cfg)
 
 
-def test_validate_lab_call_accepts_read_log_and_rejects_traversal():
-    validate_lab_call("read_log", {"log_id": "sample", "max_lines": 10})
+def test_validate_tool_call_accepts_read_log_and_rejects_traversal():
+    validate_tool_call("read_log", {"log_id": "sample", "max_lines": 10})
     for bad in ({"log_id": "../.env"}, {"log_id": "sample", "max_lines": True}, {"log_id": "sample", "extra": 1}):
         with pytest.raises(ValueError):
-            validate_lab_call("read_log", bad)
+            validate_tool_call("read_log", bad)
 
 
 def test_gateway_cost_calculation_and_plan_usage_logging(monkeypatch, caplog):

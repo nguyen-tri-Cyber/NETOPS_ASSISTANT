@@ -70,7 +70,7 @@ def create_mcp_server(settings: Settings | None = None) -> MCPServer:
         """Phân giải tên miền hoặc hostname thành danh sách địa chỉ IPv4 và IPv6.
 
         Args:
-            host: Hostname trong lab được cấp phép (ví dụ: localhost).
+            host: Hostname trong mạng được cấp phép (ví dụ: localhost).
         """
         return await _contract_result("dns_lookup", dns_lookup_impl(name=host, settings=cfg))
 
@@ -95,10 +95,10 @@ def create_mcp_server(settings: Settings | None = None) -> MCPServer:
         log_id: Annotated[str, Field(strict=True, min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")],
         max_lines: Annotated[int, Field(strict=True, ge=1, le=50)] = 20,
     ) -> CallToolResult:
-        """Đọc nhật ký mẫu trong thư mục lab được cấp phép (chỉ đọc, giới hạn dung lượng).
+        """Đọc nhật ký vận hành trong thư mục được cấp phép (chỉ đọc, giới hạn dung lượng).
 
         Args:
-            log_id: Mã tệp nhật ký hợp lệ trong lab (ví dụ: sample, lms_evening).
+            log_id: Mã tệp nhật ký vận hành đã cấu hình.
             max_lines: Số dòng tối đa cần đọc (1 đến 50, mặc định 20).
         """
         return await _contract_result("read_log", read_log_impl(log_id=log_id, max_lines=max_lines, settings=cfg))

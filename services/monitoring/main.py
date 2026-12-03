@@ -1,4 +1,4 @@
-"""V2 API. The Chapter 7 services remain separate and unchanged."""
+"""Production portal and monitoring API."""
 import os
 import secrets
 from contextlib import asynccontextmanager
@@ -27,7 +27,7 @@ from services.monitoring.operations import install_operations
 
 
 def build_diagnosis_prompt(evidence: dict, assessment: dict) -> str:
-    """Bound redacted measurements to the Chapter 7 Gateway's 2,000-char contract."""
+    """Bound redacted measurements to the AI gateway's 2,000-char contract."""
     safe = {"service_type": evidence["service_type"], "measured_status": evidence["measured_status"],
             "checks": evidence["checks"][:3], "incidents": evidence["incidents"][:2]}
     instruction = ("Phân tích bằng tiếng Việt. Chỉ assessment.confirmed là sự thật đã đo. "
@@ -45,10 +45,10 @@ def create_app(engine=None):
     sessions = make_session_factory(db_engine)
     accounts = Accounts(sessions)
     monitor_mode = os.environ.get("MONITOR_MODE", "production").lower()
-    if monitor_mode not in ("production", "lab"):
-        raise RuntimeError("MONITOR_MODE must be production or lab")
+    if monitor_mode != "production":
+        raise RuntimeError("MONITOR_MODE must be production")
     app = FastAPI(title="NetOps Monitoring V2", version="2.0")
-    install_portal(app, monitoring=True)
+    install_portal(app)
 
     def get_session():
         with sessions() as session:
@@ -285,7 +285,7 @@ def create_app(engine=None):
                         async for chunk in response.aiter_text():
                             yield chunk
             except (httpx.HTTPError, ValueError):
-                yield sse("error", {"code": "LLM_UNAVAILABLE", "message": "Gemini unavailable; measured evidence remains available."})
+                yield sse("error", {"code": "LLM_UNAVAILABLE", "message": "AI unavailable; measured evidence remains available."})
                 yield sse("done", {"status": "error"})
 
         return StreamingResponse(events(), media_type="text/event-stream", headers=SSE_HEADERS)
