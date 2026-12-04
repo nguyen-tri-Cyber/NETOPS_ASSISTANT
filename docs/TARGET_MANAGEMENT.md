@@ -104,3 +104,18 @@ Chạy lại kiểm tra browser chỉ đọc với stack local đang bật:
 `node scripts/check_target_workspaces.cjs` và thêm `--mobile` để kiểm tra 390px.
 Script dùng token local ở phía proxy kiểm thử, không nhúng token vào trang và không
 tạo/sửa/xóa mục tiêu. Ảnh chụp lưu trong thư mục tạm của hệ điều hành.
+
+## Biểu đồ độ trễ ở Tổng quan
+
+Khung độ trễ có bộ chọn Hạ tầng mạng / Dịch vụ & Website riêng. Danh sách mục tiêu
+chỉ gồm phân hệ đã chọn; nhóm trống hiển thị thông báo và khóa bộ chọn mục tiêu.
+Lần đầu mở, tự chọn nhóm có dữ liệu. Lựa chọn được giữ khi tự đồng bộ trong phiên.
+Đổi nhóm sẽ xóa dữ liệu biểu đồ cũ và bỏ qua phản hồi tải chậm từ nhóm trước.
+
+Tiêu đề theo giao thức thực tế: RTT ping, phản hồi HTTP/HTTPS, kết nối TCP,
+truy vấn DNS hoặc bắt tay TLS. Phân loại nghiệp vụ không thay đổi ý nghĩa phép đo:
+router dùng HTTPS vẫn được ghi là thời gian phản hồi HTTPS. Biểu đồ chỉ vẽ các
+phép đo của một mục tiêu, không lấy trung bình chung giữa hạ tầng và dịch vụ.
+
+Kiểm thử: `node --test tests/test_overview_latency.cjs`; script browser bên trên
+kiểm tra thêm bộ lọc này với inventory thật trên desktop và mobile.
