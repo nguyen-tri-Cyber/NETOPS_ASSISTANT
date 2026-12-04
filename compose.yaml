@@ -87,6 +87,7 @@ services:
     build: {context: ., dockerfile: infra/Dockerfile}
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn services.monitoring.main:app --host 0.0.0.0 --port 8010"]
     environment:
+      AGENT_PROPOSAL_TOKEN_FILE: /run/secrets/chatgpt_mcp_authorization
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
       MONITOR_MODE: ${MONITOR_MODE:-production}
       MONITOR_ADMIN_TOKEN: ${MONITOR_ADMIN_TOKEN:-}
@@ -105,6 +106,7 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       TELEGRAM_CHAT_IDS: ${TELEGRAM_CHAT_IDS:-}
+    secrets: [chatgpt_mcp_authorization]
     depends_on:
       monitor-db: {condition: service_healthy}
       agent: {condition: service_healthy}
@@ -153,9 +155,73 @@ services:
       monitor-api: {condition: service_healthy}
     networks: [monitor-internal]
 
+  chatgpt-mcp:
+    image: ${NETOPS_IMAGE:-netops-product:latest}
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    command: [uvicorn, 'services.monitoring.admin_mcp_app:create_app', --factory, --host, '0.0.0.0', --port, '8011']
+    environment:
+      MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
+      PGOPTIONS: '-c default_transaction_read_only=on'
+      CHATGPT_MCP_TOKEN_FILE: /run/secrets/chatgpt_mcp_authorization
+      MCP_LOG_DIR: /var/log/netops
+      NETOPS_OPERATIONS_LOG_DIR: /var/log/netops-operations
+      MONITOR_MODE: production
+      ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-}
+      AGENT_CONTROL_URL: http://monitor-api:8010
+    secrets: [chatgpt_mcp_authorization]
+    depends_on:
+      monitor-api: {condition: service_healthy}
+    volumes:
+      - ./data/device-logs:/var/log/netops:ro
+      - ./logs:/var/log/netops-operations:ro
+    networks: [monitor-internal]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, python, -c, "import os,pathlib,httpx; r=httpx.post('http://chatgpt-mcp:8011/mcp',headers={'Authorization':pathlib.Path(os.environ['CHATGPT_MCP_TOKEN_FILE']).read_text().strip(),'Accept':'application/json, text/event-stream'},json={'jsonrpc':'2.0','id':1,'method':'tools/list'},timeout=3,trust_env=False); r.raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  chatgpt-tunnel:
+    image: ghcr.io/openai/tunnel-client:v0.0.22
+    init: true
+    restart: unless-stopped
+    entrypoint: [/usr/bin/tunnel-client]
+    command:
+      - run
+      - --control-plane.api-key=file:/run/secrets/openai_tunnel_key
+    environment:
+      CONTROL_PLANE_TUNNEL_ID: ${NETOPS_TUNNEL_ID:?Run scripts/chatgpt-tunnel.ps1 -Action Setup}
+      MCP_SERVER_URL: http://chatgpt-mcp:8011/mcp
+      MCP_EXTRA_HEADERS: 'Authorization: file:/run/secrets/chatgpt_mcp_authorization'
+      MCP_OAUTH_DISCOVERY: disabled
+      HEALTH_LISTEN_ADDR: :8080
+      ALLOW_REMOTE_UI: 'true'
+      ADMIN_UI_PUBLIC_ORIGIN: http://localhost:8012
+      LOG_LEVEL: info
+      LOG_FORMAT: json
+    secrets:
+      - openai_tunnel_key
+      - chatgpt_mcp_authorization
+    depends_on:
+      chatgpt-mcp: {condition: service_healthy}
+    ports:
+      - '127.0.0.1:8012:8080'
+    networks: [monitor-internal]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
 volumes:
   monitor_pgdata:
     name: netops-product_monitor_pgdata
+secrets:
+  openai_tunnel_key:
+    file: ./data/chatgpt-tunnel/runtime.key
+  chatgpt_mcp_authorization:
+    file: ./data/chatgpt-tunnel/mcp-authorization.key
 networks:
   monitor-internal:
     ipam:
