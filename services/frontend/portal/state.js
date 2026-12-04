@@ -28,6 +28,9 @@ export const state = {
   incidents: [],
   notifications: [],
   audit: [],
+  proposals: [],
+  approvalNext: null,
+  approvalError: '',
   telegram: null,
   auditError: "",
   page: "overview",
@@ -109,15 +112,17 @@ export async function request(path, options = {}) {
       AI_DEVICE_UNAVAILABLE: "Thiết bị đang chọn không còn khả dụng. Đã chuyển về tổng quan; bạn có thể gửi lại câu hỏi.",
     };
     let code = "";
-    if (path === "/chat" && [403, 404].includes(response.status)) {
+    let serverMessage = '';
+    if ((path === "/chat" && [403, 404].includes(response.status)) || path.startsWith('/agent/')) {
       try {
         const body = await response.json();
         if (Object.hasOwn(contextErrors, body?.detail?.code)) code = body.detail.code;
+        if (path.startsWith('/agent/') && typeof body?.detail === 'string') serverMessage = body.detail;
       } catch { /* Preserve the ordinary HTTP error for non-JSON responses. */ }
     }
     throw new APIError(
       response.status,
-      contextErrors[code] || (response.status === 404 && path === "/session"
+      serverMessage || contextErrors[code] || (response.status === 404 && path === "/session"
         ? "Không tìm thấy API xác thực phiên. Backend chưa được cập nhật cùng phiên bản giao diện hoặc cổng quản trị đang trỏ sai Monitoring API. Cần cập nhật dịch vụ monitor-api rồi thử lại."
         : messages[response.status]) ||
         `Yêu cầu không thành công (HTTP ${response.status}).`,

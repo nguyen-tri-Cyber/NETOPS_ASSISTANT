@@ -1,4 +1,5 @@
 import { state as s, canAdmin } from "./state.js";
+import { approvalsPanel } from './approval-view.mjs';
 import {
   escapeHTML as e,
   panel,
@@ -69,5 +70,5 @@ export function settingsView() {
   );
   const telegram = canAdmin() && s.telegram ? panel("Thông báo Telegram", "Chọn người nhận cảnh báo sự cố.",
     `<div class="panel-body"><label>Người nhận (Chat ID hoặc @tên_kênh, phân cách bằng dấu phẩy)<input id="telegram-recipients" value="${e(s.telegram.chat_ids.join(', '))}" maxlength="1000"></label><label><input type="checkbox" id="telegram-enabled" ${s.telegram.enabled ? 'checked' : ''}> Bật cảnh báo</label><p class="muted">${s.telegram.token_configured ? 'Bot đã được cấu hình.' : 'Chưa cấu hình bot. Quản trị viên cần đặt token mới ở máy chủ.'}</p><button class="button primary" data-action="save-telegram">Lưu người nhận</button></div>`) : "";
-  return `<div class="settings-grid">${account}${preferences}</div><div style="margin-top:14px">${permissions}${canAdmin() ? users + telegram + panel("Nhật ký quản trị", "Chỉ Admin có quyền đọc audit log.", audit, '<button class="button" data-action="older-audit">Tải bản ghi cũ hơn</button>') : ""}</div>`;
+  return `<div class="settings-grid">${account}${preferences}</div><div style="margin-top:14px">${canAdmin()?approvalsPanel(s.proposals,s.approvalError,s.approvalNext):''}${permissions}${canAdmin() ? users + telegram + panel("Nhật ký quản trị", "Chỉ Admin có quyền đọc audit log.", audit, '<button class="button" data-action="older-audit">Tải bản ghi cũ hơn</button>') : ""}</div>`;
 }

@@ -19,6 +19,7 @@ import {
 import { overviewView, devicesView, reportsView } from "./network-views.js";
 import { incidentsView, notificationsView, aiView } from "./incident-views.js";
 import { settingsView } from "./settings-views.js";
+import { loadProposals, approvalDialog } from './approvals.js';
 import { categories, categorySelect, scopedDevices, classification, measurementHelp } from './targets.mjs';
 import { deviceDialog, confirmDialog } from "./dialogs.js";
 import {
@@ -373,6 +374,7 @@ async function refresh() {
 async function loadAudit() {
   if (!canAdmin()) return;
   const version = sessionVersion;
+  await loadProposals();
   try {
     const rows = await requestList("/audit");
     const users = await requestList("/users");
@@ -423,6 +425,9 @@ function disconnect() {
     incidents: [],
     notifications: [],
     audit: [],
+    proposals: [],
+    approvalNext: null,
+    approvalError: '',
     auditError: "",
     checks: [],
     metrics: [],
@@ -557,6 +562,14 @@ async function changeCategory(category) {
 }
 
 async function action(name, id) {
+  if (name === 'refresh-approvals' || name === 'older-approvals') {
+    await loadProposals(name === 'older-approvals'); render(); return;
+  }
+  if (name === 'agent-approve' || name === 'agent-reject') {
+    const proposal=s.proposals.find(row=>row.id===String(id));
+    if (proposal) approvalDialog(proposal,name==='agent-approve'?'approve':'reject',saved);
+    return;
+  }
   if (name === "new-chat") return clearConversation(render);
   if (name === "older-history" && s.selected) {
     const version = sessionVersion, selected = s.selected;
