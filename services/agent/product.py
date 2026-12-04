@@ -58,7 +58,8 @@ def bind_call(call, targets):
 
 def safe_tool_result(result):
     """No host/IP or raw logs leave the private services for the model."""
-    allowed = {'reachable','returncode','count','open','status','protocol','latency_ms','line_count','truncated'}
+    allowed = {'reachable','returncode','count','open','status','protocol','latency_ms','line_count','truncated',
+               'rtt_ms','packets_sent','echo_replies','icmp_no_reply_percent','sample_complete'}
     data = {k:v for k,v in result.data.items() if k in allowed and isinstance(v,(str,int,float,bool,type(None)))}
     if result.name == 'dns_lookup' and result.ok:
         data['address_count'] = len(result.data.get('addresses', []))

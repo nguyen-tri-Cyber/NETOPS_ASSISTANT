@@ -198,11 +198,12 @@ def create_app(engine=None):
             raise HTTPException(404, "Device not found")
         if not device.authorized or not device.enabled:
             raise HTTPException(403, "Device is not authorized or enabled")
+        started = utcnow()
         result = await probe(device)
         if result.error_code == "TARGET_REJECTED" and device.target_scope == "network":
-            save_check(session, device, result)
+            save_check(session, device, result, started_at=started)
             raise HTTPException(403, result.detail or "Target is outside allowed networks or invalid")
-        return serialize_check(save_check(session, device, result))
+        return serialize_check(save_check(session, device, result, started_at=started))
 
     @app.get("/api/v2/devices/{device_id}/checks")
     def list_checks(device_id: int, limit: int = 100, before_id: int | None = Query(None, ge=1), session: Session = Depends(get_session), actor: str = Depends(viewer)):

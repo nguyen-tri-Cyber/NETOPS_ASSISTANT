@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 
 from shared.data_access import DataQuery, DATA_FIELDS
 from shared.timestamps import utc_iso
+from shared.measurement_semantics import measurement_definitions, measurement_for, MEASUREMENT_INSTRUCTIONS
 from services.monitoring.ai_data import execute_query, safe_value, SPECS
 from services.monitoring.db import make_engine, make_session_factory
 from services.monitoring.models import (Device, CheckResult, Metric, Incident, Notification,
@@ -88,6 +89,7 @@ def create_admin_server(sessions=None, log_roots=None, proposal_transport=None):
         'Read all NetOps operational data as administrator, including disabled/unauthorized inventory. '
         'Use real names and get_data_catalog/query_data for questions beyond the legacy tools. '
         'Follow next_before_id/next_offset to fetch further pages; a page is not the whole dataset. '
+        f'{MEASUREMENT_INSTRUCTIONS} '
         'Report measurement times separately from retrieval time. To request a mutation or live probe, '
         'use get_action_catalog then propose_action. Only the human can approve on the portal with '
         'a fresh password; you cannot approve or execute through MCP. Never ask for passwords in chat. '
@@ -101,6 +103,7 @@ def create_admin_server(sessions=None, log_roots=None, proposal_transport=None):
             **{name:{'fields':fields.split(), 'tool':'query_data'} for name,fields in ADMIN_FIELDS.items()},
             **{name:{'fields':list(spec[1]), 'tool':'read_admin_metadata'} for name,spec in METADATA.items()},
         }, 'query_schema':DataQuery.model_json_schema(), 'page_limit':50,
+        'measurement_definitions':measurement_definitions(), 'measurement_interpretation':MEASUREMENT_INSTRUCTIONS,
         'pagination':{'query_data':'next_before_id -> before_id', 'read_admin_metadata':'next_offset -> offset',
                       'read_log':'next_offset_bytes -> offset_bytes'},
         'logs':{'tool':'list_log_sources', 'roots':list(roots),
@@ -133,12 +136,16 @@ def create_admin_server(sessions=None, log_roots=None, proposal_transport=None):
                     before_id: Id | None = None) -> CallToolResult:
         """Read measured metrics for any inventory target, including inactive targets. No new measurement."""
         with sessions() as session:
-            if session.get(Device,device_id) is None:
+            device = session.get(Device,device_id)
+            if device is None:
                 raise ToolError('Device not found')
             statement=select(Metric).where(Metric.device_id==device_id)
             if before_id: statement=statement.where(Metric.id<before_id)
             rows=session.scalars(statement.order_by(Metric.id.desc()).limit(limit+1)).all()
-            return result({'device_id':device_id,'metrics':[{'id':r.id,'at':r.measured_at,'name':r.name,'value':r.value,'unit':r.unit} for r in rows[:limit]],
+            return result({'device_id':device_id,'measurement':measurement_for(device.service_type),
+                           'measurement_interpretation':MEASUREMENT_INSTRUCTIONS,
+                           'returned_metrics':len(rows[:limit]),
+                           'metrics':[{'id':r.id,'at':r.measured_at,'name':r.name,'value':r.value,'unit':r.unit} for r in rows[:limit]],
                            'next_before_id':rows[limit-1].id if len(rows)>limit else None})
 
     @server.tool(annotations=READ_ONLY)
@@ -156,6 +163,7 @@ def create_admin_server(sessions=None, log_roots=None, proposal_transport=None):
             if device.service_type not in protocols: raise ToolError('Target does not use this protocol')
             data=query_admin(session,DataQuery(resource='checks',device_id=device_id,limit=1))
             return result({'device_id':device_id,'name':device.name,'host':device.host,
+                           'measurement':measurement_for(device.service_type),
                            'observed':data['records'][0] if data['records'] else None})
 
     @server.tool(annotations=READ_ONLY)

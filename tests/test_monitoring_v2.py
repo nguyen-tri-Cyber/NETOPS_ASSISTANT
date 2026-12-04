@@ -67,7 +67,8 @@ def test_real_http_check_and_history(monkeypatch):
         assert result.status_code == 200
         assert result.json()["ok"] is True and result.json()["http_status"] == 200
         assert len(api.get(f"/api/v2/devices/{did}/checks", headers=headers()).json()) == 1
-        assert len(api.get(f"/api/v2/devices/{did}/metrics", headers=headers()).json()) == 1
+        metrics = api.get(f"/api/v2/devices/{did}/metrics", headers=headers()).json()
+        assert {m['name'] for m in metrics} == {'latency', 'check_duration'}
     finally:
         server.shutdown()
 

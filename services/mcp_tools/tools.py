@@ -83,6 +83,41 @@ def _ping_reachable(proc: subprocess.CompletedProcess[str], ip: str) -> bool:
     ) for line in output.splitlines())
 
 
+def _ping_rtt_ms(output: str, ip: str) -> float | None:
+    """Mean of echo-reply timings; '<1ms' uses its conservative upper bound."""
+    samples = []
+    for line in output.splitlines():
+        if ip.lower() not in line.lower():
+            continue
+        match = re.search(r"[=<]\s*(\d+(?:[.,]\d+)?)\s*(?:ms|мс)\b", line, re.IGNORECASE)
+        if match:
+            samples.append(float(match.group(1).replace(',', '.')))
+    return round(sum(samples) / len(samples), 6) if samples else None
+
+
+def _ping_packet_stats(output: str, ip: str) -> dict[str, Any]:
+    unknown = {'packets_sent':None, 'echo_replies':None, 'icmp_no_reply_percent':None}
+    if platform.system().lower() == 'windows':
+        # Summary labels are localized; the ordered numeric fields are stable.
+        summary = re.search(r'=\s*(\d+)[^\n=]*=\s*\d+[^\n=]*=\s*\d+[^\n]*%', output)
+        if not summary:
+            return unknown
+        sent = int(summary.group(1))
+        # Windows counts ICMP unreachable messages as received; only count echoes.
+        replies = sum(ip.lower() in line.lower() and bool(re.search(
+            r'\bTTL\s*=\s*\d+|[=<]\s*\d+(?:[.,]\d+)?\s*(?:ms|мс)\b', line, re.IGNORECASE
+        )) for line in output.splitlines())
+    else:
+        summary = re.search(r'(\d+)\s+packets transmitted,\s*(\d+)\s+(?:packets )?received', output)
+        if not summary:
+            return unknown
+        sent, replies = map(int, summary.groups())
+    if sent <= 0 or not 0 <= replies <= sent:
+        return unknown
+    return {'packets_sent':sent, 'echo_replies':replies,
+            'icmp_no_reply_percent':round(100 * (sent - replies) / sent, 2)}
+
+
 async def ping_host_impl(host: str, count: int, settings: Settings) -> dict[str, Any]:
     """Ping an allowed host and return reachability status and output."""
     try:
@@ -99,12 +134,16 @@ async def ping_host_impl(host: str, count: int, settings: Settings) -> dict[str,
             _run_ping_subprocess, ip, safe_count, settings.ping_timeout_sec
         )
         reachable = _ping_reachable(proc, ip)
+        statistics = _ping_packet_stats(proc.stdout or "", ip)
         output = (proc.stdout or proc.stderr or "").strip()[-800:]
         result = {
             "host": host,
             "resolved_ip": ip,
             "count": safe_count,
             "reachable": reachable,
+            "rtt_ms": _ping_rtt_ms(proc.stdout or "", ip) if reachable else None,
+            **statistics,
+            "sample_complete": statistics['packets_sent'] == safe_count,
             "returncode": proc.returncode,
             "output": output,
         }
@@ -118,6 +157,11 @@ async def ping_host_impl(host: str, count: int, settings: Settings) -> dict[str,
             "count": safe_count,
             "reachable": False,
             "returncode": -1,
+            "rtt_ms": None,
+            "packets_sent": None,
+            "echo_replies": None,
+            "icmp_no_reply_percent": None,
+            "sample_complete": False,
             "output": f"Ping quá thời gian chờ ({settings.ping_timeout_sec}s).",
         }
     except OSError as exc:

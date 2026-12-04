@@ -5,11 +5,12 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, or_
+from sqlalchemy import func, select, or_, case
 
 from shared.data_access import DataQuery, DATA_FIELDS
 from shared.target_classification import CATEGORY_LABELS, KIND_LABELS
 from shared.timestamps import utc_iso, vietnam_time
+from shared.measurement_semantics import measurement_for, MEASUREMENT_INSTRUCTIONS
 from services.monitoring.models import (Device, CheckResult, Metric, Incident,
     DiagnosticResult, Notification, AuditLog, ApiUser, RuntimeSetting)
 
@@ -31,7 +32,7 @@ LABELS = {'devices':'Thiết bị', 'checks':'Phép kiểm tra', 'metrics':'Tele
           'audit':'Nhật ký vận hành', 'users':'Tài khoản', 'settings':'Cấu hình thông báo',
           'knowledge':'Chức năng của công cụ'}
 KNOWLEDGE = [
-    {'id': 1, 'name':'ICMP / Ping', 'description':'Kiểm tra phản hồi ICMP từ nguồn đo. Không phản hồi ping chưa đủ kết luận website hoặc thiết bị đã ngừng hoạt động.'},
+    {'id': 1, 'name':'ICMP / Ping', 'description':'RTT chỉ tính gói có Echo Reply. Số gói gửi/nhận và tỷ lệ không phản hồi chỉ áp dụng cho mẫu ICMP đã đo; không suy ra mất gói TCP/HTTPS hay kết luận website, thiết bị ngừng hoạt động.'},
     {'id': 2, 'name':'DNS', 'description':'Kiểm tra phân giải tên miền tại nguồn đo. EAI_NONAME chưa xác minh phản hồi DNS authoritative; không tự kết luận tên miền không tồn tại toàn cầu.'},
     {'id': 3, 'name':'TCP', 'description':'Kiểm tra thiết lập kết nối đến host và cổng. Kết nối TCP thành công chưa chứng minh HTTP, TLS hay nội dung ứng dụng hoạt động.'},
     {'id': 4, 'name':'HTTP / HTTPS / Website', 'description':'Website có URL được tách thành hostname, cổng và đường dẫn. HTTP kiểm tra phản hồi HTTP; HTTPS đi qua DNS → TCP → TLS → HTTP. DNS thất bại thì các bước sau chưa được đánh giá. DNS/TCP trong chẩn đoán là phép kiểm tra bổ sung, không thay đổi dịch vụ đã khai báo.'},
@@ -47,7 +48,9 @@ AUDIT_KEYS = {'incident_id', 'device_id', 'enabled', 'authorized', 'service_type
 DIAGNOSTIC_KEYS = {'ok', 'simulated', 'data', 'error', 'name', 'error_code', 'error_kind',
                    'dns_reason', 'measured_at', 'source', 'protocol', 'status', 'http_status',
                    'latency_ms', 'cert_expires_at', 'reachable', 'open', 'returncode', 'count',
-                   'address_count', 'line_count', 'truncated', 'notice', 'message'}
+                   'address_count', 'line_count', 'truncated', 'notice', 'message',
+                   'rtt_ms','packets_sent','echo_replies','icmp_no_reply_percent','sample_complete',
+                   'check_duration_ms'}
 
 
 def safe_value(value):
@@ -75,6 +78,22 @@ def safe_value(value):
 
 def resources_for(role):
     return [name for name in LABELS if role == 'admin' or name not in ADMIN_RESOURCES]
+
+
+def check_measurement_context(session, statement, query):
+    total, successful, timeouts, first, last = session.execute(statement.with_only_columns(
+        func.count(CheckResult.id), func.sum(case((CheckResult.ok.is_(True), 1), else_=0)),
+        func.sum(case((CheckResult.error_code == 'TIMEOUT', 1), else_=0)),
+        func.min(CheckResult.checked_at), func.max(CheckResult.checked_at))).one()
+    protocols = session.scalars(statement.with_only_columns(Device.service_type).distinct().limit(7)).all()
+    return {'protocols':sorted(protocols), 'definitions':{p:measurement_for(p) for p in protocols},
+            'protocol_scope':'current inventory configuration; historical protocol changes are not snapshotted',
+            'total_checks':total, 'successful_checks':int(successful or 0),
+            'failed_checks':total-int(successful or 0), 'timeout_checks':int(timeouts or 0),
+            'first_at':utc_iso(first), 'last_at':utc_iso(last),
+            'outcome_filter':{k:v for k,v in {'ok':query.ok, 'error_code':query.error_code}.items() if v is not None},
+            'population_scope':'same target/time filters before ok/error_code filters; all matching rows, not just this page',
+            'interpretation':MEASUREMENT_INSTRUCTIONS}
 
 
 def execute_query(session, query: DataQuery, role: str):
@@ -124,6 +143,7 @@ def execute_query(session, query: DataQuery, role: str):
     elif related:
         statement = statement.join(Device, model.device_id == Device.id)
     filters = []
+    outcome_filters = []
     for name in ('device_id', 'service_type', 'target_category', 'target_kind', 'enabled', 'authorized'):
         value = getattr(query, name)
         if value is None:
@@ -153,7 +173,7 @@ def execute_query(session, query: DataQuery, role: str):
     if query.ok is not None:
         if query.resource != 'checks':
             raise HTTPException(422, {'code':'AI_DATA_FILTER_INVALID', 'field':'ok'})
-        filters.append(CheckResult.ok == query.ok)
+        outcome_filters.append(CheckResult.ok == query.ok)
     exact_filters = {'error_code':('checks', 'error_code'), 'metric_name':('metrics','name'),
                      'protocol':('diagnostics','protocol'), 'severity':('incidents','severity'),
                      'channel':('notifications','channel'), 'actor':('audit diagnostics','actor'),
@@ -163,7 +183,8 @@ def execute_query(session, query: DataQuery, role: str):
         if value is not None:
             if query.resource not in resources.split():
                 raise HTTPException(422, {'code':'AI_DATA_FILTER_INVALID', 'field':name})
-            filters.append(getattr(model, column_name) == value)
+            destination = outcome_filters if name == 'error_code' else filters
+            destination.append(getattr(model, column_name) == value)
     if query.fields and any(field not in fields.split() for field in query.fields):
         raise HTTPException(422, {'code':'AI_DATA_FIELD_INVALID'})
     for name in ('since', 'until'):
@@ -173,13 +194,24 @@ def execute_query(session, query: DataQuery, role: str):
                 raise HTTPException(422, {'code':'AI_DATA_FILTER_INVALID', 'field':name})
             column = getattr(model, time_field)
             filters.append(column >= value if name == 'since' else column <= value)
-    statement = statement.where(*filters)
+    population = statement.where(*filters)
+    statement = population.where(*outcome_filters)
     result['total'] = session.scalar(select(func.count()).select_from(statement.subquery()))
+    if query.resource == 'checks':
+        result['measurement_context'] = check_measurement_context(session, population, query)
     if query.aggregate == 'stats':
         if query.resource not in ('checks', 'metrics') or query.group_by or query.before_id:
             raise HTTPException(422, {'code':'AI_DATA_FILTER_INVALID', 'field':'aggregate'})
         if query.resource == 'metrics' and not query.metric_name:
             raise HTTPException(422, {'code':'AI_DATA_FILTER_INVALID', 'field':'metric_name'})
+        if query.resource == 'checks' or query.metric_name == 'latency':
+            protocols = session.scalars(statement.with_only_columns(Device.service_type).distinct().limit(2)).all()
+            if len(protocols) > 1:
+                raise HTTPException(422, {'code':'AI_DATA_FILTER_INVALID', 'field':'service_type',
+                                         'message':'Latency statistics require a single protocol.'})
+            if query.resource == 'metrics':
+                result['measurement_context'] = {'protocols':protocols,
+                    'definitions':{p:measurement_for(p) for p in protocols}, 'interpretation':MEASUREMENT_INSTRUCTIONS}
         field = 'latency_ms' if query.resource == 'checks' else 'value'
         if query.resource == 'metrics':
             units = session.scalars(statement.with_only_columns(Metric.unit).distinct().limit(2)).all()
@@ -287,6 +319,17 @@ def render_query(result):
         text += f"\nCòn dữ liệu. Để xem tiếp, hỏi trang tiếp theo của {label.lower()} với before_id={result['next_before_id']}."
     if result.get('search_mode') == 'keywords':
         text += '\n\nĐối chiếu theo từ khóa trong danh mục chức năng.'
+    context = result.get('measurement_context')
+    if context:
+        for definition in context['definitions'].values():
+            text += f"\n\n{definition['label']} (ms): {definition['includes']} {definition['limitation']}"
+        if 'total_checks' in context:
+            text += (f"\nPhạm vi dữ liệu: {vietnam_time(context['first_at'])} → {vietnam_time(context['last_at'])}. "
+                     f"Tổng {context['total_checks']} lượt; {context['successful_checks']} thành công; "
+                     f"{context['failed_checks']} không đạt, trong đó {context['timeout_checks']} timeout. "
+                     'Các số đếm này dùng cùng bộ lọc mục tiêu/thời gian trước bộ lọc kết quả.')
+        if 'stats' in result:
+            text += '\nThống kê chỉ tính mẫu có giá trị trong bộ lọc đã chọn; timeout/null không được tính bằng 0 ms.'
     category = result['query'].get('target_category')
     if category in CATEGORY_LABELS:
         text = f"Phân hệ: {CATEGORY_LABELS[category]}.\n\n" + text

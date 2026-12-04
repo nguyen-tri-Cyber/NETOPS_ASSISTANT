@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from shared.timestamps import vietnam_time
 from shared.tool_errors import ERRORS, DNS_REASONS
 from shared.target_classification import CATEGORY_LABELS, KIND_LABELS
+from shared.measurement_semantics import ping_description, measurement_for
 
 
 class EvidenceSelection(BaseModel):
@@ -39,7 +40,7 @@ def tool_brief(result):
     if code in ('DNS_RESOLUTION_FAILED', 'DNS_TIMEOUT'):
         return 'Phép chẩn đoán bổ sung thất bại ở bước phân giải tên miền (DNS).'
     if code == 'ICMP_TIMEOUT':
-        return 'Phép chẩn đoán bổ sung không nhận được phản hồi ping trong thời gian chờ.'
+        return 'Phép chẩn đoán ping hết thời gian chạy; chưa đủ để kết luận không có phản hồi hoặc tính tỷ lệ mất gói.'
     if code in ERRORS and ERRORS[code][0] == 'policy':
         return 'Phép chẩn đoán bổ sung bị chặn bởi phạm vi cấp phép; chưa có kết quả đo dịch vụ.'
     if not result.ok or code in ERRORS:
@@ -53,7 +54,7 @@ def tool_brief(result):
                 'unreachable':'Phép chẩn đoán bổ sung chưa kết nối được TCP.'}.get(result.data.get('status'),
                     'Đã nhận kết quả TCP nhưng chưa rõ trạng thái.')
     if result.name == 'ping_host':
-        return 'Có phản hồi ping.' if result.data.get('reachable') else 'Không nhận được phản hồi ping; chưa đủ để đánh giá dịch vụ web.'
+        return ping_description(result.data)
     return 'Đã đọc nhật ký; cần đối chiếu nội dung trong hệ thống.'
 
 
@@ -91,7 +92,8 @@ def build_grounding(evidence, results):
             text += f" HTTP: {check['http_status']}."
         latency = check.get('latency_ms')
         if type(latency) in (int, float) and math.isfinite(latency) and latency >= 0:
-            text += f' Độ trễ: {latency} ms.'
+            definition = measurement_for(service.lower())
+            text += f" {definition['label']}: {latency} ms. {definition['limitation']}"
         if check.get('cert_expires_at'):
             text += f" Chứng chỉ TLS hết hạn: {vietnam_time(check['cert_expires_at'])}."
         observations[ref] = text

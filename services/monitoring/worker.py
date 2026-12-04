@@ -2,14 +2,22 @@
 import asyncio
 import logging
 import os
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from sqlalchemy import or_, select
 from services.monitoring.db import make_engine, make_session_factory
-from services.monitoring.models import Device, utcnow
+from services.monitoring.models import Device, utcnow, utc_timestamp
 from services.monitoring.probe import probe
 from services.monitoring.repository import save_check
 
 logger = logging.getLogger("netops.monitor")
+
+
+@dataclass(frozen=True)
+class CheckClaim:
+    device_id: int
+    scheduled_at: datetime
+    lease_until: datetime
 
 
 def claim_due(sessions, limit: int):
@@ -19,33 +27,37 @@ def claim_due(sessions, limit: int):
         devices = session.scalars(
             select(Device).where(Device.enabled.is_(True), Device.authorized.is_(True),
                                  or_(Device.next_check_at.is_(None), Device.next_check_at <= now))
-            .order_by(Device.id).limit(limit).with_for_update(skip_locked=True)
+            .order_by(Device.next_check_at.asc().nullsfirst(), Device.id).limit(limit).with_for_update(skip_locked=True)
         ).all()
-        ids = [d.id for d in devices]
+        claims = []
         for device in devices:
-            device.next_check_at = now + timedelta(seconds=max(device.timeout_seconds + 10, 30))
+            lease_until = now + timedelta(seconds=max(device.timeout_seconds + 10, 30))
+            claims.append(CheckClaim(device.id, utc_timestamp(device.next_check_at) or now, lease_until))
+            device.next_check_at = lease_until
         session.commit()
-        return ids
+        return claims
 
 
-async def check_one(sessions, device_id: int):
+async def check_one(sessions, claim: CheckClaim):
     with sessions() as session:
-        device = session.get(Device, device_id)
+        device = session.get(Device, claim.device_id)
         if not device or not device.enabled or not device.authorized:
             return None
+        started = utcnow()
         result = await probe(device)
         if result.error_code == "TARGET_REJECTED":
-            logger.warning("Device %s target rejected: %s", device_id, result.detail)
-        check = save_check(session, device, result)
+            logger.warning("Device %s target rejected: %s", claim.device_id, result.detail)
+        check = save_check(session, device, result, started_at=started,
+                           scheduled_at=claim.scheduled_at, lease_until=claim.lease_until)
         return check.id
 
 
 async def run_once(sessions, concurrency: int = 8):
-    ids = await asyncio.to_thread(claim_due, sessions, concurrency)
-    results = await asyncio.gather(*(check_one(sessions, did) for did in ids), return_exceptions=True)
-    for did, result in zip(ids, results):
+    claims = await asyncio.to_thread(claim_due, sessions, concurrency)
+    results = await asyncio.gather(*(check_one(sessions, claim) for claim in claims), return_exceptions=True)
+    for claim, result in zip(claims, results):
         if isinstance(result, Exception):
-            logger.exception("Check failed for device %s: %s", did, result)
+            logger.error("Check failed for device %s: %s", claim.device_id, result)
     return results
 
 
@@ -55,9 +67,31 @@ async def run_forever():
     concurrency = int(os.getenv("MONITOR_CONCURRENCY", "8"))
     if not 1 <= concurrency <= 64:
         raise ValueError("MONITOR_CONCURRENCY must be 1..64")
-    while True:
-        await run_once(sessions, concurrency)
-        await asyncio.sleep(2)
+    await run_scheduler(sessions, concurrency)
+
+
+async def run_scheduler(sessions, concurrency: int):
+    """Refill free slots without waiting for the slowest target in a batch."""
+    pending = {}
+    try:
+        while True:
+            capacity = concurrency - len(pending)
+            if capacity:
+                claims = await asyncio.to_thread(claim_due, sessions, capacity)
+                for claim in claims:
+                    pending[asyncio.create_task(check_one(sessions, claim))] = claim.device_id
+            if not pending:
+                await asyncio.sleep(1)
+                continue
+            done, _ = await asyncio.wait(pending, timeout=1, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                device_id = pending.pop(task)
+                if task.exception() is not None:
+                    logger.error("Check failed for device %s: %s", device_id, task.exception())
+    finally:
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
 
 
 if __name__ == "__main__":

@@ -10,11 +10,12 @@ from services.monitoring.db import make_engine, make_session_factory
 from services.monitoring.evidence import device_evidence
 from services.monitoring.models import Device, Metric, Incident, CheckResult
 from shared.timestamps import utc_iso
+from shared.measurement_semantics import MEASUREMENT_INSTRUCTIONS
 
 
 def create_server(sessions=None):
     sessions = sessions or make_session_factory(make_engine())
-    server = MCPServer(name="netops-monitor-readonly", instructions="Only read measured evidence for authorized devices.")
+    server = MCPServer(name="netops-monitor-readonly", instructions="Only read measured evidence for authorized devices. " + MEASUREMENT_INSTRUCTIONS)
 
     def payload(data):
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, ensure_ascii=False))],
@@ -41,10 +42,12 @@ def create_server(sessions=None):
                     limit: Annotated[int, Field(strict=True, ge=1, le=100)] = 20) -> CallToolResult:
         """Read measured latency history for an authorized device ID."""
         with sessions() as session:
-            authorized_evidence(session, device_id)
+            evidence = authorized_evidence(session, device_id)
             rows = session.scalars(select(Metric).where(Metric.device_id == device_id)
                                    .order_by(Metric.id.desc()).limit(limit)).all()
-            return payload({"device_id": device_id, "metrics": [{"at": utc_iso(x.measured_at), "name": x.name,
+            return payload({"device_id": device_id, "measurement":evidence['measurement'],
+                         "measurement_interpretation":MEASUREMENT_INSTRUCTIONS, "returned_metrics":len(rows),
+                         "metrics": [{"at": utc_iso(x.measured_at), "name": x.name,
                          "value": x.value, "unit": x.unit} for x in rows]})
 
     @server.tool()
