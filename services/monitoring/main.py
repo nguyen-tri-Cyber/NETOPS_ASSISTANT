@@ -26,6 +26,7 @@ from services.monitoring.intelligence import install_intelligence
 from services.monitoring.rate_limit import consume
 from services.monitoring.operations import install_operations
 from services.monitoring.snmp_api import install_snmp_api
+from services.monitoring.discovery_api import install_discovery_api
 from services.agent.llm_client import LLMGatewayError
 
 
@@ -114,6 +115,7 @@ def create_app(engine=None):
     install_intelligence(app, get_session, operator)
     install_operations(app, get_session, admin, operator)
     install_snmp_api(app, get_session, viewer, admin)
+    install_discovery_api(app, get_session, viewer, admin)
 
     @app.get("/health")
     def health():

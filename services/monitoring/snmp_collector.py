@@ -82,7 +82,7 @@ class Reader:
             return int(value)
         return value.prettyPrint()[:512]
 
-    async def walk(self, root):
+    async def walk(self, root, *, physical=False):
         from pysnmp.hlapi.v3arch.asyncio import bulk_walk_cmd, ObjectType, ObjectIdentity
         result = {}
         last = tuple(map(int, root.split('.')))
@@ -101,7 +101,8 @@ class Reader:
                 if current <= last:
                     raise SnmpError('SNMP_NON_INCREASING_OID')
                 last = current
-                parsed = self.value(value)
+                parsed = (':'.join(f'{n:02x}' for n in value.asOctets())
+                          if physical and hasattr(value,'asOctets') else self.value(value))
                 if parsed is None:
                     return result
                 result[key[len(root)+1:]] = parsed
@@ -110,7 +111,7 @@ class Reader:
         return result
 
 
-async def collect(host, profile, *, system_only=False):
+async def collect(host, profile, *, system_only=False, discovery=False):
     """Resolve once, enforce every DNS answer's CIDR, then connect to pinned IP."""
     from pysnmp.hlapi.v3arch.asyncio import (SnmpEngine, CommunityData, UsmUserData,
         UdpTransportTarget, Udp6TransportTarget, ContextData,
@@ -175,6 +176,9 @@ async def collect(host, profile, *, system_only=False):
                     if len(index.split('.')) == 6 and states.get(index) == 3:
                         macs.append({'mac':':'.join(f'{int(n):02x}' for n in index.split('.')),
                             'bridge_port':port, 'if_index':bridge.get(str(port)), 'vlans':[]})
+            if discovery:
+                extra = await discovery_tables(reader, list(interfaces.values()))
+                return {'system':system,'interfaces':list(interfaces.values()),'macs':macs,**extra,'source':'snmp'}
             # Standard HOST-RESOURCES-MIB CPU; no vendor values guessed.
             cpu = await reader.walk('1.3.6.1.2.1.25.3.3.1.2')
             storage = {}
@@ -213,3 +217,48 @@ async def collect(host, profile, *, system_only=False):
     finally:
         if engine is not None:
             engine.close_dispatcher()
+
+
+async def discovery_tables(reader, interfaces):
+    """Only IPv4 neighbors with valid ARP types; LLDP local identifiers are not ifIndex."""
+    import ipaddress
+    neighbors=[]
+    local_macs=await reader.walk('1.3.6.1.2.1.2.2.1.6',physical=True)
+    local_ips=await reader.walk('1.3.6.1.2.1.4.20.1.2')
+    local_addresses=[{'ip':str(ipaddress.IPv4Address(index)),'if_index':ifindex,'mac':local_macs.get(str(ifindex))}
+                     for index,ifindex in local_ips.items() if len(index.split('.'))==4]
+    physical=await reader.walk('1.3.6.1.2.1.4.35.1.4',physical=True)
+    types=await reader.walk('1.3.6.1.2.1.4.35.1.6') if physical else {}
+    states=await reader.walk('1.3.6.1.2.1.4.35.1.7') if physical else {}
+    for index,mac in physical.items():
+        parts=index.split('.')
+        if len(parts)==7 and parts[1:3]==['1','4'] and types.get(index) in (3,4) and states.get(index) in (1,2,3,4,6):
+            neighbors.append({'ip':str(ipaddress.IPv4Address(bytes(map(int,parts[3:])))),
+                              'mac':mac,'if_index':int(parts[0]),'table':'ipNetToPhysical'})
+    legacy=await reader.walk('1.3.6.1.2.1.4.22.1.2',physical=True)
+    legacy_types=await reader.walk('1.3.6.1.2.1.4.22.1.4') if legacy else {}
+    for index,mac in legacy.items():
+        parts=index.split('.')
+        if len(parts)==5 and legacy_types.get(index) in (3,4):
+            neighbors.append({'ip':str(ipaddress.IPv4Address(bytes(map(int,parts[1:])))),
+                              'mac':mac,'if_index':int(parts[0]),'table':'ipNetToMedia'})
+    remote=await reader.walk('1.0.8802.1.1.2.1.4.1.1.4')
+    capabilities=await reader.walk('1.0.8802.1.1.2.1.4.1.1.12',physical=True) if remote else {}
+    local_ids=await reader.walk('1.0.8802.1.1.2.1.3.7.1.3') if remote else {}
+    local_types=await reader.walk('1.0.8802.1.1.2.1.3.7.1.2') if remote else {}
+    uplinks=set(); unresolved=[]
+    for index in remote:
+        parts=index.split('.')
+        if len(parts)!=3: continue
+        # LLDP may come from a workstation. Only bridge/router enabled bits establish an uplink.
+        caps=str(capabilities.get(index,''))
+        try: network_peer=bool(int(caps.split(':')[0],16) & 0x28)
+        except ValueError: network_peer=False
+        if not network_peer: continue
+        local=parts[1]
+        field={5:'name',1:'alias'}.get(local_types.get(local))
+        matches=[i['if_index'] for i in interfaces if field and i.get(field) and i[field]==local_ids.get(local)]
+        if len(matches)==1: uplinks.add(matches[0])
+        else: unresolved.append(local)
+    return {'neighbors':neighbors,'local_addresses':local_addresses,'lldp_uplinks':sorted(uplinks),
+            'lldp_unresolved_local_ports':sorted(set(unresolved))}

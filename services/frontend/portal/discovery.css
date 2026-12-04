@@ -1,0 +1,6 @@
+.discovery-filters { display:flex; flex-wrap:wrap; gap:1rem; align-items:end; margin:1rem 0; }
+.discovery-filters label { flex:1; min-width:12rem; }
+.discovery-source { padding:1rem 0; border-bottom:1px solid var(--line); }
+.discovery-evidence { white-space:pre-wrap; overflow-wrap:anywhere; max-width:32rem; font-size:.75rem; margin:0; }
+#discovery-import-form textarea { width:100%; font-family:Consolas,monospace; }
+@media(max-width:480px) { .discovery-filters label { min-width:0; flex-basis:100%; } }

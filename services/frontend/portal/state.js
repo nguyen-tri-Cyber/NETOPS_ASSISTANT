@@ -119,11 +119,13 @@ export async function request(path, options = {}) {
     };
     let code = "";
     let serverMessage = '';
-    if ((path === "/chat" && [403, 404].includes(response.status)) || path.startsWith('/agent/') || path.includes('/snmp/')) {
+    if ((path === "/chat" && [403, 404].includes(response.status)) || path.startsWith('/agent/') || path.includes('/snmp/') || path.startsWith('/discovery/') || path.startsWith('/inventory')) {
       try {
         const body = await response.json();
         if (Object.hasOwn(contextErrors, body?.detail?.code)) code = body.detail.code;
         if (path.startsWith('/agent/') && typeof body?.detail === 'string') serverMessage = body.detail;
+        if ((path.startsWith('/discovery/') || path.startsWith('/inventory')) && typeof body?.detail === 'string') serverMessage = body.detail;
+        if (path.startsWith('/discovery/') && Array.isArray(body?.detail)) serverMessage = body.detail.map(x => `${x.loc?.slice(1).join('.')}: ${x.msg}`).join('; ');
         if (path.includes('/snmp/') && typeof body?.detail?.code === 'string') {
           code = body.detail.code;
           serverMessage = `${body.detail.message || 'SNMP chưa thành công.'} (${code})`;

@@ -87,6 +87,7 @@ services:
     build: {context: ., dockerfile: infra/Dockerfile}
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn services.monitoring.main:app --host 0.0.0.0 --port 8010"]
     environment:
+      DISCOVERY_CONTAINER_NETWORKS: ${MONITOR_SUBNET:-172.30.44.0/24}
       SNMP_SECRET_DIR: /run/secrets/snmp
       AGENT_PROPOSAL_TOKEN_FILE: /run/secrets/chatgpt_mcp_authorization
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
@@ -125,6 +126,7 @@ services:
     <<: *app
     command: ["python", "-m", "services.monitoring.worker"]
     environment:
+      DISCOVERY_CONTAINER_NETWORKS: ${MONITOR_SUBNET:-172.30.44.0/24}
       SNMP_SECRET_DIR: /run/secrets/snmp
       SNMP_CONCURRENCY: ${SNMP_CONCURRENCY:-2}
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops

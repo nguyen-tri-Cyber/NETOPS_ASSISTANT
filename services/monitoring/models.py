@@ -35,6 +35,53 @@ class Device(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class DiscoveryScope(Base):
+    __tablename__ = 'discovery_scopes'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    cidr: Mapped[str] = mapped_column(String(43), unique=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    interval_seconds: Mapped[int] = mapped_column(Integer, default=3600)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DiscoveryJob(Base):
+    __tablename__ = 'discovery_jobs'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scope_id: Mapped[int] = mapped_column(ForeignKey('discovery_scopes.id'), index=True)
+    status: Mapped[str] = mapped_column(String(16), default='queued', index=True)
+    lease_token: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    active_slot: Mapped[int | None] = mapped_column(Integer, nullable=True, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class InventoryAsset(Base):
+    __tablename__ = 'inventory_assets'
+    __table_args__ = (UniqueConstraint('scope_id', 'identity_key', name='uq_inventory_identity'),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scope_id: Mapped[int] = mapped_column(ForeignKey('discovery_scopes.id'), index=True)
+    identity_key: Mapped[str] = mapped_column(String(64))
+    mac: Mapped[str | None] = mapped_column(String(17), nullable=True, index=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    latest: Mapped[dict] = mapped_column(JSON, default=dict)
+    monitoring_device_id: Mapped[int | None] = mapped_column(ForeignKey('devices.id', ondelete='SET NULL'), nullable=True, index=True)
+
+
+class DiscoveryObservation(Base):
+    __tablename__ = 'discovery_observations'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey('inventory_assets.id'), index=True)
+    job_id: Mapped[int | None] = mapped_column(ForeignKey('discovery_jobs.id'), nullable=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    data: Mapped[dict] = mapped_column(JSON)
+
+
 class CheckResult(Base):
     __tablename__ = "check_results"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

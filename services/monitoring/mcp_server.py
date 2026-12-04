@@ -16,7 +16,7 @@ from services.monitoring.snmp_service import snmp_evidence
 
 def create_server(sessions=None):
     sessions = sessions or make_session_factory(make_engine())
-    server = MCPServer(name="netops-monitor-readonly", instructions="Only read measured evidence for authorized devices. " + MEASUREMENT_INSTRUCTIONS)
+    server = MCPServer(name="netops-monitor-readonly", instructions="Read monitoring evidence for authorized devices, or saved discovery inventory including unconfirmed assets. Discovery is not monitoring authorization. Never scan or enroll through these tools. " + MEASUREMENT_INSTRUCTIONS)
 
     def payload(data):
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, ensure_ascii=False))],
@@ -87,5 +87,15 @@ def create_server(sessions=None):
         with sessions() as session:
             authorized_evidence(session, device_id)
             return payload(snmp_evidence(session, device_id, limit, before_id))
+
+    @server.tool()
+    def get_discovery(limit: Annotated[int, Field(strict=True,ge=1,le=50)] = 20,
+                      before_id: Annotated[int, Field(strict=True,ge=1)] | None = None,
+                      scope_id: Annotated[int, Field(strict=True,ge=1)] | None = None,
+                      asset_id: Annotated[int, Field(strict=True,ge=1)] | None = None) -> CallToolResult:
+        """Read saved discovery inventory (including unconfirmed assets) and IP history. No scan or authorization writes."""
+        from services.monitoring.discovery_ai import discovery_evidence
+        with sessions() as session:
+            return payload(discovery_evidence(session,limit,before_id,scope_id,asset_id))
 
     return server

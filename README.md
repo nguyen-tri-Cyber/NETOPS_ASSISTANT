@@ -34,6 +34,13 @@ xem interface, băng thông và MAC/VLAN từ phép đo thực. Cần chuẩn b�
 server và kết nối mạng quản trị; xem [hướng dẫn SNMP](docs/SNMP_MONITORING.md)
 và [kết quả kiểm chứng](docs/SNMP_VERIFICATION.md).
 
+**Network Discovery & Device Inventory** cho phép admin cấu hình dải IPv4 được phép,
+khám phá theo lịch bằng ICMP/PTR và bằng chứng SNMP ARP/MAC, giữ lịch sử IP/MAC,
+đọc dữ liệu qua AI/MCP và xác nhận hàng loạt trước khi cấp quyền Monitoring.
+Không tạo scope hoặc dữ liệu mẫu trong production. Xem
+[hướng dẫn discovery](docs/NETWORK_DISCOVERY.md) và
+[báo cáo kiểm thử / file thay đổi](docs/NETWORK_DISCOVERY_VERIFICATION.md).
+
 ```powershell
 docker compose ps
 docker compose logs --tail 80 monitor-api agent llm

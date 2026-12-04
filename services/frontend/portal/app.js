@@ -31,6 +31,7 @@ import {
 } from "./monitoring-workspace.js";
 import { createUserDialog } from "./user-management.js";
 import { snmpView, snmpAction, invalidateSnmp } from './snmp.js';
+import { discoveryView, inventoryView, discoveryAction, loadDiscovery, invalidateDiscovery } from './discovery.js';
 import {
   loadOverviewChecks,
   changeOverviewCategory,
@@ -46,6 +47,8 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const pages = {
+  discovery: ['Network Discovery', 'Phát hiện thiết bị trong phạm vi mạng được quản trị viên cho phép.', discoveryView],
+  inventory: ['Device Inventory', 'Lưu bằng chứng nhận diện, lịch sử IP và xác nhận quyền giám sát.', inventoryView],
   snmp: ['SNMP Monitoring', 'Dữ liệu cổng mạng và băng thông được thiết bị cung cấp.', snmpView],
   overview: [
     "Tổng quan",
@@ -314,6 +317,7 @@ async function refresh() {
     s.loaded = true;
     s.updated = new Date().toISOString();
     if (s.page === 'snmp' && s.snmpDevice && !s.snmpLoading) await snmpAction('snmp-refresh',s.snmpDevice,render);
+    if (['discovery','inventory'].includes(s.page)) await loadDiscovery(render);
     reconcileEvidenceContext();
     if (s.selected && !devices.some((d) => String(d.id) === s.selected)) {
       s.selected = "";
@@ -392,6 +396,7 @@ async function loadAudit() {
 function disconnect() {
   sessionVersion++;
   invalidateSnmp();
+  invalidateDiscovery();
   clearTimeout(pollTimer);
   invalidateRequests();
   Object.assign(s, {
@@ -518,6 +523,7 @@ async function navigate() {
   $("menu-toggle").setAttribute("aria-expanded", "false");
   if (s.page !== "ai" && s.aiBusy) stopAI();
   render();
+  if (s.connected && s.loaded && ['discovery','inventory'].includes(s.page)) await loadDiscovery(render);
   if (s.connected && s.loaded && s.page === "overview") {
     void loadOverviewExtras(sessionVersion);
   }
@@ -564,6 +570,7 @@ async function changeCategory(category) {
 }
 
 async function action(name, id) {
+  if (name.startsWith('discovery-')) return discoveryAction(name,id,render);
   if (name === 'snmp' || name.startsWith('snmp-')) return snmpAction(name,id,render);
   if (name === 'refresh-approvals' || name === 'older-approvals') {
     await loadProposals(name === 'older-approvals'); render(); return;

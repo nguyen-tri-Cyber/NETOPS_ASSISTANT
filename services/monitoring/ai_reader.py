@@ -205,6 +205,10 @@ def read_results(session, plan, role, actor):
 async def data_events(session, data, request, actor):
     """Return None for the existing diagnosis path; errors never become data facts."""
     role = principal_role(request, actor)
+    from services.monitoring.discovery_ai import discovery_data_events
+    discovery_events = discovery_data_events(session,data,actor,normalized(data.question))
+    if discovery_events is not None:
+        return discovery_events
     from services.monitoring.snmp_ai import snmp_data_events
     snmp_events = snmp_data_events(session,data,actor,normalized(data.question))
     if snmp_events is not None:

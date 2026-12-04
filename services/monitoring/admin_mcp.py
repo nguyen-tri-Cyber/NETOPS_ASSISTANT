@@ -110,6 +110,8 @@ def create_admin_server(sessions=None, log_roots=None, proposal_transport=None):
     def get_data_catalog() -> CallToolResult:
         """Discover every readable resource, field, query filter, pagination rule and log source."""
         return result({'source':'application.catalog', 'resources':{
+            'discovery':{'tool':'get_discovery','fields':['assets','observations','latest','last_seen_at','ip_change_requires_review'],
+                         'notice':'Saved inventory including unconfirmed assets; no scanning or enrollment'},
             'snmp':{'tool':'get_snmp','fields':['snapshots','interfaces','macs','measured_at','error_code'],
                     'notice':'Read-only saved evidence, never device credentials or configuration writes'},
             **{name:{'fields':fields.split(), 'tool':'query_data'} for name,fields in ADMIN_FIELDS.items()},
@@ -122,6 +124,14 @@ def create_admin_server(sessions=None, log_roots=None, proposal_transport=None):
                 'notice':'Only mounted .log/.jsonl files. Docker stdout and LLM usage are unavailable unless collected into these roots.'},
         'excluded':['credentials and password hashes','session tokens and CSRF','arbitrary SQL/shell/filesystem','direct writes and live probes'],
         'approval_tools':['get_action_catalog','propose_action','get_action_status']})
+
+    @server.tool(annotations=READ_ONLY)
+    def get_discovery(limit: Limit = 20, before_id: Id | None = None,
+                      scope_id: Id | None = None, asset_id: Id | None = None) -> CallToolResult:
+        """Read saved inventory and paginated IP/location evidence, including unconfirmed assets. No live probes or writes."""
+        from services.monitoring.discovery_ai import discovery_evidence
+        with sessions() as session:
+            return result(discovery_evidence(session,limit,before_id,scope_id,asset_id))
 
     @server.tool(annotations=READ_ONLY)
     def query_data(query: DataQuery) -> CallToolResult:
