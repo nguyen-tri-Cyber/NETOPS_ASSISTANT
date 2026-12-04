@@ -6,3 +6,5 @@ jsonschema==4.26.0
 SQLAlchemy==2.0.44
 alembic==1.17.2
 psycopg[binary]==3.2.12
+pysnmp==7.1.26
+cryptography==50.0.2

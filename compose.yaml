@@ -87,6 +87,7 @@ services:
     build: {context: ., dockerfile: infra/Dockerfile}
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn services.monitoring.main:app --host 0.0.0.0 --port 8010"]
     environment:
+      SNMP_SECRET_DIR: /run/secrets/snmp
       AGENT_PROPOSAL_TOKEN_FILE: /run/secrets/chatgpt_mcp_authorization
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
       MONITOR_MODE: ${MONITOR_MODE:-production}
@@ -107,6 +108,8 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       TELEGRAM_CHAT_IDS: ${TELEGRAM_CHAT_IDS:-}
     secrets: [chatgpt_mcp_authorization]
+    volumes:
+      - ${SNMP_SECRETS_PATH:-./data/snmp-secrets}:/run/secrets/snmp:ro
     depends_on:
       monitor-db: {condition: service_healthy}
       agent: {condition: service_healthy}
@@ -122,6 +125,8 @@ services:
     <<: *app
     command: ["python", "-m", "services.monitoring.worker"]
     environment:
+      SNMP_SECRET_DIR: /run/secrets/snmp
+      SNMP_CONCURRENCY: ${SNMP_CONCURRENCY:-2}
       MONITOR_DATABASE_URL: postgresql+psycopg://netops:${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}@monitor-db:5432/netops
       ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-127.0.0.1/32,::1/128,172.30.44.0/24}
       MONITOR_CONCURRENCY: ${MONITOR_CONCURRENCY:-8}
@@ -132,6 +137,9 @@ services:
     depends_on:
       monitor-api: {condition: service_healthy}
     networks: [monitor-internal]
+
+    volumes:
+      - ${SNMP_SECRETS_PATH:-./data/snmp-secrets}:/run/secrets/snmp:ro
 
   monitor-notify:
     <<: *app
