@@ -16,6 +16,8 @@ Mở **http://localhost:8010**. Tài khoản có trong `.env`:
 Cấu hình hiện tại đã được giữ lại trong `.env`; không cần tạo lại database.
 
 Chỉ có một cấu hình mặc định: `compose.yaml`, project `netops-product`, cổng 8010.
+Hai dịch vụ ChatGPT cũng đã nằm trong file này; `docker compose down` dừng và xóa
+toàn bộ 10 container. Máy này đã giữ cấu hình tunnel và key cũ, không cần nhập lại.
 Quản trị viên thêm/sửa website ngay tại **Dịch vụ & Website** trên portal, chọn phạm vi
 **Website công khai trên Internet** rồi lưu; không cần sửa `.env` hoặc khởi động lại dịch vụ.
 Các website đang giám sát được lưu trong database. Docker vận hành portal, database và worker.
@@ -31,6 +33,8 @@ Xem [hợp đồng, migration và kiểm chứng](docs/TARGET_MANAGEMENT.md).
 docker compose ps
 docker compose logs --tail 80 monitor-api agent llm
 docker compose stop
+# Dừng và xóa toàn bộ container, giữ dữ liệu:
+docker compose down
 # Chạy lại, không build nếu mã nguồn không thay đổi:
 docker compose up -d --wait
 ```
@@ -40,14 +44,15 @@ docker compose up -d --wait
 Có thể dùng gói `dist/netops-assistant-docker.zip`: giải nén rồi mở thư mục
 `netops-assistant`. Xem [START_HERE.md](START_HERE.md) để thiết lập lần đầu.
 Gói chứa mã nguồn, giao diện, Dockerfile, Compose và migration; Docker tự build image,
-cài thư viện và khởi động cả tám dịch vụ bằng lệnh ở trên. Máy chạy chỉ cần Docker,
+cài thư viện và khởi động cả mười dịch vụ bằng lệnh ở trên. Máy chạy chỉ cần Docker,
 không cần cài Python, Node.js hay PostgreSQL riêng.
 
 Cần Docker Engine/Desktop với Compose v2, Internet tới nhà cung cấp AI và kết nối tới thiết bị.
 Copy `.env.example` thành `.env`, điền mật khẩu database, tài khoản admin (mật khẩu >=12 ký tự),
 hai token nội bộ ngẫu nhiên, thông tin Zoho/Gemini và CIDR mạng được phép.
 Sinh từng token bằng `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-Sau đó chạy cùng lệnh Compose ở trên.
+Trước lần chạy đầu, thiết lập tunnel và các file key theo
+[hướng dẫn ChatGPT MCP](docs/CHATGPT_MCP.md#chạy-trên-windows), rồi chạy cùng lệnh Compose ở trên.
 
 - [Triển khai, HTTPS và backup](docs/DEPLOYMENT.md)
 - [Cấu hình ba website đang giám sát](deploy/monitoring-targets.json)
@@ -55,12 +60,13 @@ Sau đó chạy cùng lệnh Compose ở trên.
 - [Thiết lập Zoho QuickML và OAuth](docs/ZOHO_QUICKML.md)
 - [Dữ liệu và kết quả kiểm chứng vận hành](docs/READINESS.md)
 - [Hội thoại và model Zoho](docs/CHAT.md)
+- [Kết nối ChatGPT web qua MCP local](docs/CHATGPT_MCP.md)
 
 ## Các dịch vụ
 
 | Thành phần | Vai trò |
 | --- | --- |
-| monitor-api | Portal và API, cổng 8010 duy nhất được mở trên host |
+| monitor-api | Portal và API, cổng 8010 trên host |
 | agent | Điều phối AI, yêu cầu token nội bộ |
 | llm | Zoho/Gemini, OAuth và thống kê token |
 | tools | MCP công cụ mạng chỉ đọc |
@@ -68,10 +74,12 @@ Sau đó chạy cùng lệnh Compose ở trên.
 | monitor-worker | Giám sát định kỳ |
 | monitor-notify | Xử lý hàng đợi thông báo |
 | monitor-db | PostgreSQL, dữ liệu bền vững |
+| chatgpt-mcp | MCP quản trị và lập đề xuất cho ChatGPT, chỉ trên mạng Docker |
+| chatgpt-tunnel | Kết nối riêng tới ChatGPT, giao diện trạng thái tại localhost:8012 |
 
-Bảy dịch vụ Python dùng chung **một image `netops-product:latest`**;
-PostgreSQL dùng `postgres:17-alpine`. Tám container là các tiến trình riêng của cùng sản phẩm,
-không phải tám bản thử nghiệm. Database không mở cổng ra ngoài.
+Tám dịch vụ Python dùng chung **một image `netops-product:latest`**;
+PostgreSQL dùng `postgres:17-alpine`, tunnel dùng image chính thức OpenAI.
+Mười container là các tiến trình riêng của cùng sản phẩm. Database không mở cổng ra ngoài.
 
 ## Dữ liệu và kiểm thử
 

@@ -6,6 +6,11 @@ Một file `.env` và một file `compose.yaml` ở gốc. Compose tự chọn p
 đảm bảo lần chạy sau dùng lại đúng container/network/volume. Cổng HTTP mặc định 8010,
 chỉ bind 127.0.0.1; một image Python dùng chung cho tất cả dịch vụ.
 
+Cấu hình chính bao gồm cả `chatgpt-mcp` và `chatgpt-tunnel`. Trước lần chạy đầu trên
+máy mới, thiết lập `NETOPS_TUNNEL_ID` và các file secret theo
+[hướng dẫn ChatGPT MCP](CHATGPT_MCP.md#chạy-trên-windows). Không đưa key vào Compose
+hay Docker image. Sau đó dùng `docker compose up` / `docker compose down` cho cả 10 dịch vụ.
+
 ```powershell
 docker compose up -d --build --wait
 ```

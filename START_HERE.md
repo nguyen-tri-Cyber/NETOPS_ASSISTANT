@@ -21,7 +21,9 @@ chạy migration và khởi động portal, AI, MCP cùng các worker.
    `NETOPS_ADMIN_PASSWORD` (ít nhất 12 ký tự), `NETOPS_INTERNAL_TOKEN` và `MONITOR_MCP_TOKEN`.
    Hai token phải là hai chuỗi ngẫu nhiên riêng. Điền thông tin Zoho hoặc chọn
    `LLM_MODE=gemini` và điền `GEMINI_API_KEY`, `GEMINI_MODEL`.
-4. Chạy đúng lệnh Docker ở trên. Từ lần sau tiếp tục dùng cùng lệnh này.
+4. Thiết lập tunnel và các file key theo [hướng dẫn ChatGPT MCP](docs/CHATGPT_MCP.md#chạy-trên-windows).
+   Bản Compose thống nhất chứa cả hai dịch vụ ChatGPT nên cần bước này trước lần chạy đầu.
+5. Chạy đúng lệnh Docker ở trên. Từ lần sau tiếp tục dùng cùng lệnh này.
 
 Có thể sinh mật khẩu/token bằng Docker, không cần cài Python trên host:
 
@@ -43,6 +45,7 @@ Tham khảo [Zoho/OAuth](docs/ZOHO_QUICKML.md) hoặc [triển khai và HTTPS](d
 docker compose ps
 docker compose logs --tail 80 monitor-api agent llm
 docker compose stop
+docker compose down
 ```
 
 Dữ liệu nằm trong volume `netops-product_monitor_pgdata` và được giữ lại khi dừng/chạy lại.
