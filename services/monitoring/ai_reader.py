@@ -205,6 +205,10 @@ def read_results(session, plan, role, actor):
 async def data_events(session, data, request, actor):
     """Return None for the existing diagnosis path; errors never become data facts."""
     role = principal_role(request, actor)
+    from services.monitoring.snmp_ai import snmp_data_events
+    snmp_events = snmp_data_events(session,data,actor,normalized(data.question))
+    if snmp_events is not None:
+        return snmp_events
     if service_followup(data.question) and not data.messages:
         return [sse('meta', {'source':'application.conversation', 'simulated':False}),
                 sse('delta', {'text':'Bạn muốn xem thiết bị dùng dịch vụ ' + service_followup(data.question)[1].upper() +

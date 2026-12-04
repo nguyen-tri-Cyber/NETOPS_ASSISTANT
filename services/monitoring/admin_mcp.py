@@ -97,9 +97,21 @@ def create_admin_server(sessions=None, log_roots=None, proposal_transport=None):
         'Credentials and arbitrary host files are unavailable.'))
 
     @server.tool(annotations=READ_ONLY)
+    def get_snmp(device_id: Id, limit: Annotated[int, Field(strict=True,ge=1,le=20)] = 2,
+                 before_id: Id | None = None) -> CallToolResult:
+        """Read saved SNMP interface state, bandwidth, errors and MAC snapshots. No live probe or SET."""
+        from services.monitoring.snmp_service import snmp_evidence
+        with sessions() as session:
+            if session.get(Device,device_id) is None:
+                raise ToolError('Device not found')
+            return result(snmp_evidence(session,device_id,limit,before_id))
+
+    @server.tool(annotations=READ_ONLY)
     def get_data_catalog() -> CallToolResult:
         """Discover every readable resource, field, query filter, pagination rule and log source."""
         return result({'source':'application.catalog', 'resources':{
+            'snmp':{'tool':'get_snmp','fields':['snapshots','interfaces','macs','measured_at','error_code'],
+                    'notice':'Read-only saved evidence, never device credentials or configuration writes'},
             **{name:{'fields':fields.split(), 'tool':'query_data'} for name,fields in ADMIN_FIELDS.items()},
             **{name:{'fields':list(spec[1]), 'tool':'read_admin_metadata'} for name,spec in METADATA.items()},
         }, 'query_schema':DataQuery.model_json_schema(), 'page_limit':50,

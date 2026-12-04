@@ -11,6 +11,7 @@ from services.monitoring.evidence import device_evidence
 from services.monitoring.models import Device, Metric, Incident, CheckResult
 from shared.timestamps import utc_iso
 from shared.measurement_semantics import MEASUREMENT_INSTRUCTIONS
+from services.monitoring.snmp_service import snmp_evidence
 
 
 def create_server(sessions=None):
@@ -75,5 +76,16 @@ def create_server(sessions=None):
                 raise ValueError("Device is not a TLS service")
             latest = evidence["checks"][0] if evidence["checks"] else None
             return payload({"device_id": device_id, "observed": latest})
+
+    @server.tool()
+    def get_snmp(device_id: Annotated[int, Field(strict=True, ge=1)],
+                 limit: Annotated[int, Field(strict=True, ge=1, le=20)] = 2,
+                 before_id: Annotated[int, Field(strict=True, ge=1)] | None = None) -> CallToolResult:
+        """Read saved SNMP interface status, bandwidth/errors and MAC history. No probing or SET.
+        Missing values are unknown; observed failures do not establish their root cause.
+        """
+        with sessions() as session:
+            authorized_evidence(session, device_id)
+            return payload(snmp_evidence(session, device_id, limit, before_id))
 
     return server

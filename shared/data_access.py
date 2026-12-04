@@ -10,7 +10,7 @@ DATA_FIELDS = {
     'devices':'id name host service_type target_scope target_category target_kind port path interval_seconds timeout_seconds enabled authorized status next_check_at created_at',
     'checks':'id device_id checked_at ok latency_ms http_status cert_expires_at error_code detail',
     'metrics':'id device_id measured_at name value unit',
-    'incidents':'id device_id opened_at recovered_at acknowledged_at acknowledged_by severity failure_count recovery_count summary',
+    'incidents':'id device_id source opened_at recovered_at acknowledged_at acknowledged_by severity failure_count recovery_count summary',
     'diagnostics':'id device_id measured_at actor protocol source result',
     'notifications':'id incident_id event channel status attempts last_error created_at sent_at next_attempt_at',
     'audit':'id occurred_at actor action object_type object_id detail',

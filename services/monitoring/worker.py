@@ -9,6 +9,7 @@ from services.monitoring.db import make_engine, make_session_factory
 from services.monitoring.models import Device, utcnow, utc_timestamp
 from services.monitoring.probe import probe
 from services.monitoring.repository import save_check
+from services.monitoring.snmp_service import claim_snmp_due, poll_snmp
 
 logger = logging.getLogger("netops.monitor")
 
@@ -73,25 +74,33 @@ async def run_forever():
 async def run_scheduler(sessions, concurrency: int):
     """Refill free slots without waiting for the slowest target in a batch."""
     pending = {}
+    snmp_pending = {}
+    snmp_concurrency = int(os.getenv('SNMP_CONCURRENCY', '2'))
+    if not 1 <= snmp_concurrency <= 16:
+        raise ValueError('SNMP_CONCURRENCY must be 1..16')
     try:
         while True:
+            snmp_capacity = snmp_concurrency - len(snmp_pending)
+            if snmp_capacity:
+                for claim in await asyncio.to_thread(claim_snmp_due, sessions, snmp_capacity):
+                    snmp_pending[asyncio.create_task(poll_snmp(sessions, claim))] = claim[0]
             capacity = concurrency - len(pending)
             if capacity:
                 claims = await asyncio.to_thread(claim_due, sessions, capacity)
                 for claim in claims:
                     pending[asyncio.create_task(check_one(sessions, claim))] = claim.device_id
-            if not pending:
+            if not pending and not snmp_pending:
                 await asyncio.sleep(1)
                 continue
-            done, _ = await asyncio.wait(pending, timeout=1, return_when=asyncio.FIRST_COMPLETED)
+            done, _ = await asyncio.wait(set(pending) | set(snmp_pending), timeout=1, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
-                device_id = pending.pop(task)
+                device_id = pending.pop(task) if task in pending else snmp_pending.pop(task)
                 if task.exception() is not None:
-                    logger.error("Check failed for device %s: %s", device_id, task.exception())
+                    logger.error("Check failed for device %s (%s)", device_id, type(task.exception()).__name__)
     finally:
-        for task in pending:
+        for task in set(pending) | set(snmp_pending):
             task.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
+        await asyncio.gather(*pending, *snmp_pending, return_exceptions=True)
 
 
 if __name__ == "__main__":

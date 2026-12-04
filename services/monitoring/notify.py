@@ -77,8 +77,11 @@ def format_notification_text(session, note: Notification, incident: Incident, de
     name = html.escape(device.name)
     classification = html.escape(f"Phân hệ: {CATEGORY_LABELS[device.target_category]} · {KIND_LABELS[device.target_kind]}")
     measurement = f"Phép đo: {device.service_type.upper()}{':' + str(device.port) if device.port else ''}"
+    snmp_source = (incident.source or 'availability').startswith('snmp')
+    if snmp_source:
+        measurement = 'Phép đo: SNMP' + (f" · ifIndex {incident.source.rsplit(':',1)[1]}" if incident.source.startswith('snmp:if:') else '')
     if note.event == "opened":
-        error_text = html.escape(_format_error(_latest_failed_check(session, incident), incident))
+        error_text = html.escape(incident.summary if snmp_source else _format_error(_latest_failed_check(session, incident), incident))
         failures = max(incident.failure_count, 1)
         return "\n".join([
             "🔴 <b>PHÁT HIỆN SỰ CỐ</b>",

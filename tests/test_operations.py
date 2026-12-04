@@ -54,6 +54,9 @@ def test_history_cursor_reaches_records_beyond_500(monkeypatch, tmp_path):
 
 
 def test_unauthorized_requests_are_limited_across_apps(monkeypatch, tmp_path):
+    # All requests must belong to the same fixed minute window, even on slow CI.
+    from types import SimpleNamespace
+    monkeypatch.setattr('services.monitoring.rate_limit.time', SimpleNamespace(time=lambda:1800000010))
     first, engine, _ = setup_api(monkeypatch, tmp_path)
     second = TestClient(create_app(engine))
     for i in range(30):

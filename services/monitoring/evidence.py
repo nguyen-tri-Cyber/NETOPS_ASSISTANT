@@ -3,6 +3,7 @@ from sqlalchemy import select
 from services.monitoring.models import Device, CheckResult, Metric, Incident
 from shared.timestamps import utc_iso
 from shared.measurement_semantics import measurement_for
+from services.monitoring.snmp_service import snmp_evidence
 
 
 def device_evidence(session, device_id: int):
@@ -31,6 +32,7 @@ def device_evidence(session, device_id: int):
         "target_kind": device.target_kind,
         "measured_status": device.status,
         "measurement": measurement_for(device.service_type),
+        "snmp": snmp_evidence(session, device_id, 2),
         "sample": {"returned_checks":len(checks), "limit":10,
                    "successful_checks":sum(c.ok for c in checks),
                    "timeout_checks":sum(c.error_code == 'TIMEOUT' for c in checks),

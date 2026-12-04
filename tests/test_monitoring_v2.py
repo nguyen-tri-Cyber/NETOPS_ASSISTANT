@@ -194,7 +194,7 @@ def test_mcp_tools_read_only_and_reject_unauthorized_device(monkeypatch):
     server = create_server(make_session_factory(engine))
     async def run():
         names = {tool.name for tool in await server.list_tools()}
-        assert names == {"list_devices", "get_metrics", "get_incident_history", "get_http_status", "get_tls_certificate"}
+        assert names == {"list_devices", "get_metrics", "get_incident_history", "get_http_status", "get_tls_certificate", "get_snmp"}
         result = await server.call_tool("list_devices", {})
         assert str(did) in result.content[0].text and str(bid) not in result.content[0].text
         result = await server.call_tool("get_metrics", {"device_id": did})

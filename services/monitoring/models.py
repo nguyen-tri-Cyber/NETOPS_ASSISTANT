@@ -62,6 +62,7 @@ class Incident(Base):
     __tablename__ = "incidents"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     device_id: Mapped[int] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(80), default='availability', server_default='availability')
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     recovered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -72,8 +73,47 @@ class Incident(Base):
     summary: Mapped[str] = mapped_column(String(240))
 
 
-Index("uq_open_incident_per_device", Incident.device_id, unique=True,
+Index("uq_open_incident_per_device", Incident.device_id, Incident.source, unique=True,
       postgresql_where=Incident.recovered_at.is_(None), sqlite_where=Incident.recovered_at.is_(None))
+
+
+class SnmpProfile(Base):
+    __tablename__ = 'snmp_profiles'
+    device_id: Mapped[int] = mapped_column(ForeignKey('devices.id', ondelete='CASCADE'), primary_key=True)
+    version: Mapped[str] = mapped_column(String(4), default='3')
+    context_name: Mapped[str] = mapped_column(String(64), default='')
+    secret_ref: Mapped[str] = mapped_column(String(64))
+    port: Mapped[int] = mapped_column(Integer, default=161)
+    interval_seconds: Mapped[int] = mapped_column(Integer, default=60)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=2)
+    deadline_seconds: Mapped[int] = mapped_column(Integer, default=12)
+    max_rows: Mapped[int] = mapped_column(Integer, default=4096)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    watched_interfaces: Mapped[list] = mapped_column(JSON, default=list)
+    room: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    next_poll_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class SnmpSnapshot(Base):
+    __tablename__ = 'snmp_snapshots'
+    __table_args__ = (Index('ix_snmp_device_id_id', 'device_id', 'id'),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    device_id: Mapped[int] = mapped_column(ForeignKey('devices.id', ondelete='CASCADE'))
+    measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    ok: Mapped[bool] = mapped_column(Boolean)
+    error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    profile_revision: Mapped[int] = mapped_column(Integer)
+    target_host: Mapped[str] = mapped_column(String(253))
+
+
+class SnmpSignal(Base):
+    __tablename__ = 'snmp_signals'
+    device_id: Mapped[int] = mapped_column(ForeignKey('devices.id', ondelete='CASCADE'), primary_key=True)
+    source: Mapped[str] = mapped_column(String(80), primary_key=True)
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+    successes: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class Notification(Base):

@@ -18,6 +18,7 @@ def process_check(session, device, check: CheckResult):
     """Called in the same transaction as saving a check."""
     session.flush()
     open_incident = session.scalar(select(Incident).where(Incident.device_id == device.id,
+                                                         Incident.source == 'availability',
                                                          Incident.recovered_at.is_(None)).with_for_update())
     if open_incident:
         if check.ok:
@@ -50,5 +51,5 @@ def process_check(session, device, check: CheckResult):
 
 
 def serialize_incident(x):
-    return {key: utc_timestamp(getattr(x, key)) for key in ("id", "device_id", "opened_at", "recovered_at",
+    return {key: utc_timestamp(getattr(x, key)) for key in ("id", "device_id", "source", "opened_at", "recovered_at",
             "acknowledged_at", "acknowledged_by", "severity", "failure_count", "recovery_count", "summary")}

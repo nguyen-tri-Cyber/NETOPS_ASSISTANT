@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, select
 
 from services.monitoring.db import make_engine, make_session_factory
 from services.monitoring.models import AuditLog, CheckResult, DiagnosticResult, Metric, RateCounter, UserSession, utcnow
+from services.monitoring.models import SnmpSnapshot
 
 
 def prune(sessions, *, apply=False, history_days=90, audit_days=365):
@@ -16,6 +17,7 @@ def prune(sessions, *, apply=False, history_days=90, audit_days=365):
     now = utcnow()
     old = now - timedelta(days=history_days)
     rules = [(CheckResult, CheckResult.checked_at < old), (Metric, Metric.measured_at < old),
+             (SnmpSnapshot, SnmpSnapshot.measured_at < old),
              (DiagnosticResult, DiagnosticResult.measured_at < old),
              (AuditLog, AuditLog.occurred_at < now - timedelta(days=audit_days)),
              (UserSession, UserSession.expires_at < now), (RateCounter, RateCounter.expires < int(time.time()) - 3600)]
