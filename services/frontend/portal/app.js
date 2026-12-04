@@ -30,6 +30,7 @@ import {
   updateDiagnosticDraft,
 } from "./monitoring-workspace.js";
 import { createUserDialog } from "./user-management.js";
+import { snmpView, snmpAction, invalidateSnmp } from './snmp.js';
 import {
   loadOverviewChecks,
   changeOverviewCategory,
@@ -45,6 +46,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const pages = {
+  snmp: ['SNMP Monitoring', 'Dữ liệu cổng mạng và băng thông được thiết bị cung cấp.', snmpView],
   overview: [
     "Tổng quan",
     "Nắm bắt sức khỏe mạng và những việc cần ưu tiên.",
@@ -186,7 +188,7 @@ function render() {
     ? s.incidents.filter((i) => !i.recovered_at).length
     : 0;
   $("navigation").innerHTML = Object.entries(pages)
-    .filter(([key]) => key !== 'devices')
+    .filter(([key]) => !['devices','snmp'].includes(key))
     .map(([key, [name]]) => {
       const divider =
         key === "reports"
@@ -311,6 +313,7 @@ async function refresh() {
     s.notifications = notifications;
     s.loaded = true;
     s.updated = new Date().toISOString();
+    if (s.page === 'snmp' && s.snmpDevice && !s.snmpLoading) await snmpAction('snmp-refresh',s.snmpDevice,render);
     reconcileEvidenceContext();
     if (s.selected && !devices.some((d) => String(d.id) === s.selected)) {
       s.selected = "";
@@ -388,10 +391,12 @@ async function loadAudit() {
 }
 function disconnect() {
   sessionVersion++;
+  invalidateSnmp();
   clearTimeout(pollTimer);
   invalidateRequests();
   Object.assign(s, {
     token: "",
+    snmpDevice: null, snmpData: null, snmpPort: null, snmpError: '', snmpLoading: false,
     csrf: "",
     username: "",
     monitoringTab: "history",
@@ -559,6 +564,7 @@ async function changeCategory(category) {
 }
 
 async function action(name, id) {
+  if (name === 'snmp' || name.startsWith('snmp-')) return snmpAction(name,id,render);
   if (name === 'refresh-approvals' || name === 'older-approvals') {
     await loadProposals(name === 'older-approvals'); render(); return;
   }

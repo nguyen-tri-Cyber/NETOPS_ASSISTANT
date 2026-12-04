@@ -1,5 +1,10 @@
 export const state = {
   token: "",
+  snmpDevice: null,
+  snmpData: null,
+  snmpPort: null,
+  snmpError: '',
+  snmpLoading: false,
   csrf: "",
   username: "",
   monitoringTab: "history",
@@ -114,11 +119,15 @@ export async function request(path, options = {}) {
     };
     let code = "";
     let serverMessage = '';
-    if ((path === "/chat" && [403, 404].includes(response.status)) || path.startsWith('/agent/')) {
+    if ((path === "/chat" && [403, 404].includes(response.status)) || path.startsWith('/agent/') || path.includes('/snmp/')) {
       try {
         const body = await response.json();
         if (Object.hasOwn(contextErrors, body?.detail?.code)) code = body.detail.code;
         if (path.startsWith('/agent/') && typeof body?.detail === 'string') serverMessage = body.detail;
+        if (path.includes('/snmp/') && typeof body?.detail?.code === 'string') {
+          code = body.detail.code;
+          serverMessage = `${body.detail.message || 'SNMP chưa thành công.'} (${code})`;
+        }
       } catch { /* Preserve the ordinary HTTP error for non-JSON responses. */ }
     }
     throw new APIError(

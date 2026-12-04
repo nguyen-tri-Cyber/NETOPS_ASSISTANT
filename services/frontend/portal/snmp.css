@@ -1,0 +1,7 @@
+.snmp-port-map{display:flex;flex-wrap:wrap;gap:8px;padding:20px}
+.snmp-port{min-width:76px;max-width:160px;overflow-wrap:anywhere;border:1px solid var(--line);border-top:4px solid var(--muted);border-radius:var(--radius);background:var(--surface);color:var(--text);padding:10px;cursor:pointer}
+.snmp-port small{display:block;font-size:11px;margin-top:5px}
+.snmp-port.up{border-top-color:#159e75}.snmp-port.selected{outline:2px solid #6366f1;outline-offset:2px}
+.snmp-chart .snmp-in{stroke:#159e75;fill:none}.snmp-chart .snmp-out{stroke:#8b5cf6;fill:none}
+.snmp-chart circle.snmp-in{fill:#159e75}.snmp-chart circle.snmp-out{fill:#8b5cf6}
+.snmp-chart polyline{stroke-width:2}
