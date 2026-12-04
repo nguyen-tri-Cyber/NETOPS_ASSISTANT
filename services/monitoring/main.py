@@ -339,6 +339,8 @@ def create_app(engine=None):
 
         return StreamingResponse(events(), media_type="text/event-stream", headers=SSE_HEADERS)
 
+    from services.monitoring.agent_approvals import install_agent_approvals
+    install_agent_approvals(app, get_session, admin, accounts, sessions)
     return app
 
 
