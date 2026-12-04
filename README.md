@@ -29,6 +29,11 @@ Loại mục tiêu độc lập với HTTP(S)/TCP/ICMP và quyền kết nối n
 Dashboard, sự cố, thông báo và AI dùng được bộ lọc theo phân hệ.
 Xem [hợp đồng, migration và kiểm chứng](docs/TARGET_MANAGEMENT.md).
 
+Router/Switch có nút **SNMP** trong Hạ tầng mạng để cấu hình v3 authPriv/v2c,
+xem interface, băng thông và MAC/VLAN từ phép đo thực. Cần chuẩn bị secret phía
+server và kết nối mạng quản trị; xem [hướng dẫn SNMP](docs/SNMP_MONITORING.md)
+và [kết quả kiểm chứng](docs/SNMP_VERIFICATION.md).
+
 ```powershell
 docker compose ps
 docker compose logs --tail 80 monitor-api agent llm
