@@ -18,7 +18,8 @@ import {
   icon,
 } from "./core.mjs";
 import { latencyChart } from "./chart.js";
-import { scopedDevices, categories, targetKinds, kindOf, kindLabel, classification, categoryCards } from './targets.mjs';
+import { scopedDevices, categories, targetKinds, kindOf, kindLabel, classification, categoryCards, measurementHelp, icmpSampleText, icmpStatsFor } from './targets.mjs';
+import { overviewLatencySelection, latencyTitle } from './overview-latency.mjs';
 
 const workspaceDevices = () => scopedDevices(s.devices, s.targetCategory);
 const workspaceIncidents = () => {
@@ -101,6 +102,19 @@ function overviewServicesStrip() {
   return `<div class="status-strip"><span class="strip-label">Thành phần hệ thống</span>${items}<span class="s-item muted">Nguồn: /api/v2/services</span></div>`;
 }
 
+export function overviewLatencyPanel() {
+  const { category, devices, device } = overviewLatencySelection(s);
+  const checks = device && String(device.id) === String(s.overviewDevice)
+    ? historyWindow(s.overviewChecks.filter(c => String(c.device_id) === String(device.id)), s.overviewHours) : [];
+  const filters = `<div class="panel-body"><div class="form-grid"><label>Phân hệ<select id="overview-category">${Object.entries(categories).map(([key, label]) => `<option value="${key}" ${category === key ? 'selected' : ''}>${e(label)}</option>`).join('')}</select></label><label>Mục tiêu hiển thị<select id="overview-device" ${devices.length ? '' : 'disabled'}>${devices.length ? devices.map(d => `<option value="${d.id}" ${d.id === device?.id ? 'selected' : ''}>${e(d.name)} · ${e(d.service_type.toUpperCase())}</option>`).join('') : '<option value="">Chưa có mục tiêu</option>'}</select></label></div>${device ? `<p class="form-help">${e(measurementHelp(device))}</p>` : ''}</div>`;
+  const range = `<div class="range" role="group" aria-label="Khoảng thời gian biểu đồ">${[[1, '1h'], [24, '24h'], [168, '7d']].map(([hrs, label]) => `<button type="button" data-action="overview-range" data-id="${hrs}" class="${s.overviewHours === hrs ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+  const chart = !device ? empty('Chưa có mục tiêu trong phân hệ này', `Thêm mục tiêu ở mục ${categories[category]} để bắt đầu giám sát.`)
+    : s.overviewChecksLoading ? '<div class="panel-body" aria-busy="true"><div class="skeleton big"></div></div>'
+    : `<div class="chart-wrap">${latencyChart(checks, true)}</div>`;
+  return panel(latencyTitle(device), categories[category], filters + chart, range,
+    device ? `<span>Phép đo ${e(device.service_type.toUpperCase())} · ms</span><button type="button" class="link-button" data-action="history" data-id="${device.id}">Xem đầy đủ →</button>` : '');
+}
+
 export function overviewView() {
   if (!workspaceDevices().length) return categoryCards(s.devices, s.incidents) + statCards(true) + setupView();
   const n = networkSummary(workspaceDevices()),
@@ -131,22 +145,6 @@ export function overviewView() {
     })
     .join("");
 
-  const overviewDevice =
-    workspaceDevices().find((d) => String(d.id) === String(s.overviewDevice)) ||
-    workspaceDevices().find((d) => d.status === "offline") ||
-    workspaceDevices()[0];
-  const overviewChecks = historyWindow(s.overviewChecks, s.overviewHours);
-  const rangeButtons = `<div class="range" role="group" aria-label="Khoảng thời gian biểu đồ">${[
-    [1, "1h"],
-    [24, "24h"],
-    [168, "7d"],
-  ]
-    .map(
-      ([hrs, label]) =>
-        `<button type="button" data-action="overview-range" data-id="${hrs}" class="${s.overviewHours === hrs ? "active" : ""}">${label}</button>`,
-    )
-    .join("")}</div>`;
-
   const bars = ["online", "offline", "unknown", "disabled", "unauthorized"]
     .map(
       (status) =>
@@ -162,7 +160,7 @@ export function overviewView() {
     })
     .slice(0, 7);
 
-  return categoryCards(s.devices, s.incidents) + `<div class="health-strip ${n.offline ? "danger" : uncertain ? "warning" : ""}"><div><div class="health-title">${e(health)}</div><p>${needs.length} sự cố cần xác nhận · ${s.refreshSeconds ? "Tự cập nhật mỗi " + s.refreshSeconds + " giây" : "Cập nhật thủ công"} · ${e(s.mode === "lab" ? "Môi trường Lab" : "Dữ liệu vận hành")}</p></div><a class="button small" href="#monitoring">Xem giám sát →</a></div>${statCards(true)}<div class="section-grid">${panel("Sự cố đang mở", `${needs.length} chưa tiếp nhận · ${open.length - needs.length} đã tiếp nhận`, priority ? `<div class="incident-list">${priority}</div>` : empty("Chưa có sự cố đang mở", "Các sự cố sẽ xuất hiện tại đây khi backend ghi nhận chuỗi phép đo thất bại."), "", '<span>Xác nhận không đồng nghĩa phục hồi</span><a class="link-button" href="#incidents">Mở hàng đợi →</a>')}${panel("Độ trễ theo thiết bị", "Dữ liệu đo thực tế từ check_results", `<div class="panel-body"><label style="margin-bottom:8px">Thiết bị hiển thị<select id="overview-device">${workspaceDevices().map((d) => `<option value="${d.id}" ${overviewDevice && d.id === overviewDevice.id ? "selected" : ""}>${e(d.name)} · ${e(d.service_type.toUpperCase())}</option>`).join("")}</select></label></div>${s.overviewChecksLoading ? '<div class="panel-body"><div class="skeleton big"></div></div>' : `<div class="chart-wrap">${latencyChart(overviewChecks, true)}</div>`}`, rangeButtons, `<span class="mono">check_results</span><button type="button" class="link-button" data-action="history" data-id="${overviewDevice?.id || ""}">Xem đầy đủ →</button>`)}</div>${panel("Thiết bị &amp; dịch vụ", `${workspaceDevices().length} mục tiêu · ưu tiên phép đo không đạt`, deviceTable(prioritizedDevices, false), '<a class="link-button" href="#devices">Xem toàn bộ →</a>')}${panel("Phân bố trạng thái thiết bị", "Trạng thái gần nhất được lưu bởi hệ thống monitoring.", `<div class="metric-bars metric-bars-grid">${bars}</div>`)}${overviewServicesStrip()}`;
+  return categoryCards(s.devices, s.incidents) + `<div class="health-strip ${n.offline ? "danger" : uncertain ? "warning" : ""}"><div><div class="health-title">${e(health)}</div><p>${needs.length} sự cố cần xác nhận · ${s.refreshSeconds ? "Tự cập nhật mỗi " + s.refreshSeconds + " giây" : "Cập nhật thủ công"} · ${e(s.mode === "lab" ? "Môi trường Lab" : "Dữ liệu vận hành")}</p></div><a class="button small" href="#monitoring">Xem giám sát →</a></div>${statCards(true)}<div class="section-grid">${panel("Sự cố đang mở", `${needs.length} chưa tiếp nhận · ${open.length - needs.length} đã tiếp nhận`, priority ? `<div class="incident-list">${priority}</div>` : empty("Chưa có sự cố đang mở", "Các sự cố sẽ xuất hiện tại đây khi backend ghi nhận chuỗi phép đo thất bại."), "", '<span>Xác nhận không đồng nghĩa phục hồi</span><a class="link-button" href="#incidents">Mở hàng đợi →</a>')}${overviewLatencyPanel()}</div>${panel("Thiết bị &amp; dịch vụ", `${workspaceDevices().length} mục tiêu · ưu tiên phép đo không đạt`, deviceTable(prioritizedDevices, false), '<a class="link-button" href="#devices">Xem toàn bộ →</a>')}${panel("Phân bố trạng thái thiết bị", "Trạng thái gần nhất được lưu bởi hệ thống monitoring.", `<div class="metric-bars metric-bars-grid">${bars}</div>`)}${overviewServicesStrip()}`;
 }
 
 function deviceTable(devices, full = true) {
@@ -198,6 +196,7 @@ export function deviceOptions(selected = "", placeholder = "Chọn thiết bị"
 }
 export function historyView() {
   if (!s.devices.length) return setupView();
+  const device = s.devices.find(d => String(d.id) === String(s.selected));
   const checks = historyWindow(s.checks, s.hours),
     metrics = historyWindow(s.metrics, s.hours);
   const failed = checks.filter((c) => !c.ok).length;
@@ -206,6 +205,7 @@ export function historyView() {
     ? number(latency.reduce((v, c) => v + c.latency_ms, 0) / latency.length) +
       " ms"
     : "Chưa có";
+  const notice = device ? `<div class="panel-body"><p class="form-help">${e(measurementHelp(device))}</p><p class="form-help">Trung bình dùng ${latency.length}/${checks.length} mẫu đã tải có độ trễ · ${checks.filter(c => c.error_code === 'TIMEOUT').length} timeout. Mẫu thiếu hoặc timeout không được thay bằng 0 ms.</p></div>` : '';
   let body = s.historyLoading
     ? '<div class="panel-body" aria-busy="true"><div class="skeleton big"></div><p class="muted">Đang tải lịch sử phép đo…</p></div>'
     : s.historyError
@@ -215,7 +215,7 @@ export function historyView() {
             "Chọn thiết bị để xem lịch sử",
             "Kết quả đo và biểu đồ độ trễ được đọc trực tiếp từ Monitoring API.",
           )
-        : `<div class="chart-wrap">${latencyChart(checks)}</div><div class="panel-body info-grid"><div class="info-cell"><small>Phép đo trong khoảng chọn</small><strong class="num">${checks.length}</strong></div><div class="info-cell"><small>Phép đo thất bại</small><strong class="num ${failed ? "red" : ""}">${failed}</strong></div><div class="info-cell"><small>Độ trễ trung bình ${tooltip("latency", "Thời gian hoàn thành một phép kiểm tra mạng, tính bằng mili giây. Không phải băng thông.")}</small><strong class="num">${avg}</strong></div></div>${checks.length ? table(["Thời gian", "Kết quả", "Độ trễ (ms)", "HTTP", "Lý do / Mã lỗi"], checks.map((c) => `<tr><td class="num">${e(time(c.checked_at))}</td><td>${badge(c.ok ? "online" : "offline")}</td><td class="num">${c.latency_ms == null ? "—" : number(c.latency_ms)}</td><td class="num">${e(c.http_status ?? "—")}</td><td><span class="mono">${e(c.error_code || "—")}</span>${c.detail ? `<div class="form-help">${e(c.detail)}</div>` : ""}</td></tr>`).join(""), `Tối đa 500 phép đo gần nhất · ${metrics.length} chỉ số đã lưu trong khoảng chọn. Biểu đồ có trục thời gian thực; không điền dữ liệu thiếu.`) : empty("Chưa có phép đo trong khoảng này", "Chờ worker, chạy kiểm tra nếu đủ quyền hoặc đổi khoảng thời gian.")}`;
+        : `<div class="chart-wrap">${latencyChart(checks)}</div><div class="panel-body info-grid"><div class="info-cell"><small>Phép đo trong khoảng chọn</small><strong class="num">${checks.length}</strong></div><div class="info-cell"><small>Phép đo thất bại</small><strong class="num ${failed ? "red" : ""}">${failed}</strong></div><div class="info-cell"><small>Độ trễ trung bình ${tooltip("latency", "ICMP: RTT từ phản hồi ping. Giao thức khác: thời gian phép kiểm tra. Đơn vị ms, không phải băng thông.")}</small><strong class="num">${avg}</strong></div></div>${checks.length ? table(["Thời gian", "Kết quả", "Độ trễ (ms)", "HTTP", "Lý do / Mã lỗi"], checks.map((c) => `<tr><td class="num">${e(time(c.checked_at))}</td><td>${badge(c.ok ? "online" : "offline")}</td><td class="num">${c.latency_ms == null ? "—" : number(c.latency_ms)}</td><td class="num">${e(c.http_status ?? "—")}</td><td><span class="mono">${e(c.error_code || "—")}</span>${device?.service_type === "icmp" ? `<div class="form-help">${e(icmpSampleText(icmpStatsFor(c, metrics)))}</div>` : ""}${c.detail ? `<div class="form-help">${e(c.detail)}</div>` : ""}</td></tr>`).join(""), `Tối đa 500 phép đo gần nhất · ${metrics.length} chỉ số đã lưu trong khoảng chọn. Biểu đồ có trục thời gian thực; không điền dữ liệu thiếu.`) : empty("Chưa có phép đo trong khoảng này", "Chờ worker, chạy kiểm tra nếu đủ quyền hoặc đổi khoảng thời gian.")}`;
   return `<div class="filters"><label>Thiết bị<select id="history-device">${deviceOptions(s.selected)}</select></label><label>Khoảng thời gian<select id="history-window">${[
     [1, "1 giờ"],
     [24, "24 giờ"],
@@ -228,7 +228,7 @@ export function historyView() {
     )
     .join(
       "",
-    )}</select></label></div>${panel("Lịch sử độ trễ", "Dữ liệu đo thực tế · Độ trễ không phản ánh nguyên nhân gốc.", body, s.selected ? '<button class="button" data-action="older-history">Tải lịch sử cũ hơn</button>' : '')}`;
+    )}</select></label></div>${panel("Lịch sử · " + e(latencyTitle(device)), "Dữ liệu đo thực tế · Độ trễ không phản ánh nguyên nhân gốc.", notice + body, s.selected ? '<button class="button" data-action="older-history">Tải lịch sử cũ hơn</button>' : '')}`;
 }
 
 export function reportsView() {

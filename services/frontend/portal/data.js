@@ -1,7 +1,8 @@
 import { state as s, request, requestList } from "./state.js";
 import { SSEParser } from "./core.mjs";
 import { syncConversation } from "./chat-view.js";
-import { categoryOf } from './targets.mjs';
+import { categoryOf, categories } from './targets.mjs';
+import { overviewLatencySelection } from './overview-latency.mjs';
 
 let historyVersion = 0,
   overviewVersion = 0,
@@ -94,15 +95,23 @@ function completedHistory() {
   return history.slice(-8);
 }
 
+export async function changeOverviewCategory(category, render) {
+  if (!Object.hasOwn(categories, category)) return;
+  s.overviewCategory = category;
+  const { device } = overviewLatencySelection(s);
+  await loadOverviewChecks(device?.id || "", render);
+}
+
 export async function loadOverviewChecks(deviceId, render) {
   const version = ++overviewVersion,
     token = s.token,
-    id = String(deviceId || "");
+    id = overviewLatencySelection(s).devices.some(d => String(d.id) === String(deviceId))
+      ? String(deviceId) : "";
   s.overviewDevice = id;
   s.overviewChecks = [];
   s.overviewChecksLoading = !!id;
+  render();
   if (!id) {
-    render();
     return;
   }
   try {

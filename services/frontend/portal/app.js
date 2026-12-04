@@ -17,6 +17,7 @@ import {
   icon,
 } from "./core.mjs";
 import { overviewView, devicesView, reportsView } from "./network-views.js";
+import { overviewLatencySelection } from './overview-latency.mjs';
 import { incidentsView, notificationsView, aiView } from "./incident-views.js";
 import { settingsView } from "./settings-views.js";
 import { loadProposals, approvalDialog } from './approvals.js';
@@ -31,6 +32,7 @@ import {
 import { createUserDialog } from "./user-management.js";
 import {
   loadOverviewChecks,
+  changeOverviewCategory,
   loadHistory,
   loadEvidence,
   diagnose,
@@ -269,11 +271,7 @@ function schedulePoll() {
 async function loadOverviewExtras(version) {
   if (!s.connected || version !== sessionVersion || s.page !== "overview")
     return;
-  const devices = scopedDevices(s.devices, s.targetCategory);
-  const target =
-    devices.find((d) => String(d.id) === String(s.overviewDevice)) ||
-    devices.find((d) => d.status === "offline") ||
-    devices[0];
+  const { device: target } = overviewLatencySelection(s);
   const tasks = [
     request("/services").then((services) => {
       if (version === sessionVersion) {
@@ -285,8 +283,7 @@ async function loadOverviewExtras(version) {
   if (target) {
     tasks.push(loadOverviewChecks(target.id, render));
   } else {
-    s.overviewDevice = "";
-    s.overviewChecks = [];
+    tasks.push(loadOverviewChecks("", render));
   }
   await Promise.allSettled(tasks);
 }
@@ -852,6 +849,9 @@ document.addEventListener("change", async (event) => {
   }
   if (event.target.id === "overview-device") {
     await loadOverviewChecks(value, render);
+  }
+  if (event.target.id === "overview-category") {
+    await changeOverviewCategory(value, render);
   }
   if (event.target.id === "device-status") {
     s.deviceStatus = value;

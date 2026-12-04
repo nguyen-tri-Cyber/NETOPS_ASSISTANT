@@ -10,7 +10,7 @@ import {
 } from "./core.mjs";
 import { historyView, deviceOptions, setupView } from "./network-views.js";
 import { latencyChart } from "./chart.js";
-import { scopedDevices, classification } from "./targets.mjs";
+import { scopedDevices, classification, icmpSampleText } from "./targets.mjs";
 import { loadHistory } from "./data.js";
 
 let version = 0;
@@ -89,7 +89,7 @@ function diagnosticsView() {
   const rows = s.diagnostics
     .map(
       (d) =>
-        `<tr><td class="num">#${d.id}</td><td class="num">${e(time(d.measured_at))}</td><td class="mono">${e(d.protocol.toUpperCase())}</td><td>${badge(d.result.ok ? "online" : "offline")}</td><td class="num">${d.result.latency_ms == null ? "—" : number(d.result.latency_ms)}</td><td class="num">${e(d.result.http_status ?? "—")}</td><td class="mono">${e(d.result.cert_expires_at ? time(d.result.cert_expires_at) : d.result.error_code || "—")}</td><td class="mono">${e(d.source)}</td></tr>`,
+        `<tr><td class="num">#${d.id}</td><td class="num">${e(time(d.measured_at))}</td><td class="mono">${e(d.protocol.toUpperCase())}</td><td>${badge(d.result.ok ? "online" : "offline")}</td><td class="num">${d.result.latency_ms == null ? "—" : number(d.result.latency_ms)}${d.protocol === "icmp" ? `<div class="form-help">${e(icmpSampleText(d.result))}</div>` : ""}</td><td class="num">${e(d.result.http_status ?? "—")}</td><td class="mono">${e(d.result.cert_expires_at ? time(d.result.cert_expires_at) : d.result.error_code || "—")}</td><td class="mono">${e(d.source)}</td></tr>`,
     )
     .join("");
   const form = canOperate()

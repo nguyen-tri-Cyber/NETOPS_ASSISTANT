@@ -21,6 +21,30 @@ try {
  check(document.querySelector('a[href="#infrastructure"]'),'Infrastructure navigation missing');
  check(document.querySelector('a[href="#services"]'),'Service navigation missing');
  check(document.querySelectorAll('.target-category-card').length===2,'Dashboard categories missing');
+ const {categoryOf}=await import('/portal-assets/targets.mjs');
+ const setGroup=async category=>{
+   const select=document.getElementById('overview-category');
+   check(select,'Overview category filter missing');
+   select.value=category;select.dispatchEvent(new Event('change',{bubbles:true}));
+   await wait(()=>s.overviewCategory===category && !s.overviewChecksLoading);
+   const expected=s.devices.filter(d=>categoryOf(d)===category).map(d=>String(d.id));
+   const options=[...document.querySelectorAll('#overview-device option')].map(o=>o.value).filter(Boolean);
+   check(JSON.stringify(options)===JSON.stringify(expected),'Overview target leaked across categories');
+   check(expected.length ? expected.includes(s.overviewDevice) : !s.overviewDevice && !s.overviewChecks.length,'Stale overview selection');
+   if(!expected.length)check(document.getElementById('overview-device').disabled,'Empty overview select must be disabled');
+ };
+ await setGroup('infrastructure');await setGroup('services');
+ check(document.getElementById('view').textContent.includes('timeout'),'Overview must disclose timeout samples');
+ const selected=s.devices.find(d=>String(d.id)===s.overviewDevice);
+ if(selected){
+   location.hash='monitoring';await wait(()=>s.page==='monitoring' && document.getElementById('history-device'));
+   const select=document.getElementById('history-device');select.value=String(selected.id);select.dispatchEvent(new Event('change',{bubbles:true}));
+   await wait(()=>!s.historyLoading);
+   const {latencyTitle}=await import('/portal-assets/overview-latency.mjs');
+   check(document.getElementById('view').textContent.includes(latencyTitle(selected)),'History protocol label missing');
+   check(document.getElementById('view').textContent.includes('timeout'),'History sample population missing');
+   location.hash='overview';await wait(()=>s.page==='overview' && document.getElementById('overview-category'));
+ }
  location.hash='infrastructure';await wait(()=>s.page==='infrastructure');
  check(s.targetCategory==='infrastructure','Wrong infrastructure scope');
  check(document.querySelectorAll('#device-kind option').length===7,'Infrastructure kinds missing');
@@ -54,6 +78,10 @@ try {
  check(s.devices.length===count,'Shared inventory was replaced');
  location.hash='services';await wait(()=>s.page==='services');
  check(document.documentElement.scrollWidth<=innerWidth+1,'Page overflows viewport');
+ location.hash='overview';await wait(()=>s.page==='overview' && document.getElementById('overview-category'));
+ await setGroup('services');
+ check(document.documentElement.scrollWidth<=innerWidth+1,'Overview overflows viewport');
+ document.getElementById('overview-category').scrollIntoView({block:'center'});
  document.body.dataset.browserCheck='passed';
 } catch(error) { document.body.dataset.browserCheck='failed';document.body.dataset.browserError=error.message; }
 </script>`;

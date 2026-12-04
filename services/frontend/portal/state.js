@@ -48,6 +48,7 @@ export const state = {
   historyError: "",
   historyLoading: false,
   overviewDevice: "",
+  overviewCategory: "",
   overviewHours: 24,
   overviewChecks: [],
   overviewChecksLoading: false,
