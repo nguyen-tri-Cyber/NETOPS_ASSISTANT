@@ -15,6 +15,7 @@ from services.monitoring.probe import probe
 from services.monitoring.schemas import DeviceInput
 from shared.timestamps import utc_iso
 from shared.target_classification import TargetCategory
+from services.monitoring.identity_guard import probe_allowed
 
 
 class DiagnosticInput(BaseModel):
@@ -39,6 +40,9 @@ def install_product_api(app, get_session, viewer, operator):
             raise HTTPException(404, 'Device not found')
         if not device.enabled or not device.authorized:
             raise HTTPException(403, 'Device is not authorized or enabled')
+        if not probe_allowed(session, device):
+            raise HTTPException(409, 'Cần quản trị viên xác nhận lại định danh trước khi chẩn đoán.')
+        expected_identity = (device.host, device.identity_revision)
         kind = 'icmp' if data.protocol == 'ping' else data.protocol
         port = data.port if data.port is not None else device.port if kind == device.service_type else None
         path = data.path if data.path is not None else device.path if kind == device.service_type else '/'
@@ -48,9 +52,15 @@ def install_product_api(app, get_session, viewer, operator):
         except ValueError:
             raise HTTPException(422, 'Giao thức, phạm vi, cổng hoặc đường dẫn không phù hợp với công cụ đã chọn.')
         measured = await probe(SimpleNamespace(**target.model_dump()))
+        device = session.scalar(select(Device).where(Device.id == device_id).with_for_update()
+                                .execution_options(populate_existing=True))
+        if (not device or (device.host,device.identity_revision) != expected_identity or
+            device.identity_blocked or not device.enabled or not device.authorized):
+            raise HTTPException(409, 'Định danh hoặc quyền giám sát đã đổi trong khi đo; kết quả không được áp dụng.')
         if measured.error_code == 'TARGET_REJECTED' and device.target_scope == 'network':
             raise HTTPException(403, 'Target outside allowed networks')
         result = asdict(measured)
+        result.update(target_host=device.host, identity_revision=device.identity_revision)
         result['cert_expires_at'] = utc_iso(measured.cert_expires_at)
         principal = getattr(request.state, 'principal', None)
         row = DiagnosticResult(device_id=device.id, actor=principal.username if principal else actor,

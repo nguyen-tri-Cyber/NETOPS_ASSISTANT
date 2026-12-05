@@ -28,9 +28,31 @@ def next_check_time(scheduled_at, interval_seconds, finished_at):
 def save_check(session, device: Device, result, *, started_at=None, scheduled_at=None, lease_until=None):
     finished = utcnow()
     checked = started_at or finished
+    # Snapshot the probed configuration before refreshing the ORM identity map.
+    fields = ('host', 'service_type', 'port', 'path', 'timeout_seconds', 'target_scope', 'identity_revision')
+    expected = tuple(getattr(device, key) for key in fields)
+    with session.no_autoflush:
+        current = session.scalar(select(Device).where(Device.id == device.id)
+                                 .with_for_update().execution_options(populate_existing=True))
+    if current is None or expected != tuple(getattr(current, key) for key in fields):
+        session.rollback()
+        return None
+    from services.monitoring.identity_guard import identity_problem, block_identity
+    reason = identity_problem(session, current)
+    if reason:
+        block_identity(session, current, reason)
+    previous = session.scalar(select(CheckResult.checked_at).where(CheckResult.device_id == current.id)
+                              .order_by(CheckResult.checked_at.desc()).limit(1))
+    if (current.identity_blocked or (started_at is not None and (not current.enabled or not current.authorized)) or
+        (scheduled_at is not None and utc_timestamp(current.next_check_at) != utc_timestamp(lease_until)) or
+        (current.identity_changed_at and utc_timestamp(checked) < utc_timestamp(current.identity_changed_at)) or
+        (previous and utc_timestamp(previous) > utc_timestamp(checked))):
+        session.commit()
+        return None
     check = CheckResult(device_id=device.id, checked_at=checked, ok=result.ok,
                         latency_ms=result.latency_ms, http_status=result.http_status,
-                        cert_expires_at=result.cert_expires_at, error_code=result.error_code, detail=result.detail)
+                        cert_expires_at=result.cert_expires_at, error_code=result.error_code, detail=result.detail,
+                        target_host=current.host, identity_revision=current.identity_revision)
     session.add(check)
     if result.latency_ms is not None:
         session.add(Metric(device_id=device.id, measured_at=checked, name="latency", value=result.latency_ms, unit="ms"))
@@ -56,9 +78,10 @@ def save_check(session, device: Device, result, *, started_at=None, scheduled_at
 
 def serialize_device(device):
     return {key: utc_timestamp(getattr(device, key)) for key in ("id", "name", "host", "service_type", "target_scope", "target_category", "target_kind", "port", "path",
-            "interval_seconds", "timeout_seconds", "enabled", "authorized", "status", "next_check_at", "created_at")}
+            "interval_seconds", "timeout_seconds", "enabled", "authorized", "status", "next_check_at", "created_at",
+            "identity_revision", "identity_blocked", "identity_changed_at")}
 
 
 def serialize_check(check):
     return {key: utc_timestamp(getattr(check, key)) for key in ("id", "device_id", "checked_at", "ok", "latency_ms", "http_status",
-            "cert_expires_at", "error_code", "detail")}
+            "cert_expires_at", "error_code", "detail", "target_host", "identity_revision")}

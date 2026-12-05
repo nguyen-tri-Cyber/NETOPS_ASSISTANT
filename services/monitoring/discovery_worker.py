@@ -63,10 +63,10 @@ async def run_discovery(sessions,claim):
         switches=[]
         for did in settings.get('switch_ids',[])[:16]:
             device=db.get(Device,did);profile=db.get(SnmpProfile,did)
-            if device and profile and profile.enabled and device.enabled and device.authorized and device.target_scope=='network' and device.target_kind in ('switch','router'):
+            if device and profile and profile.enabled and device.enabled and device.authorized and not device.identity_blocked and device.target_scope=='network' and device.target_kind in ('switch','router'):
                 switches.append({'device_id':did,'host':device.host,'profile':SimpleNamespace(**{
                     k:getattr(profile,k) for k in ('secret_ref','version','port','context_name','timeout_seconds','deadline_seconds','max_rows')}),
-                    'revision':profile.revision,'kind':device.target_kind,'uplinks':settings.get('uplinks',{}).get(str(did),[])})
+                    'revision':profile.revision,'identity_revision':device.identity_revision,'kind':device.target_kind,'uplinks':settings.get('uplinks',{}).get(str(did),[])})
     try:
         rows,tables,errors=await scan(cidr,settings,switches)
         with sessions() as db:
@@ -80,7 +80,7 @@ async def run_discovery(sessions,claim):
             valid=set()
             for item in switches:
                 device=db.get(Device,item['device_id']);profile=db.get(SnmpProfile,item['device_id'])
-                if device and profile and device.authorized and device.enabled and profile.enabled and device.host==item['host'] and profile.revision==item['revision']:
+                if device and profile and device.authorized and device.enabled and not device.identity_blocked and profile.enabled and device.host==item['host'] and profile.revision==item['revision'] and device.identity_revision==item['identity_revision']:
                     valid.add(device.id)
             tables=[t for t in tables if t['device_id'] in valid]
             rows=[r for r in rows if r.get('observer_device_id') is None or r['observer_device_id'] in valid]

@@ -152,6 +152,8 @@ def save_observations(session, scope, rows, measured_at, job_id=None, tables=Non
                                         data={**data,'evidence':evidence}))
         written+=1
     session.flush()
+    from services.monitoring.identity_guard import reconcile_identities
+    reconcile_identities(session)
     return written
 
 
@@ -168,7 +170,9 @@ def asset_json(session, asset, *, scopes=None, devices=None, duplicates=None):
         'first_seen_at':utc_iso(asset.first_seen_at),'last_seen_at':utc_iso(asset.last_seen_at),
         'stale':stale,'latest':asset.latest,'monitoring_device_id':asset.monitoring_device_id,
         'monitoring_host':device.host if device else None,
-        'ip_change_requires_review':bool(device and device.host!=asset.latest.get('ip'))}
+        'identity_revision':device.identity_revision if device else None,
+        'identity_blocked':bool(device and device.identity_blocked),
+        'ip_change_requires_review':bool(device and (device.identity_blocked or device.host!=asset.latest.get('ip')))}
 
 
 def inventory_evidence(session, limit=50, before_id=None, scope_id=None, search=None):

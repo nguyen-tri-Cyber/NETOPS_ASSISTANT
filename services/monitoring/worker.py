@@ -11,6 +11,7 @@ from services.monitoring.probe import probe
 from services.monitoring.repository import save_check
 from services.monitoring.snmp_service import claim_snmp_due, poll_snmp
 from services.monitoring.discovery_worker import claim_discovery, run_discovery
+from services.monitoring.identity_guard import probe_allowed
 
 logger = logging.getLogger("netops.monitor")
 
@@ -20,6 +21,7 @@ class CheckClaim:
     device_id: int
     scheduled_at: datetime
     lease_until: datetime
+    identity_revision: int | None = None
 
 
 def claim_due(sessions, limit: int):
@@ -27,14 +29,14 @@ def claim_due(sessions, limit: int):
     now = utcnow()
     with sessions() as session:
         devices = session.scalars(
-            select(Device).where(Device.enabled.is_(True), Device.authorized.is_(True),
+            select(Device).where(Device.enabled.is_(True), Device.authorized.is_(True), Device.identity_blocked.is_(False),
                                  or_(Device.next_check_at.is_(None), Device.next_check_at <= now))
             .order_by(Device.next_check_at.asc().nullsfirst(), Device.id).limit(limit).with_for_update(skip_locked=True)
         ).all()
         claims = []
         for device in devices:
             lease_until = now + timedelta(seconds=max(device.timeout_seconds + 10, 30))
-            claims.append(CheckClaim(device.id, utc_timestamp(device.next_check_at) or now, lease_until))
+            claims.append(CheckClaim(device.id, utc_timestamp(device.next_check_at) or now, lease_until, device.identity_revision))
             device.next_check_at = lease_until
         session.commit()
         return claims
@@ -45,13 +47,17 @@ async def check_one(sessions, claim: CheckClaim):
         device = session.get(Device, claim.device_id)
         if not device or not device.enabled or not device.authorized:
             return None
+        if claim.identity_revision is not None and device.identity_revision != claim.identity_revision:
+            return None
+        if not probe_allowed(session, device):
+            return None
         started = utcnow()
         result = await probe(device)
         if result.error_code == "TARGET_REJECTED":
             logger.warning("Device %s target rejected: %s", claim.device_id, result.detail)
         check = save_check(session, device, result, started_at=started,
                            scheduled_at=claim.scheduled_at, lease_until=claim.lease_until)
-        return check.id
+        return check.id if check else None
 
 
 async def run_once(sessions, concurrency: int = 8):

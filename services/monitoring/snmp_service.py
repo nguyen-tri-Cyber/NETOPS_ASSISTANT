@@ -16,14 +16,19 @@ def snapshot_json(row):
             'error_code':row.error_code, 'data':row.data, 'source':'snmp'}
 
 
+def current_snapshot(row, profile, device):
+    return bool(row and profile and device and not device.identity_blocked and
+        row.profile_revision == profile.revision and row.target_host == device.host and
+        (not device.identity_changed_at or utc_timestamp(row.measured_at) >= utc_timestamp(device.identity_changed_at)))
+
+
 def snmp_evidence(session, device_id, limit=20, before_id=None):
     profile = session.get(SnmpProfile,device_id)
     device = session.get(Device,device_id)
     rows = session.scalars(select(SnmpSnapshot).where(SnmpSnapshot.device_id == device_id,
         SnmpSnapshot.id < before_id if before_id else True).order_by(SnmpSnapshot.id.desc()).limit(limit)).all()
     return {'device_id':device_id, 'source':'postgresql.snmp_snapshots',
-        'snapshots':[{**snapshot_json(row), 'current_configuration':bool(profile and device and
-            row.profile_revision == profile.revision and row.target_host == device.host)} for row in rows],
+        'snapshots':[{**snapshot_json(row), 'current_configuration':current_snapshot(row,profile,device)} for row in rows],
         'next_before_id':rows[-1].id if len(rows) == limit else None,
         'notice':'Saved measurements only. Missing values are unknown. Causes require separate verification.'}
 
@@ -85,6 +90,7 @@ def claim_snmp_due(sessions, limit):
     with sessions() as session:
         profiles = session.scalars(select(SnmpProfile).join(Device, Device.id == SnmpProfile.device_id)
             .where(SnmpProfile.enabled.is_(True), Device.enabled.is_(True), Device.authorized.is_(True),
+                Device.identity_blocked.is_(False),
                 Device.target_scope == 'network', Device.target_kind.in_(['router','switch']),
                 or_(SnmpProfile.next_poll_at.is_(None), SnmpProfile.next_poll_at <= now))
             .order_by(SnmpProfile.next_poll_at.asc().nullsfirst(), SnmpProfile.device_id)
@@ -105,7 +111,11 @@ async def poll_snmp(sessions, claim):
         device = session.get(Device, device_id)
         if not profile or profile.revision != revision or not device or not device.enabled or not device.authorized:
             return
+        from services.monitoring.identity_guard import probe_allowed
+        if not probe_allowed(session, device):
+            return
         host = device.host
+        identity_revision = device.identity_revision
         cfg = SimpleNamespace(**{c.name:getattr(profile,c.name) for c in SnmpProfile.__table__.columns})
     started = utcnow()
     try:
@@ -114,16 +124,17 @@ async def poll_snmp(sessions, claim):
     except SnmpError as exc:
         data, error = {}, str(exc)
     with sessions() as session:
+        device = session.scalar(select(Device).where(Device.id == device_id).with_for_update())
         profile = session.scalar(select(SnmpProfile).where(SnmpProfile.device_id == device_id).with_for_update())
-        device = session.get(Device, device_id)
         # Fence late results after edits, disable, delete or an expired/reclaimed lease.
         if (not profile or profile.revision != revision or utc_timestamp(profile.next_poll_at) != lease or
-            not device or device.host != host or not device.enabled or not device.authorized or
+            not device or device.host != host or not device.enabled or not device.authorized or device.identity_blocked or
+            device.identity_revision != identity_revision or
             device.target_scope != 'network' or device.target_kind not in ('router','switch') or not profile.enabled):
             return
         previous = session.scalar(select(SnmpSnapshot).where(SnmpSnapshot.device_id == device_id)
             .order_by(SnmpSnapshot.id.desc()).limit(1))
-        baseline = previous if previous and previous.ok and previous.profile_revision == revision and previous.target_host == host else None
+        baseline = previous if previous and previous.ok and current_snapshot(previous,profile,device) else None
         if not error:
             add_rates(data, baseline, started)
         row = SnmpSnapshot(device_id=device_id, measured_at=started, ok=error is None,

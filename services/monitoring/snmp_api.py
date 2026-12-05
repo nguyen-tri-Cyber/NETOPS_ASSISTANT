@@ -7,6 +7,7 @@ from sqlalchemy import select
 from services.monitoring.models import Device, SnmpProfile, SnmpSnapshot, AuditLog
 from services.monitoring.snmp_collector import collect, SnmpError
 from services.monitoring.snmp_service import snmp_evidence
+from services.monitoring.identity_guard import probe_allowed
 
 
 class SnmpInput(BaseModel):
@@ -38,6 +39,8 @@ def eligible(session, device_id):
     if (not device.enabled or not device.authorized or device.target_scope != 'network' or
         device.target_kind not in ('router','switch')):
         raise HTTPException(403, 'SNMP requires an enabled, authorized network router/switch')
+    if not probe_allowed(session, device):
+        raise HTTPException(409, 'Cần xác nhận lại định danh thiết bị trước khi dùng SNMP.')
     return device
 
 
@@ -52,10 +55,15 @@ def install_snmp_api(app, get_session, viewer, admin):
     @app.post('/api/v2/devices/{device_id}/snmp/test')
     async def test_connection(device_id:int, data:SnmpInput, session=Depends(get_session), actor=Depends(admin)):
         device = eligible(session, device_id)
+        identity = (device.host,device.identity_revision)
         try:
             result = await collect(device.host, data, system_only=True)
         except SnmpError as exc:
             raise HTTPException(502, {'code':str(exc), 'message':'Không xác minh được kết nối SNMP. Kiểm tra secret, CIDR và thiết bị.'}) from None
+        session.expire_all()
+        device = session.scalar(select(Device).where(Device.id == device_id).with_for_update())
+        if not device or (device.host,device.identity_revision) != identity or device.identity_blocked:
+            raise HTTPException(409, 'Định danh thay đổi trong lúc kiểm tra; kết quả không được áp dụng.')
         session.add(AuditLog(actor=actor, action='snmp.test', object_type='device', object_id=device_id, detail={'ok':True}))
         session.commit()
         return {'ok':True, 'source':'snmp', **result}
@@ -64,6 +72,7 @@ def install_snmp_api(app, get_session, viewer, admin):
     async def configure(device_id:int, data:SnmpInput, session=Depends(get_session), actor=Depends(admin)):
         device = eligible(session, device_id)
         original_host = device.host
+        original_identity_revision = device.identity_revision
         original_profile = session.get(SnmpProfile, device_id)
         original_revision = original_profile.revision if original_profile else None
         if data.enabled:
@@ -76,7 +85,7 @@ def install_snmp_api(app, get_session, viewer, admin):
         device = session.scalar(select(Device).where(Device.id == device_id).with_for_update())
         eligible(session, device_id)
         profile = session.scalar(select(SnmpProfile).where(SnmpProfile.device_id == device_id).with_for_update())
-        if device.host != original_host or (profile.revision if profile else None) != original_revision:
+        if device.host != original_host or device.identity_revision != original_identity_revision or (profile.revision if profile else None) != original_revision:
             raise HTTPException(409, 'Device or SNMP configuration changed; reload and retry')
         if profile is None:
             profile = SnmpProfile(device_id=device_id, revision=0)

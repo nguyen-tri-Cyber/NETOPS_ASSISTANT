@@ -31,6 +31,9 @@ class Device(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     authorized: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(16), default="unknown")
+    identity_revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    identity_blocked: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    identity_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -82,6 +85,29 @@ class DiscoveryObservation(Base):
     data: Mapped[dict] = mapped_column(JSON)
 
 
+class LabRoom(Base):
+    __tablename__ = 'lab_rooms'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    location: Mapped[str] = mapped_column(String(240), default='')
+    expected_count: Mapped[int] = mapped_column(Integer, default=0)
+    switch_id: Mapped[int | None] = mapped_column(ForeignKey('devices.id', ondelete='SET NULL'), nullable=True)
+    port_indexes: Mapped[list] = mapped_column(JSON, default=list)
+    uplink_indexes: Mapped[list] = mapped_column(JSON, default=list)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LabMembership(Base):
+    __tablename__ = 'lab_memberships'
+    asset_id: Mapped[int] = mapped_column(ForeignKey('inventory_assets.id'), primary_key=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey('lab_rooms.id'), index=True)
+    assigned_by: Mapped[str] = mapped_column(String(120))
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    method: Mapped[str] = mapped_column(String(16), default='manual')
+
+
 class CheckResult(Base):
     __tablename__ = "check_results"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -93,6 +119,8 @@ class CheckResult(Base):
     cert_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(48), nullable=True)
     detail: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    target_host: Mapped[str | None] = mapped_column(String(253), nullable=True)
+    identity_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class Metric(Base):

@@ -27,6 +27,8 @@ from services.monitoring.rate_limit import consume
 from services.monitoring.operations import install_operations
 from services.monitoring.snmp_api import install_snmp_api
 from services.monitoring.discovery_api import install_discovery_api
+from services.monitoring.identity_guard import probe_allowed
+from services.monitoring.lab_api import install_lab_api
 from services.agent.llm_client import LLMGatewayError
 
 
@@ -116,6 +118,7 @@ def create_app(engine=None):
     install_operations(app, get_session, admin, operator)
     install_snmp_api(app, get_session, viewer, admin)
     install_discovery_api(app, get_session, viewer, admin)
+    install_lab_api(app, get_session, viewer, admin)
 
     @app.get("/health")
     def health():
@@ -159,7 +162,7 @@ def create_app(engine=None):
 
     @app.put("/api/v2/devices/{device_id}")
     def update_device(device_id: int, data: DeviceInput, session: Session = Depends(get_session), actor: str = Depends(admin)):
-        device = session.get(Device, device_id)
+        device = session.scalar(select(Device).where(Device.id == device_id).with_for_update())
         if not device:
             raise HTTPException(404, "Device not found")
         changed_target = any(getattr(device, key) != getattr(data, key) for key in
@@ -174,6 +177,8 @@ def create_app(engine=None):
         if changed_target or restarted:
             device.status = 'unknown'
             device.next_check_at = None
+            device.identity_revision += 1
+            device.identity_changed_at = utcnow()
         session.add(AuditLog(actor=actor, action="device.update", object_type="device", object_id=device_id,
                              detail={"name": device.name, "authorized": device.authorized,
                                      "target_scope": device.target_scope, "target_category": device.target_category,
@@ -202,12 +207,17 @@ def create_app(engine=None):
             raise HTTPException(404, "Device not found")
         if not device.authorized or not device.enabled:
             raise HTTPException(403, "Device is not authorized or enabled")
+        if not probe_allowed(session, device):
+            raise HTTPException(409, 'Định danh đã thay đổi hoặc xung đột; quản trị viên cần xác nhận lại trong Kiểm kê thiết bị.')
         started = utcnow()
         result = await probe(device)
         if result.error_code == "TARGET_REJECTED" and device.target_scope == "network":
             save_check(session, device, result, started_at=started)
             raise HTTPException(403, result.detail or "Target is outside allowed networks or invalid")
-        return serialize_check(save_check(session, device, result, started_at=started))
+        check = save_check(session, device, result, started_at=started)
+        if check is None:
+            raise HTTPException(409, 'Kết quả đã cũ hoặc định danh thay đổi trong khi đo; kết quả không được áp dụng.')
+        return serialize_check(check)
 
     @app.get("/api/v2/devices/{device_id}/checks")
     def list_checks(device_id: int, limit: int = 100, before_id: int | None = Query(None, ge=1), session: Session = Depends(get_session), actor: str = Depends(viewer)):
