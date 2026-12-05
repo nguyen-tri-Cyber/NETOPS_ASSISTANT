@@ -69,6 +69,7 @@ Trước lần chạy đầu, thiết lập tunnel và các file key theo
 - [Triển khai, HTTPS và backup](docs/DEPLOYMENT.md)
 - [Cấu hình ba website đang giám sát](deploy/monitoring-targets.json)
 - [Quản trị website qua giao diện](docs/WEBSITE_MANAGEMENT.md)
+- [Giám sát phòng máy: sử dụng và kiểm thử tại trường](docs/LAB_MONITORING_OPERATIONS.md)
 - [Thiết lập Zoho QuickML và OAuth](docs/ZOHO_QUICKML.md)
 - [Dữ liệu và kết quả kiểm chứng vận hành](docs/READINESS.md)
 - [Hội thoại và model Zoho](docs/CHAT.md)

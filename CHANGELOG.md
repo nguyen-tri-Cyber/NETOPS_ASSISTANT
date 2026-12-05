@@ -1,5 +1,16 @@
 # Changes
 
+## 2026-12-05
+
+### Lab Monitoring MVP — Giám sát phòng máy
+
+- Added rooms, expected machine counts, locations, responsible switches/uplinks, archival and audited bulk Inventory assignment.
+- Added evidence-based room suggestions with administrator confirmation and stale-evidence digests.
+- Added Vietnamese room overview, computer grid, measurement details, six distinct states and saved SNMP uplink rates.
+- Added persistent identity fences for IP changes/conflicts, explicit administrator reconfirmation and rejection of late results across Monitoring, diagnostics and SNMP.
+- Added additive migration `0010_lab_monitoring`, isolated PostgreSQL concurrency/migration verification and real-browser workflow tests without production seed data or extra containers.
+- Deployment and school LAN acceptance remain separate; see `docs/LAB_MONITORING_OPERATIONS.md`.
+
 ## 2026-12-03
 
 ### Target management workspaces

@@ -28,3 +28,11 @@
 - [x] Gộp MCP quản trị, tunnel và secret mounts vào compose.yaml; bỏ overlay riêng.
 - [x] Setup lưu ID không bí mật trong .env; giữ nguyên key và dữ liệu, không tự bật lại stack.
 - [x] Kiểm tra config, dry-run khởi động đủ 10 dịch vụ và xác nhận toàn bộ vẫn tắt.
+
+## Giám sát phòng máy MVP
+
+- [x] Identity guard: IP đổi/xung đột khóa quy kết; duyệt lại; chống kết quả cũ. Verify: tests/test_lab_identity.py.
+- [x] Phòng/model/migration/API: tạo/sửa/lưu trữ, gán/bỏ gán nguyên tử, RBAC/audit. Verify: tests/test_lab_rooms.py và migration.
+- [x] Đề xuất từ MAC–Switch–Port có digest và admin duyệt lại. Verify: mới/cũ/mơ hồ/uplink/chuyển phòng.
+- [x] Portal Giám sát phòng máy: tổng quan/lưới/chi tiết/switch/uplink/trạng thái và form quản trị. Verify: Node tests + browser.
+- [x] Regression: 415 Python, 52 Node; Docker build; PostgreSQL cách ly; Edge 320/390/768/1440px sáng/tối. Báo cáo: docs/LAB_MONITORING_VALIDATION.md. Chưa nâng production hoặc nghiệm thu LAN trường.
