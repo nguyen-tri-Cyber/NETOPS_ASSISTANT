@@ -2,6 +2,8 @@ import {state as s,request,canAdmin} from './state.js';
 import {discoveryMarkup,inventoryMarkup,historyMarkup} from './discovery-view.mjs';
 import {scopeDialog,importDialog,enrollmentDialog} from './discovery-dialogs.js';
 import {openDialog} from './dialogs.js';
+import {assignInventoryAssets} from './lab.js';
+import {identityDialog} from './lab-dialogs.js';
 
 let version=0;
 const blank=()=>({scopes:[],jobs:[],assets:[],selected:new Set(),loading:false,error:'',scopeId:'',search:'',assetsNext:null,jobsNext:null});
@@ -27,7 +29,9 @@ export async function discoveryAction(name,id,render){
   const saved=async()=>{d.selected.clear();await loadDiscovery(render);};
   if(name==='discovery-config')return scopeDialog(d.scopes.find(x=>x.id===Number(id)),saved);
   if(name==='discovery-import')return importDialog(d.scopes.find(x=>x.id===Number(id)),saved);
-  if(name==='discovery-enroll')return enrollmentDialog(d.assets.filter(a=>d.selected.has(a.id)),saved);
+  if(name==='discovery-enroll')return enrollmentDialog(d.assets.filter(a=>d.selected.has(a.id)&&!a.monitoring_device_id),saved);
+  if(name==='discovery-assign-room')return assignInventoryAssets(d.assets.filter(a=>d.selected.has(a.id)),saved);
+  if(name==='discovery-identity'){const asset=d.assets.find(a=>a.id===Number(id));if(asset)identityDialog(asset,saved);return;}
   if(name==='discovery-select'){
     const n=Number(id);if(d.selected.has(n))d.selected.delete(n);else if(d.selected.size<100)d.selected.add(n);
     render();return;

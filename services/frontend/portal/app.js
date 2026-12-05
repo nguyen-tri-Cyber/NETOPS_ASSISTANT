@@ -32,6 +32,7 @@ import {
 import { createUserDialog } from "./user-management.js";
 import { snmpView, snmpAction, invalidateSnmp } from './snmp.js';
 import { discoveryView, inventoryView, discoveryAction, loadDiscovery, invalidateDiscovery } from './discovery.js';
+import { labView, labAction, loadLab, invalidateLab } from './lab.js';
 import {
   loadOverviewChecks,
   changeOverviewCategory,
@@ -47,8 +48,9 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const pages = {
-  discovery: ['Network Discovery', 'Phát hiện thiết bị trong phạm vi mạng được quản trị viên cho phép.', discoveryView],
-  inventory: ['Device Inventory', 'Lưu bằng chứng nhận diện, lịch sử IP và xác nhận quyền giám sát.', inventoryView],
+  labs: ['Giám sát phòng máy', 'Theo dõi phòng máy từ bằng chứng thực tế và phép đo đã được cấp quyền.', labView],
+  discovery: ['Khám phá mạng', 'Phát hiện thiết bị trong phạm vi mạng được quản trị viên cho phép.', discoveryView],
+  inventory: ['Kiểm kê thiết bị', 'Lưu bằng chứng nhận diện, lịch sử IP và xác nhận quyền giám sát.', inventoryView],
   snmp: ['SNMP Monitoring', 'Dữ liệu cổng mạng và băng thông được thiết bị cung cấp.', snmpView],
   overview: [
     "Tổng quan",
@@ -238,7 +240,7 @@ function render() {
           "Kiểm tra kết nối backend rồi thử đồng bộ lại.",
           '<button class="button" data-action="refresh">Thử lại</button>',
         );
-  else $("view").innerHTML = (!['infrastructure', 'services', 'settings'].includes(s.page)
+  else $("view").innerHTML = (!['infrastructure', 'services', 'settings', 'labs'].includes(s.page)
     ? `<div class="workspace-scope">${categorySelect(s.targetCategory)}<p>Phạm vi: <strong>${e(categories[s.targetCategory] || 'Toàn hệ thống')}</strong></p></div>` : '') + page[2]();
 
   renderDrawer();
@@ -318,6 +320,7 @@ async function refresh() {
     s.updated = new Date().toISOString();
     if (s.page === 'snmp' && s.snmpDevice && !s.snmpLoading) await snmpAction('snmp-refresh',s.snmpDevice,render);
     if (['discovery','inventory'].includes(s.page)) await loadDiscovery(render);
+    if (s.page === 'labs') await loadLab(render);
     reconcileEvidenceContext();
     if (s.selected && !devices.some((d) => String(d.id) === s.selected)) {
       s.selected = "";
@@ -397,6 +400,7 @@ function disconnect() {
   sessionVersion++;
   invalidateSnmp();
   invalidateDiscovery();
+  invalidateLab();
   clearTimeout(pollTimer);
   invalidateRequests();
   Object.assign(s, {
@@ -524,6 +528,7 @@ async function navigate() {
   if (s.page !== "ai" && s.aiBusy) stopAI();
   render();
   if (s.connected && s.loaded && ['discovery','inventory'].includes(s.page)) await loadDiscovery(render);
+  if (s.connected && s.loaded && s.page === 'labs') await loadLab(render);
   if (s.connected && s.loaded && s.page === "overview") {
     void loadOverviewExtras(sessionVersion);
   }
@@ -570,6 +575,7 @@ async function changeCategory(category) {
 }
 
 async function action(name, id) {
+  if (name.startsWith('lab-')) return labAction(name,id,render);
   if (name.startsWith('discovery-')) return discoveryAction(name,id,render);
   if (name === 'snmp' || name.startsWith('snmp-')) return snmpAction(name,id,render);
   if (name === 'refresh-approvals' || name === 'older-approvals') {

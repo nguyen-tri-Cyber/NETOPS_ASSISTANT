@@ -21,7 +21,7 @@ test('discovery shows partial failures and no seeded devices or implicit scan pe
   const {discoveryMarkup}=await import('../services/frontend/portal/discovery-view.mjs');
   const html=discoveryMarkup({scopes:[],jobs:[{id:1,scope_id:2,status:'partial',summary:{errors:[{device_id:3,code:'SNMP_TIMEOUT'}]}}]});
   assert.ok(html.includes('SNMP_TIMEOUT'));
-  assert.ok(html.includes('Chưa có phạm vi discovery'));
+  assert.ok(html.includes('Chưa có phạm vi khám phá mạng'));
   assert.ok(!html.includes('data-action="discovery-config"'));
 });
 
