@@ -20,8 +20,8 @@ jobs:
       vars.NETOPS_AUTO_PR == 'true' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.actor.login == github.repository_owner
+      github.event.workflow_run.head_repository.id == fromJSON(github.repository_id) &&
+      github.event.workflow_run.actor.id == fromJSON(github.repository_owner_id)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: automation
