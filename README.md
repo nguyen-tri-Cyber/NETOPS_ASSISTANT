@@ -100,12 +100,15 @@ Database đang dùng: volume `netops-product_monitor_pgdata`. Không chạy `doc
 hoặc xóa volume này nếu muốn giữ dữ liệu. Bản sao trước khi dọn ở `backups/` và bị Git bỏ qua.
 `data/device-logs/` chỉ chứa log vận hành được bạn cho phép đọc; không kèm dữ liệu demo.
 
-Các test dùng database/fixture tạm, không được đóng gói trong image và không tạo stack Docker riêng:
+Các bộ test Python và JavaScript dùng database hoặc fixture tạm.
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -q
 node --test tests/*.cjs
 ```
+
+Xem [CI/CD](docs/CI_CD.md) để chạy kiểm tra PR, phát hành image lên GHCR
+và triển khai cùng một digest vào staging và production.
 
 Tài liệu demo và báo cáo kiểm thử cũ đã được lưu riêng trong `backups/`.
 Các lần kiểm thử mới dùng thư mục tạm của hệ điều hành; không tạo dữ liệu trong sản phẩm.
