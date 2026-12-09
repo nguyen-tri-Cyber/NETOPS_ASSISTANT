@@ -5,9 +5,10 @@ import re
 import unicodedata
 
 import httpx
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 
 from shared.data_access import DataPlan, DataPlanRequest, DataQuery, DATA_FIELDS, TIME_FIELDS
+from shared.gateway_auth import require_gateway_auth
 
 
 def explicit_service(question):
@@ -21,7 +22,7 @@ def explicit_service(question):
 
 
 def install_data_planner(app, provider_config, provider_response, provider_error):
-    @app.post('/v1/data-plan', response_model=DataPlan)
+    @app.post('/v1/data-plan', response_model=DataPlan, dependencies=[Depends(require_gateway_auth)])
     async def data_plan(req: DataPlanRequest):
         schema = DataQuery.model_json_schema()
         schema['properties']['resource']['enum'] = [name for name in

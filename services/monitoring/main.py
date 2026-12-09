@@ -32,6 +32,13 @@ from services.monitoring.lab_api import install_lab_api
 from services.agent.llm_client import LLMGatewayError
 
 
+PORTAL_CSP = (
+    "default-src 'none'; base-uri 'none'; object-src 'none'; "
+    "frame-ancestors 'none'; form-action 'self'; script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'"
+)
+
+
 def build_diagnosis_prompt(evidence: dict, assessment: dict) -> str:
     """Bound redacted measurements to the AI gateway's 2,000-char contract."""
     safe = {"service_type": evidence["service_type"], "measured_status": evidence["measured_status"],
@@ -53,7 +60,7 @@ def create_app(engine=None):
     monitor_mode = os.environ.get("MONITOR_MODE", "production").lower()
     if monitor_mode != "production":
         raise RuntimeError("MONITOR_MODE must be production")
-    app = FastAPI(title="NetOps Monitoring V2", version="2.0")
+    app = FastAPI(title="NetOps Monitoring V2", version="2.0", openapi_url=None)
     install_portal(app)
 
     def get_session():
@@ -126,7 +133,10 @@ def create_app(engine=None):
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard():
-        return HTMLResponse(portal_html(), headers={"Cache-Control": "no-store"})
+        return HTMLResponse(portal_html(), headers={
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": PORTAL_CSP,
+        })
 
     @app.get("/api/v2/session")
     def session_info(request: Request, actor: str = Depends(viewer)):
@@ -367,7 +377,7 @@ def _default_app():
         async def require_database(app):
             raise RuntimeError("MONITOR_DATABASE_URL is required")
             yield
-        return FastAPI(lifespan=require_database)
+        return FastAPI(lifespan=require_database, openapi_url=None)
 
 
 app = _default_app()

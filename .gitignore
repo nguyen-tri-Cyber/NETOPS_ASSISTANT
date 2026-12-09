@@ -15,3 +15,5 @@ logs/
 backups/
 data/
 certs/
+netops-product*.tar
+*.dump

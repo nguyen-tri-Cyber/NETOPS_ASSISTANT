@@ -1,5 +1,7 @@
 # Kiểm toán khả năng thực tế của NETOPS_ASSISTANT
 
+> **Cập nhật sau kiểm toán, 05/12/2026:** Docker đã được cập nhật riêng lên commit `4a5d753`, schema thực tế `0010_lab_monitoring`. Pilot LAN thật trên đúng hai IP được cho phép đã qua discovery, enrollment, scheduler/history và UI desktop; phát hiện F09 tràn Inventory mobile. Xem [kết quả thực địa](FIELD_TEST_RESULTS_2026-12-05.md). Nội dung bên dưới giữ snapshot kiểm toán ban đầu: F01 đã được xử lý trong lần triển khai sau đó; F02 chỉ mới kiểm chứng kết nối hai IP, còn thiếu SNMP/ba phòng; F03/F04 chưa được sửa. Hai mục tiêu/scope thử đã tắt và allowlist đã hoàn trả.
+
 Ngày kiểm toán: **05/12/2026**, múi giờ **UTC+7**. Repository: `D:\Nam4\NETOPS_ASSISTANT`.
 
 Commit được kiểm toán: `2a37ed64206d0bb64eb8b462b20642a1aaf78e4d` — `docs: document Lab Monitoring MVP, operations, validation, and changelog`. Working tree sạch khi bắt đầu. Báo cáo này và checklist đi kèm là thay đổi tài liệu; không sửa mã nguồn, cấu hình, migration hoặc dữ liệu nghiệp vụ vận hành.

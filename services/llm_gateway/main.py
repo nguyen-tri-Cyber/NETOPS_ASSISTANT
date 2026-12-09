@@ -12,17 +12,20 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 
 from shared.config import load_local_env
+from shared.gateway_auth import require_gateway_auth
 from shared.contracts import (
     SSE_HEADERS, VERSION, AnswerRequest, PlanRequest, PlanResponse, sse,
 )
 from shared.tool_catalog import TOOLS, validate_tool_call
 from services.llm_gateway import zoho, zoho_oauth
+from services.llm_gateway.budget import ProviderBudget, limit_error, provider_slots
+from services.mcp_tools.security import redact_sensitive_text
 
-app = FastAPI(title="NetOps LLM Gateway", version=VERSION)
+app = FastAPI(title="NetOps LLM Gateway", version=VERSION, openapi_url=None)
 _observed_models = {}
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 RETRYABLE = {429, 500, 502, 503, 504}
@@ -115,27 +118,63 @@ def provider_config():
 
 @asynccontextmanager
 async def provider_response(headers, messages, **options):
+    budget = ProviderBudget.from_env()
+    slots = provider_slots(budget.concurrency)
+    if not slots.acquire(blocking=False):
+        raise limit_error("LLM_CONCURRENCY_LIMIT", "Dịch vụ AI đang xử lý đủ số lượt đồng thời.",
+                          retry_after=1)
+    try:
+        async with asyncio.timeout(budget.timeout):
+            async with _provider_response(budget, headers, messages, **options) as response:
+                yield response
+    finally:
+        slots.release()
+
+
+@asynccontextmanager
+async def _provider_response(budget, headers, messages, **options):
+    secrets = tuple(value for name in (
+        "NETOPS_INTERNAL_TOKEN", "GEMINI_API_KEY", "ZOHO_ACCESS_TOKEN",
+        "ZOHO_ENDPOINT_KEY", "ZOHO_CLIENT_SECRET", "ZOHO_REFRESH_TOKEN",
+    ) if len(value := _setting(name) or "") >= 8)
+    outbound_messages = []
+    for message in messages:
+        if message["role"] == "system":
+            outbound_messages.append(message)
+            continue
+        content = message["content"]
+        for value in secrets:
+            content = content.replace(value, "[REDACTED]")
+            content = content.replace(json.dumps(value, ensure_ascii=False)[1:-1], "[REDACTED]")
+        outbound_messages.append({**message, "content": redact_sensitive_text(content)})
     quickml = mode() == "zoho"
     if quickml:
         url = _setting("ZOHO_ENDPOINT_URL")
-        payload = {"prompt": zoho.prompt(messages, options.get("tools"))}
+        payload = {"prompt": zoho.prompt(outbound_messages, options.get("tools"))}
     else:
         url = GEMINI_URL
         max_tokens_raw = _setting("LLM_MAX_TOKENS") or "1024"
         payload = {
             "model": _setting("GEMINI_MODEL"),
-            "messages": messages,
+            "messages": outbound_messages,
             "max_tokens": max(1, min(4096, int(max_tokens_raw))),
             **options,
         }
+    body = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+    if len(body) > 128 * 1024:
+        raise limit_error("LLM_PAYLOAD_LIMIT", "Yêu cầu AI vượt giới hạn kích thước.", status=413)
+    headers = {**headers, "Content-Type": "application/json"}
     async with httpx.AsyncClient(timeout=httpx.Timeout(20, connect=5)) as client:
         refreshed = False
-        if quickml:
-            token = await zoho_oauth.tokens.get(_setting, client)
-            headers = {**headers, "Authorization": "Zoho-oauthtoken " + token}
+        token, rejected_token = None, None
         for attempt in range(3):
             delay = 0.5 * 2**attempt + random.uniform(0, 0.25)
-            request = client.build_request("POST", url, headers=headers, json=payload)
+            await asyncio.to_thread(budget.reserve_attempt)
+            if quickml and (token is None or rejected_token is not None):
+                token = await zoho_oauth.tokens.get(_setting, client, rejected=rejected_token)
+                rejected_token = None
+                headers["Authorization"] = "Zoho-oauthtoken " + token
+            request = client.build_request("POST", url, headers=headers, content=body)
             try:
                 response = await client.send(request, stream=True)
             except httpx.TransportError as exc:
@@ -144,8 +183,7 @@ async def provider_response(headers, messages, **options):
             else:
                 try:
                     if quickml and response.status_code == 401 and attempt < 2 and not refreshed and zoho_oauth.can_refresh(_setting):
-                        token = await zoho_oauth.tokens.get(_setting, client, rejected=token)
-                        headers["Authorization"] = "Zoho-oauthtoken " + token
+                        rejected_token = token
                         refreshed = True
                         continue
                     if response.is_success:
@@ -182,7 +220,7 @@ def health():
     }
 
 
-@app.post("/v1/plan", response_model=PlanResponse)
+@app.post("/v1/plan", response_model=PlanResponse, dependencies=[Depends(require_gateway_auth)])
 async def generate_plan(req: PlanRequest):
     headers = provider_config()
     tools = [{"type": "function", "function": {
@@ -242,7 +280,7 @@ async def generate_plan(req: PlanRequest):
         raise HTTPException(502, "Không đọc được đề xuất từ mô hình.") from exc
 
 
-@app.post("/v1/answer")
+@app.post("/v1/answer", dependencies=[Depends(require_gateway_auth)])
 async def generate_answer(req: AnswerRequest):
     headers = provider_config()
 
@@ -303,6 +341,10 @@ async def generate_answer(req: AnswerRequest):
                 False,
                 (time.perf_counter() - started) * 1000,
             )
+        except HTTPException as exc:
+            yield sse("error", exc.detail)
+            yield sse("done", {"status": "error"})
+            return
         except (ProviderError, httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError):
             yield sse("error", {"code": "LLM_PROVIDER_ERROR", "message": "AI stream failed or timed out; no mock fallback."})
             yield sse("done", {"status": "error"})

@@ -15,6 +15,12 @@ hay Docker image. Sau đó dùng `docker compose up` / `docker compose down` cho
 docker compose up -d --build --wait
 ```
 
+Đặt `NETOPS_TOOLS_TOKEN` trong `.env` trước khi nâng cấp. Chạy
+`python scripts/product_ops.py provision-tools-token --env-file .env` để tạo token 32 byte
+ngẫu nhiên trực tiếp trong file. `agent` dùng token này khi gọi MCP của `tools`.
+`NETOPS_INTERNAL_TOKEN` tiếp tục dùng cho liên lạc nội bộ giữa `monitor-api`, `agent` và `llm`.
+Khởi chạy các dịch vụ từ cùng một phiên bản để client và server dùng cùng cơ chế xác thực.
+
 Khi dùng image đã publish: đặt `NETOPS_IMAGE=registry/owner/netops:<release>` trong `.env`,
 đăng nhập registry và `docker pull` image, sau đó `docker compose up -d --no-build --wait`.
 Không đổi tên volume khi cập nhật. Build chỉ được định nghĩa ở monitor-api để tránh build

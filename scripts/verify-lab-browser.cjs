@@ -7,7 +7,8 @@ const root=path.resolve(__dirname,'..');
 const port=18014,base='http://127.0.0.1:'+port;
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'netops-lab-edge-'));
-const screenshots=path.join(root,'backups','lab-browser');fs.mkdirSync(screenshots,{recursive:true});
+const screenshots=process.env.NETOPS_BROWSER_REPORT_DIR||path.join(root,'backups','lab-browser');
+fs.mkdirSync(screenshots,{recursive:true});
 const app=spawn(path.join(root,'.venv','Scripts','python.exe'),['-m','uvicorn','tests.lab_browser_app:app','--host','127.0.0.1','--port',String(port)],{cwd:root,stdio:['ignore','pipe','pipe'],windowsHide:true});
 let logs='';app.stdout.on('data',b=>logs+=b);app.stderr.on('data',b=>logs+=b);
 let edge,socket,seq=0;const pending=new Map(),errors=[];let report=[];
@@ -29,8 +30,14 @@ async function main(){
   const pages=await(await fetch('http://127.0.0.1:'+debug+'/json/list')).json();
   socket=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
   await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
-  socket.onmessage=event=>{const m=JSON.parse(event.data),task=pending.get(m.id);if(task){pending.delete(m.id);m.error?task.reject(Error(m.error.message)):task.resolve(m.result);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);};
+  socket.onmessage=event=>{
+    const m=JSON.parse(event.data),task=pending.get(m.id);
+    if(task){pending.delete(m.id);m.error?task.reject(Error(m.error.message)):task.resolve(m.result);}
+    if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);
+    if(m.method==='Log.entryAdded'&&/Content Security Policy/i.test(m.params.entry.text))errors.push(m.params.entry.text);
+  };
   await command('Runtime.enable');
+  await command('Log.enable');
   await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
   await command('Page.navigate',{url:base+'/#labs'});
   await wait("!!document.getElementById('login-form')?.onsubmit",'login module ready');

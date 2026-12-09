@@ -1,5 +1,6 @@
 """Real MCP Streamable HTTP app plus liveness endpoint; no fixture route."""
 import os
+from secrets import compare_digest
 
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
@@ -20,9 +21,9 @@ if raw_hosts:
         allowed_hosts=allowed_hosts,
         allowed_origins=[f"http://{h}" for h in allowed_hosts],
     )
-    app = mcp.streamable_http_app(stateless_http=True, json_response=True, transport_security=security)
+    inner = mcp.streamable_http_app(stateless_http=True, json_response=True, transport_security=security)
 else:
-    app = mcp.streamable_http_app(stateless_http=True, json_response=True, host=cfg.host)
+    inner = mcp.streamable_http_app(stateless_http=True, json_response=True, host=cfg.host)
 
 
 async def health(request):
@@ -30,4 +31,16 @@ async def health(request):
                          "contract_version": VERSION})
 
 
-app.routes.append(Route("/health", health))
+inner.routes.append(Route("/health", health))
+
+
+async def app(scope, receive, send):
+    if scope["type"] == "http" and scope["path"] != "/health":
+        token = os.getenv("NETOPS_TOOLS_TOKEN", "")
+        authorization = next((value for key, value in scope["headers"] if key == b"authorization"), b"")
+        if not token or not compare_digest(authorization, f"Bearer {token}".encode()):
+            response = JSONResponse({"detail": "Unauthorized"}, status_code=401,
+                                    headers={"WWW-Authenticate": "Bearer"})
+            await response(scope, receive, send)
+            return
+    await inner(scope, receive, send)

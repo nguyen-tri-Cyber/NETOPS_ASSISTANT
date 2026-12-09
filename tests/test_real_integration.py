@@ -3,7 +3,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.agent.tool_handler import ToolValidationError, validate_tool_plan
 from services.llm_gateway import main as gateway
@@ -20,7 +19,7 @@ def test_agent_rejects_parameters_before_execution():
             validate_tool_plan([ToolCall(name="check_port", arguments=args)])
 
 
-def test_real_plan_uses_lab_arguments_not_fixture(monkeypatch):
+def test_real_plan_uses_lab_arguments_not_fixture(monkeypatch, gateway_client):
     monkeypatch.setenv("LLM_MODE", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder")
     monkeypatch.setenv("GEMINI_MODEL", "test-model")
@@ -35,13 +34,13 @@ def test_real_plan_uses_lab_arguments_not_fixture(monkeypatch):
                 '{"host":"127.0.0.1","port":8002}'}}]}}]})
 
     with patch.object(gateway, "provider_response", provider):
-        response = TestClient(gateway.app).post("/v1/plan", json={
+        response = gateway_client.post("/v1/plan", json={
             "question": "Check port 8002 on 127.0.0.1", "allowed_tools": ["check_port"]})
     assert response.status_code == 200
     assert response.json()["calls"][0]["arguments"] == {"host": "127.0.0.1", "port": 8002}
 
 
-def test_gateway_stream_failure_has_error_event(monkeypatch):
+def test_gateway_stream_failure_has_error_event(monkeypatch, gateway_client):
     monkeypatch.setenv("LLM_MODE", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder")
     monkeypatch.setenv("GEMINI_MODEL", "test-model")
@@ -53,7 +52,7 @@ def test_gateway_stream_failure_has_error_event(monkeypatch):
         yield
 
     with patch.object(gateway, "provider_response", broken):
-        response = TestClient(gateway.app).post("/v1/answer", json={"question": "DNS", "results": []})
+        response = gateway_client.post("/v1/answer", json={"question": "DNS", "results": []})
     assert "event: error" in response.text
     assert '"status":"error"' in response.text
     assert "event: delta" not in response.text

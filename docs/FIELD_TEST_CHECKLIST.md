@@ -1,5 +1,7 @@
 # Checklist kiểm thử thực địa NETOPS_ASSISTANT — ba phòng máy
 
+> **Cập nhật 05/12/2026, sau triển khai `4a5d753`:** image/schema đã đồng nhất ở `0010_lab_monitoring`; pilot thực địa hai IP `172.18.1.1` và `172.18.1.37` đã kiểm chứng discovery → inventory → enrollment → scheduler/API/history → UI desktop. [Biên bản và giới hạn](FIELD_TEST_RESULTS_2026-12-05.md). Scope/target thử đã tắt, allowlist hoàn trả. Các ô của kế hoạch ba phòng dưới đây chưa được đánh dấu thay cho nghiệm thu ba phòng; F03/F04, SNMP/port, sự cố và Telegram tại trường chưa được kiểm chứng đạt. Thêm kiểm tra mobile F09: ở Inventory 390px, yêu cầu scrollWidth không vượt clientWidth của trang.
+
 Ngày lập: **05/12/2026 (UTC+7)**. Dựa trên [SYSTEM_CAPABILITY_AUDIT.md](SYSTEM_CAPABILITY_AUDIT.md), commit `2a37ed64206d0bb64eb8b462b20642a1aaf78e4d`.
 
 **Trạng thái ban đầu: CHƯA GO cho bài thử đầy đủ ba phòng.** Runtime còn migration 0009, thiếu Lab/Identity Guard, chưa có LAN allowlist/SNMP/inventory thực địa. F03/F04 đã tái hiện và cần xử lý hoặc loại khỏi phạm vi nghiệm thu bằng quyết định rõ ràng. Tất cả ô bên dưới chưa được đánh dấu là hoàn thành tại trường.

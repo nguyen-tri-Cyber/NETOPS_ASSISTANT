@@ -1,0 +1,44 @@
+# Use alongside the live Caddy override. Leave the default Compose usable on larger hosts.
+services:
+  monitor-db:
+    cpus: 1.00
+    mem_limit: 768m
+    pids_limit: 128
+  llm:
+    cpus: 0.70
+    mem_limit: 256m
+    pids_limit: 48
+  tools:
+    cpus: 0.50
+    mem_limit: 192m
+    pids_limit: 64
+  agent:
+    cpus: 0.70
+    mem_limit: 256m
+    pids_limit: 64
+  monitor-api:
+    cpus: 1.00
+    mem_limit: 384m
+    pids_limit: 96
+  monitor-worker:
+    cpus: 0.85
+    mem_limit: 384m
+    pids_limit: 96
+    environment:
+      MONITOR_CONCURRENCY: ${NETOPS_AZURE_MONITOR_CONCURRENCY:-4}
+  monitor-notify:
+    cpus: 0.25
+    mem_limit: 192m
+    pids_limit: 48
+  monitor-mcp:
+    cpus: 0.40
+    mem_limit: 256m
+    pids_limit: 48
+  chatgpt-mcp:
+    cpus: 0.40
+    mem_limit: 256m
+    pids_limit: 48
+  chatgpt-tunnel:
+    cpus: 0.30
+    mem_limit: 128m
+    pids_limit: 48

@@ -6,7 +6,6 @@ import json
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from services.llm_gateway import main as gateway
 from services.mcp_tools.config import Settings
@@ -56,7 +55,7 @@ def test_validate_tool_call_accepts_read_log_and_rejects_traversal():
             validate_tool_call("read_log", bad)
 
 
-def test_gateway_cost_calculation_and_plan_usage_logging(monkeypatch, caplog):
+def test_gateway_cost_calculation_and_plan_usage_logging(monkeypatch, caplog, gateway_client):
     monkeypatch.setenv("LLM_MODE", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder")
     monkeypatch.setenv("GEMINI_MODEL", "test-model")
@@ -79,12 +78,12 @@ def test_gateway_cost_calculation_and_plan_usage_logging(monkeypatch, caplog):
             })
 
     with patch.object(gateway, "provider_response", provider):
-        plan_res = TestClient(gateway.app).post("/v1/plan", json={
+        plan_res = gateway_client.post("/v1/plan", json={
             "question": "Tóm tắt log", "allowed_tools": ["read_log"]})
         assert plan_res.status_code == 200
         assert plan_res.json()["calls"] == [{"name": "read_log", "arguments": {"log_id": "sample"}}]
 
-        ans_res = TestClient(gateway.app).post("/v1/answer", json={"question": "Tóm tắt log", "results": []})
+        ans_res = gateway_client.post("/v1/answer", json={"question": "Tóm tắt log", "results": []})
         # 1000 * 0.10 / 1e6 + 500 * 0.40 / 1e6 = 0.0001 + 0.0002 = 0.0003
         assert '"cost_usd":0.0003' in ans_res.text
         assert '"input_tokens":1000' in ans_res.text

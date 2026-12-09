@@ -18,6 +18,7 @@ logs
 node_modules
 backups
 dist
+*.tar
 data
 certs
 .claude

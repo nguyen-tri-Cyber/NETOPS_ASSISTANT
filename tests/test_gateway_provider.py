@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from services.llm_gateway import main as gateway
 
@@ -19,7 +18,7 @@ def provider_env(monkeypatch):
 
 
 @pytest.mark.parametrize("failure", [503, 429, "timeout"])
-def test_finite_retry_and_timeout(provider_env, monkeypatch, failure):
+def test_finite_retry_and_timeout(provider_env, monkeypatch, failure, gateway_client):
     calls = []
     original = httpx.AsyncClient
 
@@ -31,13 +30,13 @@ def test_finite_retry_and_timeout(provider_env, monkeypatch, failure):
 
     monkeypatch.setattr(gateway.httpx, "AsyncClient", lambda **kw: original(
         **kw, transport=httpx.MockTransport(respond)))
-    response = TestClient(gateway.app).post("/v1/plan", json={
+    response = gateway_client.post("/v1/plan", json={
         "question": "DNS localhost", "allowed_tools": ["dns_lookup"]})
     assert response.status_code == 502
     assert len(calls) == 3
 
 
-def test_usage_and_token_cap(provider_env, monkeypatch):
+def test_usage_and_token_cap(provider_env, monkeypatch, gateway_client):
     monkeypatch.setenv("LLM_MAX_TOKENS", "99999")
     original = httpx.AsyncClient
 
@@ -53,14 +52,34 @@ def test_usage_and_token_cap(provider_env, monkeypatch):
 
     monkeypatch.setattr(gateway.httpx, "AsyncClient", lambda **kw: original(
         **kw, transport=httpx.MockTransport(respond)))
-    response = TestClient(gateway.app).post("/v1/answer", json={"question": "DNS", "results": []})
+    response = gateway_client.post("/v1/answer", json={"question": "DNS", "results": []})
     assert '"input_tokens":10' in response.text
     assert '"output_tokens":2' in response.text
     assert '"simulated":false' in response.text
     assert '"status":"ok"' in response.text
 
 
-def test_never_replays_partial_stream(provider_env, monkeypatch):
+def test_answer_redacts_credentials_before_leaving_gateway(provider_env, monkeypatch, gateway_client):
+    original = httpx.AsyncClient
+    submitted = []
+
+    def respond(request):
+        submitted.extend(json.loads(request.content)["messages"])
+        return httpx.Response(200, text='data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n')
+
+    monkeypatch.setattr(gateway.httpx, "AsyncClient", lambda **kw: original(
+        **kw, transport=httpx.MockTransport(respond)))
+    response = gateway_client.post("/v1/answer", json={
+        "question": "Diagnose DNS. test-placeholder",
+        "messages": [{"role": "user", "content": "Bearer synthetic-history-credential"}],
+        "results": [],
+    })
+    assert '"status":"ok"' in response.text
+    assert submitted[1]["content"] == "Bearer [REDACTED]"
+    assert json.loads(submitted[2]["content"])["question"] == "Diagnose DNS. [REDACTED]"
+
+
+def test_never_replays_partial_stream(provider_env, monkeypatch, gateway_client):
     original = httpx.AsyncClient
     calls = []
 
@@ -75,7 +94,7 @@ def test_never_replays_partial_stream(provider_env, monkeypatch):
 
     monkeypatch.setattr(gateway.httpx, "AsyncClient", lambda **kw: original(
         **kw, transport=httpx.MockTransport(respond)))
-    response = TestClient(gateway.app).post("/v1/answer", json={"question": "DNS", "results": []})
+    response = gateway_client.post("/v1/answer", json={"question": "DNS", "results": []})
     assert response.text.count("partial") == 1
     assert '"status":"error"' in response.text and "event: error" in response.text
     assert len(calls) == 1

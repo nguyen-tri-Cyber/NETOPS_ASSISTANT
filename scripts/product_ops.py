@@ -2,8 +2,12 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
+import re
+import secrets
 import subprocess
+import tempfile
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +49,43 @@ def restore(args):
     print('Restored verified backup into empty database.')
 
 
+def provision_tools_token(args):
+    target = Path(args.env_file)
+    if target.is_symlink() or not target.is_file():
+        raise SystemExit('Provide an existing regular .env file.')
+    if os.name == 'posix' and target.stat().st_mode & 0o077:
+        raise SystemExit('Set the .env permissions to 600 before provisioning.')
+    original = target.read_bytes()
+    pattern = re.compile(rb'^[ \t]*(?:export[ \t]+)?NETOPS_TOOLS_TOKEN[ \t]*=([^\r\n]*)', re.MULTILINE)
+    entries = list(pattern.finditer(original))
+    if len(entries) > 1:
+        raise SystemExit('Resolve duplicate NETOPS_TOOLS_TOKEN entries before provisioning.')
+    existing = entries[0].group(1).strip() if entries else b''
+    if existing and not existing.startswith(b'#'):
+        if not re.fullmatch(rb'[0-9a-f]{64}', existing):
+            raise SystemExit('The existing token needs a coordinated rotation.')
+        print('NETOPS_TOOLS_TOKEN is already configured.')
+        return
+
+    line = b'NETOPS_TOOLS_TOKEN=' + secrets.token_hex(32).encode('ascii')
+    if entries:
+        updated = pattern.sub(line, original, count=1)
+    else:
+        newline = b'\r\n' if b'\r\n' in original else b'\n'
+        separator = newline if original and not original.endswith(b'\n') else b''
+        updated = original + separator + line + newline
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix='.env.', dir=target.parent, delete=False) as tmp:
+            temporary = Path(tmp.name)
+            tmp.write(updated)
+        os.replace(temporary, target)
+    finally:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+    print('NETOPS_TOOLS_TOKEN was provisioned.')
+
+
 def export_check_logs(args):
     """Export dated snapshots of real checks, without device hosts or secrets."""
     query = """SELECT COALESCE(json_agg(row_to_json(t)), '[]'::json) FROM (
@@ -83,6 +124,9 @@ def main():
     p.add_argument('--container', required=True)
     p.add_argument('--input', required=True)
     p.set_defaults(run=restore)
+    p = commands.add_parser('provision-tools-token')
+    p.add_argument('--env-file', default=str(ROOT / '.env'))
+    p.set_defaults(run=provision_tools_token)
     p = commands.add_parser('export-check-logs')
     p.add_argument('--container', required=True)
     p.add_argument('--output', default=str(ROOT / 'data' / 'device-logs'))

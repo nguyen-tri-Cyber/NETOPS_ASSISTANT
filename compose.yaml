@@ -34,6 +34,7 @@ services:
     <<: *app
     command: ["uvicorn", "services.llm_gateway.main:app", "--host", "0.0.0.0", "--port", "8001"]
     environment:
+      NETOPS_INTERNAL_TOKEN: ${NETOPS_INTERNAL_TOKEN:?Set NETOPS_INTERNAL_TOKEN}
       LLM_MODE: ${LLM_MODE:-zoho}
       ZOHO_ENDPOINT_URL: ${ZOHO_ENDPOINT_URL:-}
       ZOHO_ACCESS_TOKEN: ${ZOHO_ACCESS_TOKEN:-}
@@ -49,6 +50,12 @@ services:
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1024}
       LLM_INPUT_COST_PER_1M_USD: ${LLM_INPUT_COST_PER_1M_USD:-}
       LLM_OUTPUT_COST_PER_1M_USD: ${LLM_OUTPUT_COST_PER_1M_USD:-}
+      LLM_BUDGET_DB: /app/llm-state/usage.sqlite3
+      LLM_PROVIDER_RATE_PER_MINUTE: ${LLM_PROVIDER_RATE_PER_MINUTE:-12}
+      LLM_PROVIDER_DAILY_BUDGET: ${LLM_PROVIDER_DAILY_BUDGET:-250}
+      LLM_PROVIDER_CONCURRENCY: ${LLM_PROVIDER_CONCURRENCY:-2}
+      LLM_PROVIDER_TIMEOUT_SECONDS: ${LLM_PROVIDER_TIMEOUT_SECONDS:-30}
+    volumes: [llm_state:/app/llm-state]
     healthcheck:
       test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8001/health').raise_for_status()"]
       interval: 5s
@@ -59,6 +66,7 @@ services:
     <<: *app
     command: ["uvicorn", "services.mcp_tools.http_app:app", "--host", "0.0.0.0", "--port", "8002"]
     environment:
+      NETOPS_TOOLS_TOKEN: ${NETOPS_TOOLS_TOKEN:?Set NETOPS_TOOLS_TOKEN}
       ALLOWED_NETWORKS: ${MONITOR_ALLOWED_NETWORKS:-127.0.0.1/32,::1/128,172.30.44.0/24}
       MCP_ALLOWED_HOSTS: tools:8002,127.0.0.1:*,localhost:*
       MCP_LOG_DIR: /var/log/netops
@@ -77,6 +85,7 @@ services:
       LLM_BASE_URL: http://llm:8001
       TOOLS_BASE_URL: http://tools:8002
       MCP_SERVER_URL: http://tools:8002/mcp
+      NETOPS_TOOLS_TOKEN: ${NETOPS_TOOLS_TOKEN:?Set NETOPS_TOOLS_TOKEN}
       MONITOR_MCP_URL: http://monitor-mcp:8011/mcp
       MONITOR_MCP_TOKEN: ${MONITOR_MCP_TOKEN:?Set MONITOR_MCP_TOKEN}
       NETOPS_INTERNAL_TOKEN: ${NETOPS_INTERNAL_TOKEN:?Set NETOPS_INTERNAL_TOKEN}
@@ -171,6 +180,22 @@ services:
     depends_on:
       monitor-api: {condition: service_healthy}
     networks: [monitor-internal]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, httpx;
+          response = httpx.post('http://127.0.0.1:8011/mcp',
+          headers={'Authorization': 'Bearer ' + os.environ['MONITOR_MCP_TOKEN'],
+          'Accept': 'application/json, text/event-stream'},
+          json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}, timeout=3, trust_env=False);
+          response.raise_for_status();
+          assert response.json()['result']['tools']
+      interval: 10s
+      timeout: 4s
+      retries: 10
 
   chatgpt-mcp:
     logging: *bounded-logs
@@ -234,6 +259,7 @@ services:
     cap_drop: [ALL]
 
 volumes:
+  llm_state:
   monitor_pgdata:
     name: netops-product_monitor_pgdata
 secrets:

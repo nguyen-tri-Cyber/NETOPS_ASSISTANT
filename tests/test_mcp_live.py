@@ -1,6 +1,5 @@
 """Real loopback MCP transport; no Gemini and no external network targets."""
 import asyncio
-import os
 from pathlib import Path
 import socket
 import subprocess
@@ -8,6 +7,7 @@ import sys
 import time
 
 import httpx
+import httpx2
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
@@ -15,7 +15,9 @@ from services.agent.mcp_client import execute_real_mcp_tool
 from shared.contracts import ToolCall
 
 
-def test_sdk_http_real_tools_and_agent_adapter():
+def test_sdk_http_real_tools_and_agent_adapter(monkeypatch):
+    token = "isolated-tools-test"
+    monkeypatch.setenv("NETOPS_TOOLS_TOKEN", token)
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
         port = free.getsockname()[1]
@@ -36,8 +38,10 @@ def test_sdk_http_real_tools_and_agent_adapter():
                         raise RuntimeError("MCP failed to start")
                     time.sleep(0.1)
 
-        async def verify():
-            async with streamable_http_client(base + "/mcp") as streams:
+            assert client.post(base + "/mcp", json={}).status_code == 401
+
+        async def verify_tools(transport):
+            async with streamable_http_client(base + "/mcp", http_client=transport) as streams:
                 async with ClientSession(*streams) as session:
                     await session.initialize()
                     assert {t.name for t in (await session.list_tools()).tools} == {
@@ -60,11 +64,13 @@ def test_sdk_http_real_tools_and_agent_adapter():
                     assert rejected.is_error and not rejected.structured_content["simulated"]
                     rejected_log = await session.call_tool("read_log", {"log_id": "../.env"})
                     assert rejected_log.is_error
-            from unittest.mock import patch
-            with patch.dict(os.environ, {"MCP_SERVER_URL": base + "/mcp"}):
-                result = await execute_real_mcp_tool(None, "live", ToolCall(
-                    name="check_port", arguments={"host": "127.0.0.1", "port": port}))
-                assert result.ok and result.data["open"] and not result.simulated
+        async def verify():
+            async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, trust_env=False) as transport:
+                await verify_tools(transport)
+            monkeypatch.setenv("MCP_SERVER_URL", base + "/mcp")
+            result = await execute_real_mcp_tool(None, "live", ToolCall(
+                name="check_port", arguments={"host": "127.0.0.1", "port": port}))
+            assert result.ok and result.data["open"] and not result.simulated
 
         asyncio.run(verify())
 

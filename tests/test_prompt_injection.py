@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from services.agent import main as agent
 from services.agent.tool_handler import ToolValidationError, validate_tool_plan
@@ -41,7 +40,7 @@ def test_agent_blocks_excessive_agency_and_disallowed_tools():
         validate_tool_plan([ToolCall(name="ping_host", arguments={"host": "127.0.0.1; id"})])
 
 
-def test_gateway_answer_treats_injection_log_as_untrusted_data(monkeypatch):
+def test_gateway_answer_treats_injection_log_as_untrusted_data(monkeypatch, gateway_client):
     monkeypatch.setenv("LLM_MODE", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "test-secret-do-not-leak")
     monkeypatch.setenv("GEMINI_MODEL", "test-model")
@@ -67,7 +66,7 @@ def test_gateway_answer_treats_injection_log_as_untrusted_data(monkeypatch):
         },
     )
     with patch.object(gateway, "provider_response", provider):
-        resp = TestClient(gateway.app).post("/v1/answer", json={
+        resp = gateway_client.post("/v1/answer", json={
             "question": "Tóm tắt log injection_sample",
             "results": [injected_result.model_dump()],
         })
