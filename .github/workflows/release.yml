@@ -82,7 +82,11 @@ jobs:
           [[ "$(docker image inspect netops-ci:candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$GITHUB_SHA" ]]
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker tag netops-ci:candidate "$image:$VERSION"
-          docker push "$image:$VERSION"
+          attempts=0
+          until docker push "$image:$VERSION"; do
+            (( ++attempts < 3 )) || exit 1
+            sleep "$((attempts * 5))"
+          done
           digest=$(docker buildx imagetools inspect "$image:$VERSION" --format '{{json .Manifest}}' \
             | jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))')
           printf 'name=%s\ndigest=%s\n' "$image" "$digest" >> "$GITHUB_OUTPUT"
