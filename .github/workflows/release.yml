@@ -1,6 +1,8 @@
 name: Release
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
@@ -25,16 +27,24 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Validate version and check tag availability
+        id: version
         env:
           VERSION: ${{ inputs.version }}
+          AUTO_RELEASE: ${{ vars.NETOPS_AUTO_RELEASE }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$AUTO_RELEASE" == true ]] || exit 0
+            VERSION="build-$GITHUB_SHA"
+          elif [[ ! "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "::error::Use a stable vMAJOR.MINOR.PATCH version."
             exit 1
           fi
+          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
           gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$VERSION" \
             | jq -e --arg ref "refs/tags/$VERSION" 'all(.[]; .ref != $ref)' >/dev/null
 
@@ -43,11 +53,12 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/ci.yml
     with:
-      release_image: true
+      release_image: ${{ needs.prepare.outputs.version != '' }}
 
   publish:
     name: Publish image and GitHub Release
-    needs: verify
+    needs: [prepare, verify]
+    if: needs.prepare.outputs.version != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -63,12 +74,12 @@ jobs:
       - name: Push the tested image to GHCR
         id: image
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           docker load -i netops-image.tar
-          test "$(docker image inspect netops-ci:candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+          [[ "$(docker image inspect netops-ci:candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$GITHUB_SHA" ]]
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker tag netops-ci:candidate "$image:$VERSION"
           docker push "$image:$VERSION"
@@ -83,12 +94,16 @@ jobs:
           push-to-registry: true
       - name: Publish release manifest
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           IMAGE: ${{ steps.image.outputs.name }}@${{ steps.image.outputs.digest }}
           GH_TOKEN: ${{ github.token }}
         run: |
           jq -n --arg version "$VERSION" --arg commit "$GITHUB_SHA" --arg image "$IMAGE" \
             '{version: $version, commit: $commit, image: $image}' > release.json
+          options=()
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            options+=(--latest=false)
+          fi
           gh release create "$VERSION" release.json --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+            --target "$GITHUB_SHA" --title "$VERSION" --generate-notes "${options[@]}"
           printf '### %s\n\nImage `%s`\n\nCommit `%s`\n' "$VERSION" "$IMAGE" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

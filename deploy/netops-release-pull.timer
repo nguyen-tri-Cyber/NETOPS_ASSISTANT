@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a tested NETOPS_ASSISTANT release
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+Unit=netops-release-pull.service
+
+[Install]
+WantedBy=timers.target

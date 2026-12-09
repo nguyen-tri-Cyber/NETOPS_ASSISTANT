@@ -21,8 +21,9 @@ candidate="$package@$digest"
 exec 9>"$state_dir/deploy.lock"
 flock -n 9 || fail 'Another deployment is running.'
 
+compose_file=${NETOPS_COMPOSE_FILE:-"$project_dir/compose.yaml"}
 compose=(docker compose -p netops-product --project-directory "$project_dir"
-  --env-file "$project_dir/.env" -f "$project_dir/compose.yaml")
+  --env-file "$project_dir/.env" -f "$compose_file")
 for overlay in "$@"; do
   compose+=(-f "$overlay")
 done
