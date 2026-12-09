@@ -90,17 +90,24 @@ def context_for(session, data):
                 'disabled_total':sum(count for enabled, _, _, count in groups if not enabled),
                 'unauthorized_total':sum(count for _, authorized, _, count in groups if not authorized),
                 'open_incidents':session.scalar(select(func.count()).select_from(Incident).join(Device, Incident.device_id == Device.id)
-                    .where(Incident.recovered_at.is_(None), Device.target_category == data.target_category if data.target_category else True)),
+                    .where(Incident.is_open, Device.target_category == data.target_category if data.target_category else True)),
                 'devices':[{'id':d.id,'alias':f'device-{d.id}','service_type':d.service_type,'status':d.status,
                             'target_category':d.target_category, 'target_kind':d.target_kind} for d in devices],
                 'inventory_limit':50}
-    if device_id:
+    historical_incident = incident and (incident.superseded_at is not None or
+        (incident.source == 'availability' and incident.identity_revision != devices[0].identity_revision))
+    if historical_incident:
+        evidence['scope'] = 'historical_incident'
+        evidence['devices'] = []
+    elif device_id:
         measured = device_evidence(session, device_id)
         evidence['selected_device'] = measured
         evidence['assessment'] = classify_evidence(measured)
     if incident:
         evidence['incident'] = {'id':incident.id, 'device_id':incident.device_id, 'severity':incident.severity,
-                                'opened_at':utc_iso(incident.opened_at), 'recovered_at':utc_iso(incident.recovered_at)}
+                                'opened_at':utc_iso(incident.opened_at), 'recovered_at':utc_iso(incident.recovered_at),
+                                'superseded_at':utc_iso(incident.superseded_at), 'identity_revision':incident.identity_revision,
+                                'measurement_scope':'historical_identity' if historical_incident else 'current_identity'}
     try:
         sources = json.loads(os.getenv('NETOPS_DEVICE_LOG_SOURCES','{}'))
     except ValueError:
@@ -108,7 +115,8 @@ def context_for(session, data):
     if not isinstance(sources,dict):
         sources = {}
     targets = [{'device_id':d.id,'alias':f'device-{d.id}','host':d.host,'port':d.port,
-                'service_type':d.service_type,'log_source':sources.get(str(d.id))} for d in devices[:1] if device_id]
+                'service_type':d.service_type,'log_source':sources.get(str(d.id))} for d in devices[:1]
+               if device_id and not historical_incident and not d.identity_blocked]
     question = data.question
     messages = [message.model_dump() for message in data.messages]
     for d in sorted(devices, key=lambda d:len(d.host), reverse=True):

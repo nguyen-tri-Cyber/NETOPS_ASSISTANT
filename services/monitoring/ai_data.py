@@ -164,8 +164,10 @@ def execute_query(session, query: DataQuery, role: str):
             raise HTTPException(422, {'code':'AI_DATA_FILTER_INVALID', 'field':'incident_id'})
         filters.append(column == query.incident_id)
     if query.status is not None:
-        if query.resource == 'incidents' and query.status in ('open', 'recovered'):
-            filters.append(Incident.recovered_at.is_(None) if query.status == 'open' else Incident.recovered_at.is_not(None))
+        if query.resource == 'incidents' and query.status in ('open', 'recovered', 'superseded'):
+            status_filters = {'open': Incident.is_open, 'recovered': Incident.recovered_at.is_not(None),
+                              'superseded': Incident.superseded_at.is_not(None)}
+            filters.append(status_filters[query.status])
         elif query.resource in ('devices', 'notifications'):
             filters.append(model.status == query.status)
         else:

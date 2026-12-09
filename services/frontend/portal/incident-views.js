@@ -5,6 +5,8 @@ import {
   deviceState,
   networkSummary,
   filterIncidents,
+  incidentOpen,
+  incidentState,
   empty,
   panel,
   table,
@@ -26,10 +28,10 @@ const workspaceIncidents = () => {
 export function incidentsView() {
   const rows = filterIncidents(workspaceIncidents(), s.incidentStatus, s.incidentDevice);
   const unackCount = workspaceIncidents().filter(
-    (i) => !i.recovered_at && !i.acknowledged_at,
+    (i) => incidentOpen(i) && !i.acknowledged_at,
   ).length;
   const ackCount = workspaceIncidents().filter(
-    (i) => !i.recovered_at && !!i.acknowledged_at,
+    (i) => incidentOpen(i) && !!i.acknowledged_at,
   ).length;
   const recCount = workspaceIncidents().filter((i) => !!i.recovered_at).length;
 
@@ -39,6 +41,7 @@ export function incidentsView() {
     ["unacknowledged", "Chưa xác nhận"],
     ["acknowledged", "Đã xác nhận"],
     ["recovered", "Đã phục hồi"],
+    ["superseded", "Đã thay đổi định danh"],
   ]
     .map(
       ([val, label]) =>
@@ -49,8 +52,10 @@ export function incidentsView() {
   const body = rows
     .map((i) => {
       const d = s.devices.find((x) => x.id === i.device_id);
-      const endMs = i.recovered_at ? Date.parse(i.recovered_at) : Date.now();
-      return `<tr><td><button type="button" class="link-button device-name" data-action="incident-drawer" data-id="${i.id}">Sự cố #${i.id}</button><small class="mono ${i.recovered_at ? "" : "red"}">${e(i.summary)}</small></td><td>${e(d?.name || "#" + i.device_id)}${d ? `<small class="target-kind">${e(classification(d))}</small>` : ""}</td><td>${badge(i.severity)}</td><td>${badge(i.recovered_at ? "recovered" : i.acknowledged_at ? "acknowledged" : "open")}</td><td class="num">${e(time(i.opened_at))}<br><small>${i.recovered_at ? "Phục hồi: " + e(time(i.recovered_at)) : "Mở " + e(durationSince(i.opened_at, endMs))}</small></td><td><div class="row-actions">${btn("incident", i.id, canOperate() ? "Phân tích AI" : "Bằng chứng")}${!i.recovered_at && !i.acknowledged_at && canOperate() ? btn("acknowledge", i.id, "Xác nhận") : ""}</div>${i.acknowledged_at ? `<small>${e(i.acknowledged_by)} · ${e(time(i.acknowledged_at))}</small>` : ""}</td></tr>`;
+      const endedAt = i.superseded_at || i.recovered_at;
+      const timeLabel = i.superseded_at ? 'Đổi định danh: ' + time(endedAt) :
+        endedAt ? 'Phục hồi: ' + time(endedAt) : 'Mở ' + durationSince(i.opened_at, Date.now());
+      return `<tr><td><button type="button" class="link-button device-name" data-action="incident-drawer" data-id="${i.id}">Sự cố #${i.id}</button><small class="mono ${incidentOpen(i) ? "red" : ""}">${e(i.summary)}</small></td><td>${e(d?.name || "#" + i.device_id)}${d ? `<small class="target-kind">${e(classification(d))}</small>` : ""}</td><td>${badge(i.severity)}</td><td>${badge(incidentState(i))}</td><td class="num">${e(time(i.opened_at))}<br><small>${e(timeLabel)}</small></td><td><div class="row-actions">${btn("incident", i.id, canOperate() ? "Phân tích AI" : "Bằng chứng")}${incidentOpen(i) && !i.acknowledged_at && canOperate() ? btn("acknowledge", i.id, "Xác nhận") : ""}</div>${i.acknowledged_at ? `<small>${e(i.acknowledged_by)} · ${e(time(i.acknowledged_at))}</small>` : ""}</td></tr>`;
     })
     .join("");
 
@@ -60,6 +65,7 @@ export function incidentsView() {
     ["unacknowledged", "Chưa xác nhận"],
     ["acknowledged", "Đã xác nhận, chưa phục hồi"],
     ["recovered", "Đã phục hồi"],
+    ["superseded", "Đã thay đổi định danh"],
   ]
     .map(
       ([v, t]) =>

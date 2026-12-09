@@ -1,6 +1,7 @@
 """Minimal, redacted evidence for AI and read-only MCP tools."""
 from sqlalchemy import select
 from services.monitoring.models import Device, CheckResult, Metric, Incident
+from services.monitoring.incidents import current_identity_checks
 from shared.timestamps import utc_iso
 from shared.measurement_semantics import measurement_for
 from services.monitoring.snmp_service import snmp_evidence
@@ -10,10 +11,14 @@ def device_evidence(session, device_id: int):
     device = session.get(Device, device_id)
     if device is None or not device.authorized or not device.enabled:
         raise ValueError("Device is not authorized or does not exist")
-    checks = session.scalars(select(CheckResult).where(CheckResult.device_id == device_id)
-                             .order_by(CheckResult.id.desc()).limit(10)).all()
-    incidents = session.scalars(select(Incident).where(Incident.device_id == device_id)
-                                .order_by(Incident.id.desc()).limit(5)).all()
+    checks = [] if device.identity_blocked else session.scalars(
+        current_identity_checks(device).order_by(CheckResult.id.desc()).limit(10)).all()
+    incident_query = select(Incident).where(Incident.device_id == device_id, Incident.superseded_at.is_(None),
+        (Incident.source != 'availability') | (Incident.identity_revision == device.identity_revision))
+    if device.identity_changed_at:
+        incident_query = incident_query.where(Incident.opened_at >= device.identity_changed_at)
+    incidents = [] if device.identity_blocked else session.scalars(
+        incident_query.order_by(Incident.id.desc()).limit(5)).all()
     packet_stats = {}
     if device.service_type == 'icmp' and checks:
         rows = session.scalars(select(Metric).where(Metric.device_id == device_id,
@@ -26,11 +31,12 @@ def device_evidence(session, device_id: int):
     # Only controlled, bounded fields; host/IP, raw HTTP body, credentials and logs are excluded.
     return {
         "device_id": device.id,
+        "identity_revision": device.identity_revision,
         "alias": f"device-{device.id}",
         "service_type": device.service_type,
         "target_category": device.target_category,
         "target_kind": device.target_kind,
-        "measured_status": device.status,
+        "measured_status": device.status if checks else "unknown",
         "measurement": measurement_for(device.service_type),
         "snmp": snmp_evidence(session, device_id, 2),
         "sample": {"returned_checks":len(checks), "limit":10,
@@ -38,7 +44,7 @@ def device_evidence(session, device_id: int):
                    "timeout_checks":sum(c.error_code == 'TIMEOUT' for c in checks),
                    "first_at":utc_iso(min(c.checked_at for c in checks)) if checks else None,
                    "last_at":utc_iso(max(c.checked_at for c in checks)) if checks else None,
-                   "scope":"latest saved checks only, not the entire history"},
+                   "scope":"latest saved checks for the current identity revision"},
         "checks": [{"id": c.id, "at": utc_iso(c.checked_at), "ok": c.ok, "latency_ms": c.latency_ms,
                     "http_status": c.http_status, "error_code": c.error_code,
                     **packet_stats.get(utc_iso(c.checked_at), {}),

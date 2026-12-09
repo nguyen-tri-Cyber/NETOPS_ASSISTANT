@@ -40,3 +40,34 @@ test('lab requests fence logout and changed-room responses',async()=>{
   assert.ok(!labView().includes('987654'));
   global.fetch=previous;
 });
+
+test('returning to the room list during a refresh still displays the saved room', async () => {
+  global.document = {getElementById: () => ({addEventListener(){}}), addEventListener(){}};
+  const {state} = await import('../services/frontend/portal/state.js');
+  const {labAction, loadLab, invalidateLab, labView} = await import('../services/frontend/portal/lab.js');
+  const room = {id:1, name:'Initial room', expected_count:30, assets:[]};
+  const created = {id:2, name:'Newly saved room', expected_count:40, assets:[]};
+  const response = data => new Response(JSON.stringify(data));
+  const previous = global.fetch;
+  state.connected = true;
+  state.page = 'labs';
+  state.username = 'room-list-test';
+  invalidateLab();
+  try {
+    global.fetch = async url => response(url.includes('/rooms/1') ? room : {rooms:[room]});
+    await labAction('lab-open', 1, () => {});
+    let completeOldList;
+    global.fetch = url => url.includes('/rooms/1') ? Promise.resolve(response(room)) :
+      new Promise(resolve => { completeOldList = resolve; });
+    const oldRefresh = loadLab(() => {});
+    global.fetch = async () => response({rooms:[room, created]});
+    await labAction('lab-close', '', () => {});
+    completeOldList(response({rooms:[room]}));
+    await oldRefresh;
+    assert.match(labView(), /Newly saved room/);
+  } finally {
+    invalidateLab();
+    state.connected = false;
+    global.fetch = previous;
+  }
+});

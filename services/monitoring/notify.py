@@ -39,24 +39,11 @@ def _default_client() -> httpx.AsyncClient:
 
 def _latest_failed_check(session, incident: Incident) -> CheckResult | None:
     """Fetch the failed check associated with opening the incident (or latest failure fallback)."""
-    check = session.scalar(
-        select(CheckResult)
-        .where(
-            CheckResult.device_id == incident.device_id,
-            CheckResult.ok.is_(False),
-            CheckResult.checked_at <= incident.opened_at,
-        )
-        .order_by(CheckResult.id.desc())
-        .limit(1)
-    )
-    if check is not None:
-        return check
-    return session.scalar(
-        select(CheckResult)
-        .where(CheckResult.device_id == incident.device_id, CheckResult.ok.is_(False))
-        .order_by(CheckResult.id.desc())
-        .limit(1)
-    )
+    query = select(CheckResult).where(
+        CheckResult.device_id == incident.device_id, CheckResult.ok.is_(False),
+        CheckResult.identity_revision == incident.identity_revision,
+    ).order_by(CheckResult.id.desc()).limit(1)
+    return session.scalar(query.where(CheckResult.checked_at <= incident.opened_at)) or session.scalar(query)
 
 
 def _format_error(check: CheckResult | None, incident: Incident) -> str:

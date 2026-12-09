@@ -95,6 +95,13 @@ chạy lại lệnh để làm mới. Khi thêm thiết bị mới, thêm mappin
 - `monitor-api` chạy Alembic upgrade trước khi phục vụ HTTP. Rollout mặc định một API instance.
 - Session, rate limit, lịch sử đo và hàng đợi thông báo lưu trong PostgreSQL.
 - `monitor-worker` và `monitor-notify` phải chạy liên tục; restart policy `unless-stopped`.
+- **Tổng quan** báo mục tiêu quá hạn khi phép đo của phiên định danh hiện hành cũ hơn
+  `max(180 giây, 3 × chu kỳ)`. Mục tiêu mới chờ phép đo đầu tiên trong cùng khoảng thời gian.
+  Viewer có thể đọc số liệu tại `GET /api/v2/operations/freshness`. Phép đo thất bại mới vẫn
+  được tính là dữ liệu mới. Chỉ số này cho biết dữ liệu có đến đúng hạn hay không.
+- Compose giới hạn nhật ký stdout/stderr của mỗi container ở 3 tệp, mỗi tệp tối đa khoảng
+  10 MB. Cấu hình có hiệu lực khi container được tạo lại. Dung lượng PostgreSQL theo chính
+  sách lưu dữ liệu riêng.
 - Chỉ cung cấp log vận hành được phép trong `data/device-logs/`, map ID qua `NETOPS_DEVICE_LOG_SOURCES`.
 - Telegram chưa cấu hình thì không gửi. Không dùng thông báo thử để kiểm tra triển khai.
 - Máy chạy NetOps cần luôn bật và có Internet để worker đo các website đúng chu kỳ.

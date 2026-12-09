@@ -11,6 +11,8 @@ import {
   csvCell,
   empty,
   labels,
+  incidentOpen,
+  incidentState,
   deviceState,
   badge,
   panel,
@@ -98,6 +100,7 @@ const pages = {
 let pollTimer,
   toastTimer,
   sessionVersion = 0,
+  overviewFreshnessVersion = 0,
   refreshQueued = false;
 let theme = "system";
 try {
@@ -156,21 +159,14 @@ function renderDrawer() {
   }
   const inc = s.drawer.incidentId
     ? s.incidents.find((x) => x.id === Number(s.drawer.incidentId))
-    : s.incidents.find((x) => x.device_id === d.id && !x.recovered_at);
+    : s.incidents.find((x) => x.device_id === d.id && incidentOpen(x));
   const note = inc
     ? s.notifications.find((n) => n.incident_id === inc.id)
     : null;
-  const incBadge = inc
-    ? badge(
-        inc.recovered_at
-          ? "recovered"
-          : inc.acknowledged_at
-            ? "acknowledged"
-            : "open",
-      )
-    : "";
+  const incBadge = inc ? badge(incidentState(inc)) : "";
+  const incidentEnd = inc?.superseded_at || inc?.recovered_at;
 
-  drawer.innerHTML = `<div class="drawer-head"><span class="section-label">${inc ? "CHI TIẾT SỰ CỐ #" + inc.id : "CHI TIẾT THIẾT BỊ #" + d.id}</span><button type="button" class="icon-button" data-action="close-drawer" aria-label="Đóng chi tiết">${icon("close")}</button></div><div><h2 style="font-size:20px;margin-bottom:4px">${e(d.name)}</h2><p class="target-kind">${e(classification(d))}</p><p class="mono muted">${e(d.host)} · ${e(d.service_type.toUpperCase())}${d.port ? " :" + d.port : ""}</p></div><div class="row-actions">${badge(deviceState(d))}${incBadge}</div><p class="measurement-help">${e(measurementHelp(d))}</p>${panel("Thông số giám sát", "Cấu hình và lịch đo trong PostgreSQL", `<div class="panel-body"><div class="info-grid" style="grid-template-columns:1fr 1fr"><div class="info-cell"><small>Chu kỳ đo</small><strong class="num">${d.interval_seconds} giây</strong></div><div class="info-cell"><small>Thời gian chờ</small><strong class="num">${d.timeout_seconds} giây</strong></div></div><p class="muted" style="margin-top:10px;font-size:11px">Lần đo tiếp theo: ${e(formatTime(d.next_check_at))}</p></div>`)}${inc ? panel("Tiến trình sự cố #" + inc.id, "Xác nhận chỉ ghi nhận tiếp nhận; không tự đóng sự cố.", `<div class="panel-body timeline"><div class="timeline-row"><span class="dot red"></span><div><b>${e(inc.summary)}</b><small>${e(formatTime(inc.opened_at))} · ${inc.failure_count} phép đo thất bại</small></div></div><div class="timeline-row"><span class="dot ${note?.status === "sent" ? "green" : "muted"}"></span><div><b>Telegram: ${note ? e(labels[note.status] || note.status) : "Chưa có bản ghi"}</b><small>${note?.sent_at ? e(formatTime(note.sent_at)) : "Phụ thuộc cấu hình TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID"}</small></div></div><div class="timeline-row"><span class="dot ${inc.recovered_at ? "green" : "amber"}"></span><div><b>${inc.recovered_at ? "Đã phục hồi" : inc.acknowledged_at ? "Đã tiếp nhận bởi " + e(inc.acknowledged_by) : "Chờ kỹ thuật viên tiếp nhận"}</b><small>${inc.recovered_at ? e(formatTime(inc.recovered_at)) : inc.acknowledged_at ? e(formatTime(inc.acknowledged_at)) : "Chưa xác nhận"}</small></div></div></div>`) : ""}<div style="display:grid;gap:8px">${inc && !inc.recovered_at && !inc.acknowledged_at && canOperate() ? `<button type="button" class="button" data-action="acknowledge" data-id="${inc.id}">Xác nhận tiếp nhận sự cố</button>` : ""}<button type="button" class="button primary" data-action="${inc ? "incident" : "evidence"}" data-id="${inc ? inc.id : d.id}">Phân tích bằng AI</button><button type="button" class="button" data-action="history" data-id="${d.id}">Xem lịch sử giám sát</button>${canOperate() ? `<button type="button" class="button" data-action="check" data-id="${d.id}" ${!d.enabled || !d.authorized ? "disabled" : ""}>Chạy kiểm tra ngay</button>` : ""}</div>`;
+  drawer.innerHTML = `<div class="drawer-head"><span class="section-label">${inc ? "CHI TIẾT SỰ CỐ #" + inc.id : "CHI TIẾT THIẾT BỊ #" + d.id}</span><button type="button" class="icon-button" data-action="close-drawer" aria-label="Đóng chi tiết">${icon("close")}</button></div><div><h2 style="font-size:20px;margin-bottom:4px">${e(d.name)}</h2><p class="target-kind">${e(classification(d))}</p><p class="mono muted">${e(d.host)} · ${e(d.service_type.toUpperCase())}${d.port ? " :" + d.port : ""}</p></div><div class="row-actions">${badge(deviceState(d))}${incBadge}</div><p class="measurement-help">${e(measurementHelp(d))}</p>${panel("Thông số giám sát", "Cấu hình và lịch đo trong PostgreSQL", `<div class="panel-body"><div class="info-grid" style="grid-template-columns:1fr 1fr"><div class="info-cell"><small>Chu kỳ đo</small><strong class="num">${d.interval_seconds} giây</strong></div><div class="info-cell"><small>Thời gian chờ</small><strong class="num">${d.timeout_seconds} giây</strong></div></div><p class="muted" style="margin-top:10px;font-size:11px">Lần đo tiếp theo: ${e(formatTime(d.next_check_at))}</p></div>`)}${inc ? panel("Tiến trình sự cố #" + inc.id, "Xác nhận chỉ ghi nhận tiếp nhận; không tự đóng sự cố.", `<div class="panel-body timeline"><div class="timeline-row"><span class="dot red"></span><div><b>${e(inc.summary)}</b><small>${e(formatTime(inc.opened_at))} · ${inc.failure_count} phép đo thất bại</small></div></div><div class="timeline-row"><span class="dot ${note?.status === "sent" ? "green" : "muted"}"></span><div><b>Telegram: ${note ? e(labels[note.status] || note.status) : "Chưa có bản ghi"}</b><small>${note?.sent_at ? e(formatTime(note.sent_at)) : "Phụ thuộc cấu hình TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID"}</small></div></div><div class="timeline-row"><span class="dot ${inc.recovered_at ? "green" : "amber"}"></span><div><b>${incidentEnd ? e(labels[incidentState(inc)]) : inc.acknowledged_at ? "Đã tiếp nhận bởi " + e(inc.acknowledged_by) : "Chờ kỹ thuật viên tiếp nhận"}</b><small>${incidentEnd ? e(formatTime(incidentEnd)) : inc.acknowledged_at ? e(formatTime(inc.acknowledged_at)) : "Chưa xác nhận"}</small></div></div></div>`) : ""}<div style="display:grid;gap:8px">${inc && incidentOpen(inc) && !inc.acknowledged_at && canOperate() ? `<button type="button" class="button" data-action="acknowledge" data-id="${inc.id}">Xác nhận tiếp nhận sự cố</button>` : ""}<button type="button" class="button primary" data-action="${inc ? "incident" : "evidence"}" data-id="${inc ? inc.id : d.id}">Phân tích bằng AI</button><button type="button" class="button" data-action="history" data-id="${d.id}">Xem lịch sử giám sát</button>${canOperate() ? `<button type="button" class="button" data-action="check" data-id="${d.id}" ${!d.enabled || !d.authorized ? "disabled" : ""}>Chạy kiểm tra ngay</button>` : ""}</div>`;
   mask.hidden = false;
 }
 
@@ -190,7 +186,7 @@ function render() {
   $("page-description").textContent = page[1];
 
   const openIncidents = s.loaded
-    ? s.incidents.filter((i) => !i.recovered_at).length
+    ? s.incidents.filter(incidentOpen).length
     : 0;
   $("navigation").innerHTML = Object.entries(pages)
     .filter(([key]) => !['devices','snmp'].includes(key))
@@ -279,7 +275,17 @@ async function loadOverviewExtras(version) {
   if (!s.connected || version !== sessionVersion || s.page !== "overview")
     return;
   const { device: target } = overviewLatencySelection(s);
+  const freshnessVersion = ++overviewFreshnessVersion;
+  const category = s.targetCategory;
+  const query = category ? "?target_category=" + encodeURIComponent(category) : "";
   const tasks = [
+    request("/operations/freshness" + query)
+      .catch(() => ({ unavailable: true }))
+      .then((report) => {
+        if (version !== sessionVersion || freshnessVersion !== overviewFreshnessVersion || category !== s.targetCategory) return;
+        s.overviewFreshness = report;
+        if (s.page === "overview") render();
+      }),
     request("/services").then((services) => {
       if (version === sessionVersion) {
         s.services = services;
@@ -348,6 +354,8 @@ async function refresh() {
       await loadEvidence(s.evidenceDevice, s.incidentContext, render, { refresh:true });
   } catch (error) {
     if (version !== sessionVersion) return;
+    overviewFreshnessVersion++;
+    s.overviewFreshness = { unavailable: true };
     connection(
       error.status === 401 ? "Cần xác thực lại" : "Backend gián đoạn",
       "error",
@@ -445,6 +453,7 @@ function disconnect() {
     selected: "",
     overviewDevice: "",
     overviewChecks: [],
+    overviewFreshness: null,
     overviewChecksLoading: false,
     drawer: null,
     evidence: null,
@@ -561,6 +570,8 @@ function go(page) {
 async function changeCategory(category) {
   if (category && !Object.hasOwn(categories, category)) return;
   s.targetCategory = category;
+  s.overviewFreshness = null;
+  overviewFreshnessVersion++;
   invalidateRequests();
   s.topology = null; s.telemetry = null;
   s.deviceKind = '';
@@ -784,7 +795,7 @@ function exportReport() {
       classification(d),
       d.service_type,
       labels[deviceState(d)] || deviceState(d),
-      s.incidents.filter((i) => i.device_id === d.id && !i.recovered_at).length,
+      s.incidents.filter((i) => i.device_id === d.id && incidentOpen(i)).length,
       s.incidents.filter((i) => i.device_id === d.id && i.recovered_at).length,
     ]),
   ];

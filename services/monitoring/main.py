@@ -27,7 +27,7 @@ from services.monitoring.rate_limit import consume
 from services.monitoring.operations import install_operations
 from services.monitoring.snmp_api import install_snmp_api
 from services.monitoring.discovery_api import install_discovery_api
-from services.monitoring.identity_guard import probe_allowed
+from services.monitoring.identity_guard import advance_identity, probe_allowed
 from services.monitoring.lab_api import install_lab_api
 from services.agent.llm_client import LLMGatewayError
 
@@ -115,7 +115,7 @@ def create_app(engine=None):
     accounts.install(app, get_session, admin)
     install_product_api(app, get_session, viewer, operator)
     install_intelligence(app, get_session, operator)
-    install_operations(app, get_session, admin, operator)
+    install_operations(app, get_session, admin, operator, viewer)
     install_snmp_api(app, get_session, viewer, admin)
     install_discovery_api(app, get_session, viewer, admin)
     install_lab_api(app, get_session, viewer, admin)
@@ -174,16 +174,13 @@ def create_app(engine=None):
             values.pop('target_kind')
         for key, value in values.items():
             setattr(device, key, value)
-        if changed_target or restarted:
-            device.status = 'unknown'
-            device.next_check_at = None
-            device.identity_revision += 1
-            device.identity_changed_at = utcnow()
-        session.add(AuditLog(actor=actor, action="device.update", object_type="device", object_id=device_id,
-                             detail={"name": device.name, "authorized": device.authorized,
-                                     "target_scope": device.target_scope, "target_category": device.target_category,
-                                     "target_kind": device.target_kind}))
         try:
+            if changed_target or restarted:
+                advance_identity(session, device)
+            session.add(AuditLog(actor=actor, action="device.update", object_type="device", object_id=device_id,
+                                 detail={"name": device.name, "authorized": device.authorized,
+                                         "target_scope": device.target_scope, "target_category": device.target_category,
+                                         "target_kind": device.target_kind}))
             session.commit()
         except IntegrityError:
             session.rollback()
@@ -259,14 +256,16 @@ def create_app(engine=None):
         if before_id:
             query = query.where(Incident.id < before_id)
         if open_only:
-            query = query.where(Incident.recovered_at.is_(None))
+            query = query.where(Incident.is_open)
         return [serialize_incident(x) for x in session.scalars(query.order_by(Incident.id.desc()).limit(limit)).all()]
 
     @app.post("/api/v2/incidents/{incident_id}/acknowledge")
     def acknowledge(incident_id: int, session: Session = Depends(get_session), actor: str = Depends(operator)):
-        incident = session.get(Incident, incident_id)
+        incident = session.scalar(select(Incident).where(Incident.id == incident_id).with_for_update())
         if not incident:
             raise HTTPException(404, "Incident not found")
+        if incident.superseded_at:
+            raise HTTPException(409, 'Sự cố thuộc định danh cũ.')
         if incident.acknowledged_at is None:
             incident.acknowledged_at = utcnow()
             incident.acknowledged_by = actor

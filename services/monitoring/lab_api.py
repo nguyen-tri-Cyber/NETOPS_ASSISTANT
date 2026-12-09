@@ -9,6 +9,7 @@ from services.monitoring.models import (LabRoom, LabMembership, InventoryAsset, 
     DiscoveryScope, AuditLog, utcnow)
 from services.monitoring.discovery_service import lock_discovery
 from services.monitoring.discovery_collector import validate_network
+from services.monitoring.identity_guard import advance_identity, monitoring_ip_in_use, other_mac_binding
 from services.monitoring.lab_service import (room_json, asset_views, counts, switch_evidence,
     suggestion_for, fresh, NOTICE)
 
@@ -229,7 +230,8 @@ def install_lab_api(app, get_session, viewer, admin):
         if not device or device.identity_revision!=data.expected_revision:
             raise HTTPException(409,'Phiên bản định danh đã thay đổi; tải lại trước khi xác nhận')
         latest=asset.latest
-        if data.ip!=latest.get('ip') or latest.get('conflict') or not fresh(latest.get('ip_observed_at')) or (asset.mac and not latest.get('ip_mac_binding_current')):
+        if (asset.binding_ended_at or data.ip != latest.get('ip') or latest.get('conflict')
+                or not fresh(latest.get('ip_observed_at')) or (asset.mac and not latest.get('ip_mac_binding_current'))):
             raise HTTPException(409,'Cần bằng chứng IP/MAC mới, không xung đột, trước khi xác nhận')
         scope=session.get(DiscoveryScope,asset.scope_id)
         try:
@@ -238,19 +240,14 @@ def install_lab_api(app, get_session, viewer, admin):
                 raise ValueError('outside scope')
         except ValueError:
             raise HTTPException(403,'IP không nằm trong phạm vi mạng hiện được phép') from None
-        if session.scalar(select(Device.id).where(Device.id!=device.id,Device.host==data.ip,Device.target_scope=='network')):
+        if monitoring_ip_in_use(session, data.ip, except_device_id=device.id):
             raise HTTPException(409,'IP đang được dùng bởi mục tiêu giám sát khác')
-        duplicates=session.scalars(select(InventoryAsset).where(InventoryAsset.id!=aid,
-            InventoryAsset.latest['ip'].as_string()==data.ip)).all()
-        if any(a.mac and asset.mac and a.mac!=asset.mac for a in duplicates):
+        if other_mac_binding(session, asset, data.ip):
             raise HTTPException(409,'IP vẫn có bằng chứng MAC khác; cần giải quyết xung đột trước')
         before=device.host
         device.host=data.ip
         device.identity_blocked=False
-        device.identity_revision+=1
-        device.identity_changed_at=utcnow()
-        device.status='unknown'
-        device.next_check_at=None
+        advance_identity(session, device)
         session.add(AuditLog(actor=actor,action='identity.confirm',object_type='device',object_id=device.id,
             detail={'asset_id':aid,'old_host':before,'host':device.host,'revision':device.identity_revision,'confirmed':True}))
         session.commit()

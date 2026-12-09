@@ -76,7 +76,12 @@ export async function labAction(name,id,render){
   if(name==='lab-create')return roomDialog(null,saved);
   if(name==='lab-edit')return roomDialog(d.room,saved);
   if(name==='lab-open'){d.roomId=Number(id);d.room=null;d.selected.clear();d.filter='';d.search='';return loadLab(render);}
-  if(name==='lab-close'){d.roomId=null;d.room=null;d.selected.clear();version++;d.loading=false;render();return;}
+  if (name === 'lab-close') {
+    d.roomId = null;
+    d.room = null;
+    d.selected.clear();
+    return loadLab(render);
+  }
   if(name==='lab-archived'){d.includeArchived=!d.includeArchived;return loadLab(render);}
   if(name==='lab-select'){const n=Number(id);if(d.selected.has(n))d.selected.delete(n);else if(d.selected.size<100)d.selected.add(n);render();return;}
   if(name==='lab-select-all'){d.selected=new Set((d.room?.assets||[]).filter(a=>(!d.filter||a.state===d.filter)&&(!d.search||[a.ip,a.mac,a.hostname,a.monitoring_name].some(v=>String(v||'').toLocaleLowerCase('vi').includes(d.search.toLocaleLowerCase('vi'))))).slice(0,100).map(a=>a.id));render();return;}

@@ -77,6 +77,8 @@ export const labels = {
   critical: "Nghiêm trọng",
   warning: "Cảnh báo",
   recovered: "Đã phục hồi",
+  superseded: "Đã thay đổi định danh",
+  cancelled: "Đã hủy",
   open: "Đang mở",
   acknowledged: "Đã xác nhận",
   pending: "Chờ gửi",
@@ -127,18 +129,20 @@ export function filterDevices(devices, query = "", status = "", service = "") {
         .includes(q),
   );
 }
+export const incidentOpen = incident => !incident.recovered_at && !incident.superseded_at;
+
+export function incidentState(incident) {
+  if (incident.superseded_at) return 'superseded';
+  if (incident.recovered_at) return 'recovered';
+  return incident.acknowledged_at ? 'acknowledged' : 'open';
+}
+
 export function filterIncidents(rows, status = "", device = "") {
   return rows.filter(
     (i) =>
       (!device || String(i.device_id) === device) &&
-      (!status ||
-        (status === "recovered"
-          ? !!i.recovered_at
-          : status === "open"
-            ? !i.recovered_at
-            : status === "acknowledged"
-              ? !i.recovered_at && !!i.acknowledged_at
-              : !i.recovered_at && !i.acknowledged_at)),
+      (!status || (status === "open" ? incidentOpen(i) :
+        incidentState(i) === (status === "unacknowledged" ? "open" : status))),
   );
 }
 export function historyWindow(rows, hours, now = Date.now()) {

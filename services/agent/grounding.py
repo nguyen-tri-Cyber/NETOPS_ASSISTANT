@@ -109,11 +109,18 @@ def build_grounding(evidence, results):
     incident = evidence.get('incident')
     if incident:
         ref = f"incident-{incident['id']}"
-        state = 'đã phục hồi' if incident.get('recovered_at') else 'chưa ghi nhận phục hồi'
+        if incident.get('superseded_at'):
+            state = f"đã kết thúc khi thay đổi định danh lúc {vietnam_time(incident['superseded_at'])}"
+        elif incident.get('recovered_at'):
+            state = 'đã ghi nhận phục hồi'
+        elif incident.get('measurement_scope') == 'historical_identity':
+            state = 'thuộc định danh trước, chưa ghi nhận phục hồi'
+        else:
+            state = 'vẫn đang mở, chưa ghi nhận phục hồi'
         observations[ref] = (f"Sự cố #{incident['id']} của device-{incident['device_id']} mở lúc "
-                             f"{vietnam_time(incident.get('opened_at'))}; {state}. Nguồn PostgreSQL.")
+                             f"{vietnam_time(incident.get('opened_at'))} và {state}. Nguồn PostgreSQL.")
         required.append(ref)
-        briefs[ref] = f"Sự cố #{incident['id']} " + ('đã ghi nhận phục hồi.' if incident.get('recovered_at') else 'vẫn đang mở, chưa ghi nhận phục hồi.')
+        briefs[ref] = f"Sự cố #{incident['id']} {state}."
     if 'inventory_total' in evidence:
         counts = evidence.get('status_counts', {})
         scope = CATEGORY_LABELS.get(evidence.get('target_category'), 'Toàn hệ thống')
@@ -124,7 +131,7 @@ def build_grounding(evidence, results):
             f"{evidence.get('unauthorized_total', 0)} chưa cấp phép. "
             f"{evidence.get('open_incidents', 0)} sự cố đang mở trong phạm vi này. "
             f"Ảnh chụp PostgreSQL lúc {vietnam_time(evidence.get('observed_at'))}.")
-        if not selected:
+        if not selected and evidence.get('scope') != 'historical_incident':
             required.append('inventory')
         briefs['inventory'] = (f"{scope} đang giám sát {evidence.get('monitored_total', 0)} mục tiêu: "
             f"{counts.get('online', 0)} trực tuyến, {counts.get('offline', 0)} có phép đo không đạt và "
@@ -176,7 +183,9 @@ def build_grounding(evidence, results):
         observations['no-evidence'] = 'Chưa có bằng chứng đo phù hợp để kết luận.'
         briefs['no-evidence'] = observations['no-evidence']
         required.append('no-evidence')
-    steps['refresh'] = 'Đo lại thiết bị và đối chiếu kết quả mới với sự cố đang xem.'
+    steps['refresh'] = ('Đối chiếu lịch sử phép đo của định danh tại thời điểm mở sự cố.'
+                        if evidence.get('scope') == 'historical_incident'
+                        else 'Đo lại thiết bị và đối chiếu kết quả mới với sự cố đang xem.')
     dns_failed = bool(checks and checks[0].get('error_code') in ('DNS_RESOLUTION_FAILED', 'DNS_TIMEOUT'))
     live_dns_failed = any(not r.simulated and r.data.get('error_code') in ('DNS_RESOLUTION_FAILED', 'DNS_TIMEOUT') for r in results)
     different_dns = (dns_failed and any(r.name == 'dns_lookup' and r.ok and not r.simulated for r in results)

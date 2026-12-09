@@ -1,4 +1,4 @@
-import { escapeHTML as e, networkSummary, number } from './core.mjs';
+import { escapeHTML as e, incidentOpen, networkSummary, number } from './core.mjs';
 
 export const categories = { infrastructure: 'Hạ tầng mạng', services: 'Dịch vụ & Website' };
 export const targetKinds = {
@@ -54,7 +54,7 @@ export function categoryCards(devices, incidents) {
   return `<div class="target-categories">${Object.entries(categories).map(([category, label]) => {
     const rows = scopedDevices(devices, category), counts = networkSummary(rows);
     const ids = new Set(rows.map(d => d.id));
-    const open = incidents.filter(i => ids.has(i.device_id) && !i.recovered_at).length;
+    const open = incidents.filter(i => ids.has(i.device_id) && incidentOpen(i)).length;
     return `<a href="#${category}" class="target-category-card"><div class="target-category-heading"><span class="category-mark ${category}" aria-hidden="true">${category === 'infrastructure' ? '▤' : '◎'}</span><div><h2>${e(label)}</h2><p>${category === 'infrastructure' ? 'Router, Switch, Firewall, máy chủ, máy ảo' : 'Website, API, Database, DNS, SSH, TLS'}</p></div><span class="category-total num">${counts.total}</span></div><div class="category-health"><span><b class="num">${counts.online}</b> phép đo đạt</span><span class="${counts.offline ? 'red' : ''}"><b class="num">${counts.offline}</b> không đạt</span><span><b class="num">${open}</b> sự cố mở</span></div><div class="category-foot"><span>${counts.unknown} chưa đo · ${counts.disabled} tạm dừng · ${counts.unauthorized} chưa cấp phép</span><strong>Quản lý →</strong></div></a>`;
   }).join('')}</div>`;
 }

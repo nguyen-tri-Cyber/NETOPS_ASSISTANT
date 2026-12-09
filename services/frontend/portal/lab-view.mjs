@@ -3,13 +3,14 @@ import {escapeHTML as e,formatTime,panel,empty,table} from './core.mjs';
 export const labLabels={responsive:'Có phản hồi',no_response:'Không phản hồi',unknown:'Chưa xác định',stale:'Dữ liệu cũ',unmonitored:'Chưa giám sát',identity_review:'Cần xác nhận định danh'};
 export const labNotice='Không phản hồi ICMP chưa đủ kết luận máy đã tắt hoặc mất Internet. MAC–Switch–Port là bằng chứng quan sát, chưa xác minh kết nối vật lý trực tiếp.';
 const button=(action,id,label,extra='')=>`<button type="button" class="button small" data-action="${action}" data-id="${e(id)}" ${extra}>${label}</button>`;
-const status=state=>`<span class="lab-status lab-${e(state||'unknown')}">${e(labLabels[state]||labLabels.unknown)}</span>`;
+const status=(state,label=labLabels[state]||labLabels.unknown)=>`<span class="lab-status lab-${e(state||'unknown')}">${e(label)}</span>`;
+const assetStatus = asset => status(asset.state, asset.binding_ended_at ? 'Liên kết IP–MAC đã kết thúc' : undefined);
 const screen='<svg class="lab-monitor" viewBox="0 0 48 40" aria-hidden="true"><rect x="4" y="3" width="40" height="26" rx="2"/><path d="M18 36h12m-6-7v7M9 23h30"/></svg>';
 const ports=a=>(a.location?.candidates||[]).map(c=>`Switch #${c.switch_id} · cổng ${c.if_index}`).join('; ')||'Chưa xác định switch/cổng';
 const rate=value=>Number.isFinite(value)?`${(value/1e6).toLocaleString('vi-VN',{maximumFractionDigits:2})} Mb/s`:'Chưa có dữ liệu';
 
 export function labAssetDetails(asset){
-  return `<div class="lab-detail">${status(asset.state)}<dl>${[
+  return `<div class="lab-detail">${assetStatus(asset)}<dl>${[
     ['IP quan sát',asset.ip],['IP đã đăng ký',asset.monitoring_host],['MAC',asset.mac],['Tên máy',asset.hostname],
     ['Switch / cổng',ports(asset)],['Thời điểm đo',formatTime(asset.measured_at)],['Lần quan sát gần nhất',formatTime(asset.last_seen_at)],
     ['Phép đo khám phá mạng',asset.discovery_response===true?'Có phản hồi':asset.discovery_response===false?'Không phản hồi':'Chưa xác định'],
@@ -39,7 +40,7 @@ export function labMarkup(d,{admin=false}={}){
   if(!room)return controls+notice+overview+suggestionsPanel(d,admin);
   const assets=room.assets||[];
   const visible=assets.filter(a=>(!d.filter||a.state===d.filter)&&(!d.search||[a.ip,a.mac,a.hostname,a.monitoring_name].some(v=>String(v||'').toLocaleLowerCase('vi').includes(d.search.toLocaleLowerCase('vi')))));
-  const grid=visible.map(a=>`<article class="lab-computer lab-${e(a.state)}">${admin?`<label class="lab-select"><input type="checkbox" data-action="lab-select" data-id="${a.id}" ${selected.has(a.id)?'checked':''}> Chọn #${a.id}</label>`:''}<button type="button" class="lab-computer-main" data-action="lab-detail" data-id="${a.id}">${screen}<strong>${e(a.hostname||a.monitoring_name||'Thiết bị #'+a.id)}</strong>${status(a.state)}<span class="mono">${e(a.ip||'Chưa rõ IP')}</span><small class="mono">${e(a.mac||'Chưa rõ MAC')}</small><small>${e(ports(a))}</small><small>Đo: ${e(formatTime(a.measured_at))}</small></button>${admin&&a.state==='identity_review'?button('lab-identity',a.id,'Xác nhận lại định danh'):''}</article>`).join('');
+  const grid=visible.map(a=>`<article class="lab-computer lab-${e(a.state)}">${admin?`<label class="lab-select"><input type="checkbox" data-action="lab-select" data-id="${a.id}" ${selected.has(a.id)?'checked':''}> Chọn #${a.id}</label>`:''}<button type="button" class="lab-computer-main" data-action="lab-detail" data-id="${a.id}">${screen}<strong>${e(a.hostname||a.monitoring_name||'Thiết bị #'+a.id)}</strong>${assetStatus(a)}<span class="mono">${e(a.ip||'Chưa rõ IP')}</span><small class="mono">${e(a.mac||'Chưa rõ MAC')}</small><small>${e(ports(a))}</small><small>Đo: ${e(formatTime(a.measured_at))}</small></button>${admin&&a.state==='identity_review'&&!a.binding_ended_at?button('lab-identity',a.id,'Xác nhận lại định danh'):''}</article>`).join('');
   const stats=`<div class="lab-legend">${Object.entries(labLabels).map(([key,label])=>`<span class="lab-status lab-${key}">${label}: ${room.counts?.[key]||0}</span>`).join('')}</div>`;
   const actions=`<div class="row-actions lab-toolbar">${button('lab-close','','← Tất cả phòng')}${admin?button('lab-edit',room.id,'Sửa phòng')+(!room.archived?button('lab-assign',room.id,'Gán từ kiểm kê'):'')+button('lab-unassign',room.id,`Bỏ gán ${selected.size} thiết bị`,selected.size?'':'disabled'):''}</div>`;
   const filters=`<div class="discovery-filters"><label>Trạng thái<select id="lab-filter"><option value="">Tất cả</option>${Object.entries(labLabels).map(([key,label])=>`<option value="${key}" ${d.filter===key?'selected':''}>${label}</option>`).join('')}</select></label><label>Tìm IP, MAC hoặc tên máy<input type="search" id="lab-search" value="${e(d.search||'')}" maxlength="120"></label>${button('lab-search','','Lọc')}${button('lab-clear','','Xóa bộ lọc')}${admin?button('lab-select-all','','Chọn trang hiện tại'):''}</div>`;

@@ -14,6 +14,24 @@ export function labForm(id,run,saved){
   };
 }
 
+export function bindingRetirementDialog(asset, saved) {
+  if (!canAdmin() || !asset?.can_retire_binding) return;
+  const {ip, ip_observed_at: observedAt} = asset.latest;
+  openDialog('Kết thúc liên kết IP–MAC', `<form id="binding-retirement-form">
+    <p>Thiết bị #${asset.id} · IP <strong>${e(ip)}</strong> · MAC <strong>${e(asset.mac)}</strong></p>
+    <p class="measurement-help">Hệ thống giữ lịch sử và chặn giám sát theo liên kết cũ. Để đăng ký máy thay thế, bổ sung bằng chứng IP–MAC mới trong Kiểm kê.</p>
+    <label>Lý do<textarea name="reason" required maxlength="240" rows="3"></textarea></label>
+    <label><input name="confirmed" type="checkbox" required> Tôi đã đối chiếu nguồn DHCP hoặc ARP và xác nhận máy cũ đã rời IP này.</label>
+    <p class="notice error" role="alert"></p>
+    <div class="dialog-actions"><button class="button primary" type="submit">Xác nhận kết thúc liên kết</button></div>
+  </form>`);
+  labForm('binding-retirement-form', form => request(`/inventory/${asset.id}/identity/retire-binding`, {
+    method: 'POST',
+    body: JSON.stringify({ip, observed_at: observedAt, reason: form.elements.reason.value.trim(),
+      confirmed: form.elements.confirmed.checked}),
+  }), saved);
+}
+
 export function roomDialog(room,saved){
   if(!canAdmin())return;
   const cfg=room||{name:'',location:'',expected_count:0,switch_id:null,port_indexes:[],uplink_indexes:[],archived:false};
@@ -34,7 +52,7 @@ export function assignmentDialog(assets,rooms,saved,preferred=null){
 }
 
 export function identityDialog(asset,saved){
-  if(!canAdmin())return;
+  if(!canAdmin() || asset.binding_ended_at)return;
   const ip=asset.ip||asset.latest?.ip,revision=asset.identity_revision;
   openDialog('Xác nhận lại định danh thiết bị',`<form id="lab-identity-form"><p>Thiết bị #${asset.id} · MAC <strong>${e(asset.mac||'Chưa xác định')}</strong></p><dl class="lab-identity-summary"><dt>IP đã đăng ký</dt><dd>${e(asset.monitoring_host||'Chưa rõ')}</dd><dt>IP mới quan sát</dt><dd>${e(ip||'Chưa rõ')}</dd><dt>Phiên bản định danh</dt><dd>${e(revision)}</dd></dl><p>Chỉ xác nhận khi đã đối chiếu đúng máy. Hệ thống kiểm tra lại bằng chứng mới và xung đột. Sau xác nhận, trạng thái chờ phép đo mới; lịch sử cũ vẫn được lưu.</p><label><input name="confirmed" type="checkbox" required> Tôi đã đối chiếu MAC/IP và xác nhận giám sát máy này tại IP mới.</label><p class="notice error" role="alert"></p><div class="dialog-actions"><button class="button primary" type="submit">Xác nhận định danh</button></div></form>`);
   labForm('lab-identity-form',form=>request(`/inventory/${asset.id}/identity/confirm`,{method:'POST',body:JSON.stringify({confirmed:form.elements.confirmed.checked,expected_revision:revision,ip})}),saved);

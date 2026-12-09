@@ -5,9 +5,8 @@ MVP phát triển trên commit `2c6568d`. Đặc tả và hợp đồng API:
 
 ## Cập nhật môi trường
 
-Migration mới: `0010_lab_monitoring`, kế tiếp `0009_discovery`. Migration chỉ thêm
-bảng phòng/gán máy và các trường phiên bản định danh, không tạo phòng hoặc thiết bị mẫu.
-Downgrade giữ các bảng/cột mới để có thể rollback mã nguồn mà không mất dữ liệu.
+`0010_lab_monitoring` thêm phòng, gán máy và các trường phiên bản định danh.
+`0011_identity_lifecycle` thêm vòng đời liên kết IP–MAC và phân phiên bản cho sự cố khả dụng.
 
 Trước khi cập nhật môi trường đang vận hành, dùng quy trình backup/restore trong
 [DEPLOYMENT.md](DEPLOYMENT.md). Build rồi khởi động lại các dịch vụ Python dùng chung
@@ -16,9 +15,7 @@ trước khi khởi động. Dừng worker cũ trong lúc nâng cấp và chỉ 
 healthy; không chạy đồng thời worker cũ có thể bỏ qua cơ chế khóa định danh.
 Không đổi tên/xóa volume PostgreSQL. Không cần thêm dịch vụ Compose, container hoặc agent.
 
-Phiên làm việc này chỉ build image riêng `netops-lab-mvp:local` và kiểm thử cách ly;
-chưa thay image/migration của stack production đang chạy. Gói ZIP cũ trong `dist/`
-chưa được đóng gói lại; dùng mã nguồn hiện tại khi triển khai.
+Build từ mã nguồn hiện tại để đưa cả migration lẫn giao diện vào cùng image.
 
 ## Quy trình sử dụng
 
@@ -69,11 +66,31 @@ thiếu baseline hoặc bộ đếm bị gián đoạn thì hiển thị chưa c
 - Sau xác nhận, tăng phiên bản định danh, trạng thái về chưa xác định và chờ phép đo mới.
   Kết quả đang chạy ở phiên bản/cấu hình cũ bị loại trước khi ghi; không sinh metric/sự cố từ kết quả đó.
   Snapshot SNMP trước thời điểm đổi/xác nhận định danh không được coi là hiện hành.
-- Lịch sử cũ vẫn truy cập được trong chức năng giám sát hiện có. Bản ghi trước migration chưa có
-  phiên bản/host sẽ không được dùng để khẳng định trạng thái phòng; cần phép đo mới.
-- Bảo vệ này phản ứng với bằng chứng đã thu được. ICMP không xác thực phần cứng và không tự
-  phát hiện việc tái sử dụng IP trước khi Discovery có bằng chứng mới. Cổng chung/uplink, MAC trùng
-  ở nhiều phạm vi và dữ liệu cache cần người quản trị đối chiếu thực tế.
+- Bằng chứng chẩn đoán và ngưỡng cảnh báo khả dụng dùng các phép đo cùng host và phiên bản
+  hiện hành. Sự cố khả dụng đang mở của phiên cũ chuyển sang **Đã thay đổi định danh**.
+  Lịch sử giữ nguyên kết quả đo và phân biệt việc đổi định danh với sự phục hồi qua phép đo.
+
+### Khi DHCP cấp IP cũ cho MAC khác
+
+1. Trong **Kiểm kê thiết bị**, tìm bản ghi MAC cũ theo IP. Đối chiếu với nguồn DHCP hoặc ARP để
+   xác nhận thiết bị cũ đã rời IP đó. Nút **Kết thúc liên kết IP–MAC** hiện cho admin khi
+   bằng chứng IP–MAC của bản ghi này đã quá 15 phút.
+2. Mở nút, kiểm tra IP và MAC, ghi lý do rồi xác nhận. Hệ thống lưu sự kiện vào lịch sử nhận
+   diện và nhật ký quản trị, đồng thời khóa mục tiêu cũ nếu đã đăng ký.
+3. Cập nhật bằng chứng IP–MAC cho thiết bị mới. Khi bản ghi mới có bằng chứng hiện hành và
+   hết xung đột, chọn nó rồi **Đăng ký giám sát**. Thiết bị mới có mục tiêu và lịch sử riêng.
+
+Bằng chứng đến trễ và phản hồi ICMP chỉ theo IP không mở lại liên kết đã kết thúc. Nếu nguồn
+MAC mới lại thấy thiết bị cũ, hệ thống ghi nhận quan sát mới và tiếp tục yêu cầu admin đối chiếu
+trước khi bỏ khóa. Thao tác này áp dụng cho hồ sơ giám sát trong NetOps.
+
+Migration `0011_identity_lifecycle` giữ các hàng dữ liệu và gắn phiên bản cho sự cố cũ khi
+có phép đo mở sự cố đủ bằng chứng. Sự cố khả dụng đang mở mà không gắn được với định danh
+hiện hành sẽ được lưu với trạng thái **Đã thay đổi định danh**. Hãy giữ bản sao lưu trước nâng cấp
+để khôi phục bản cũ nếu đã có sự cố hoặc binding được kết thúc theo quy trình mới.
+
+Hệ thống dựa vào bằng chứng đã thu được. ICMP chỉ đo phản hồi tại IP. Quản trị viên cần
+đối chiếu dữ liệu cache, cổng dùng chung hoặc uplink và MAC xuất hiện ở nhiều phạm vi.
 
 ## Kịch bản nghiệm thu tại trường
 

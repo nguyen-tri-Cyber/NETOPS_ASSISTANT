@@ -167,8 +167,9 @@ def test_database_evidence_timestamps_include_utc_offset():
         session.add(device)
         session.flush()
         session.add(CheckResult(device_id=device.id, checked_at=datetime(2026, 12, 3, 14, 3), ok=False,
-            error_code='DNS_RESOLUTION_FAILED'))
-        session.add(Incident(device_id=device.id, opened_at=datetime(2026, 12, 3, 14, 3), severity='critical', summary='DNS'))
+            error_code='DNS_RESOLUTION_FAILED', target_host=device.host, identity_revision=device.identity_revision))
+        session.add(Incident(device_id=device.id, opened_at=datetime(2026, 12, 3, 14, 3),
+                             identity_revision=device.identity_revision, severity='critical', summary='DNS'))
         session.commit()
         result = device_evidence(session, device.id)
         assert result['checks'][0]['at'].endswith('+00:00')
@@ -189,7 +190,7 @@ def test_legacy_diagnosis_uses_guard_and_accepts_real_zoho_provider(api, monkeyp
         session.flush()
         device_id = device.id
         session.add(CheckResult(device_id=device.id, checked_at=datetime(2026, 12, 3, 14, 5, 3), ok=False,
-            error_code='DNS_RESOLUTION_FAILED'))
+            error_code='DNS_RESOLUTION_FAILED', target_host=device.host, identity_revision=device.identity_revision))
         session.commit()
     original = httpx.AsyncClient
     def respond(request):

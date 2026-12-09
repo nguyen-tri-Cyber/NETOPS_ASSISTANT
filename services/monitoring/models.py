@@ -1,6 +1,7 @@
 """Persistent V2 entities. Timestamps are UTC."""
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, Index
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, Index, and_
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
 from services.monitoring.db import Base
 from shared.target_classification import default_kind, default_category
@@ -73,6 +74,7 @@ class InventoryAsset(Base):
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     latest: Mapped[dict] = mapped_column(JSON, default=dict)
+    binding_ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     monitoring_device_id: Mapped[int | None] = mapped_column(ForeignKey('devices.id', ondelete='SET NULL'), nullable=True, index=True)
 
 
@@ -140,6 +142,8 @@ class Incident(Base):
     source: Mapped[str] = mapped_column(String(80), default='availability', server_default='availability')
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     recovered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    identity_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     acknowledged_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
     severity: Mapped[str] = mapped_column(String(16), default="warning")
@@ -147,9 +151,17 @@ class Incident(Base):
     recovery_count: Mapped[int] = mapped_column(Integer, default=0)
     summary: Mapped[str] = mapped_column(String(240))
 
+    @hybrid_property
+    def is_open(self):
+        return self.recovered_at is None and self.superseded_at is None
+
+    @is_open.expression
+    def is_open(cls):
+        return and_(cls.recovered_at.is_(None), cls.superseded_at.is_(None))
+
 
 Index("uq_open_incident_per_device", Incident.device_id, Incident.source, unique=True,
-      postgresql_where=Incident.recovered_at.is_(None), sqlite_where=Incident.recovered_at.is_(None))
+      postgresql_where=Incident.is_open, sqlite_where=Incident.is_open)
 
 
 class SnmpProfile(Base):

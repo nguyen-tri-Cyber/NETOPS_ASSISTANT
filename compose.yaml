@@ -1,16 +1,23 @@
 # Production stack. Start with: docker compose up -d --build --wait
 name: netops-product
+x-logging: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 x-app: &app
   image: ${NETOPS_IMAGE:-netops-product:latest}
   pull_policy: never
   init: true
   restart: unless-stopped
+  logging: *bounded-logs
   networks: [monitor-internal]
 
 services:
   monitor-db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *bounded-logs
     environment:
       POSTGRES_DB: netops
       POSTGRES_USER: netops
@@ -166,6 +173,7 @@ services:
     networks: [monitor-internal]
 
   chatgpt-mcp:
+    logging: *bounded-logs
     image: ${NETOPS_IMAGE:-netops-product:latest}
     pull_policy: never
     init: true
@@ -196,6 +204,7 @@ services:
       retries: 6
 
   chatgpt-tunnel:
+    logging: *bounded-logs
     image: ghcr.io/openai/tunnel-client:v0.0.22
     init: true
     restart: unless-stopped

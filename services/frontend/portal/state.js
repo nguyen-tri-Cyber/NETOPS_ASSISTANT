@@ -56,6 +56,7 @@ export const state = {
   overviewCategory: "",
   overviewHours: 24,
   overviewChecks: [],
+  overviewFreshness: null,
   overviewChecksLoading: false,
   drawer: null,
   evidence: null,

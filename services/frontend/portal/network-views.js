@@ -2,6 +2,7 @@ import { state as s, canAdmin, canOperate } from "./state.js";
 import {
   escapeHTML as e,
   badge,
+  incidentOpen,
   deviceState,
   deviceKindIcon,
   networkSummary,
@@ -37,7 +38,7 @@ export function setupView() {
 
 export function statCards(interactive = false) {
   const n = networkSummary(workspaceDevices()),
-    open = workspaceIncidents().filter((i) => !i.recovered_at);
+    open = workspaceIncidents().filter(incidentOpen);
   const items = [
     [
       "Mục tiêu đã khai báo",
@@ -118,14 +119,22 @@ export function overviewLatencyPanel() {
 export function overviewView() {
   if (!workspaceDevices().length) return categoryCards(s.devices, s.incidents) + statCards(true) + setupView();
   const n = networkSummary(workspaceDevices()),
-    open = workspaceIncidents().filter((i) => !i.recovered_at),
+    open = workspaceIncidents().filter(incidentOpen),
     needs = open.filter((i) => !i.acknowledged_at);
   const uncertain = n.unknown + n.disabled + n.unauthorized;
-  const health = n.offline
-    ? `${n.offline} mục tiêu có phép đo không đạt`
-    : uncertain
-      ? `${uncertain} thiết bị cần kiểm tra cấu hình hoặc chờ phép đo`
-      : "Các mục tiêu đang giám sát có phép đo gần nhất đạt";
+  const freshness = s.overviewFreshness;
+  let health = "Đang kiểm tra độ mới của phép đo";
+  if (freshness?.unavailable) health = "Chưa xác minh được độ mới của phép đo";
+  else if (freshness?.overdue) health = `${freshness.overdue} mục tiêu quá hạn phép đo`;
+  else if (freshness && n.offline) health = `${n.offline} mục tiêu có phép đo không đạt`;
+  else if (freshness && uncertain) health = `${uncertain} thiết bị cần kiểm tra cấu hình hoặc chờ phép đo`;
+  else if (freshness) health = "Các mục tiêu đang giám sát có phép đo gần nhất đạt";
+  const healthStyle = !freshness || freshness.unavailable || freshness.overdue ? "warning" :
+    n.offline ? "danger" : uncertain ? "warning" : "";
+  const overdueNames = freshness?.overdue_targets?.map((row) => row.name).join(", ");
+  const freshnessDetails = freshness?.observed_at
+    ? `<p>Kiểm tra độ mới lúc ${e(time(freshness.observed_at))}${overdueNames ? " · Quá hạn " + e(overdueNames) : ""}</p>`
+    : "";
 
   const priority = [...open]
     .sort(
@@ -160,7 +169,7 @@ export function overviewView() {
     })
     .slice(0, 7);
 
-  return categoryCards(s.devices, s.incidents) + `<div class="health-strip ${n.offline ? "danger" : uncertain ? "warning" : ""}"><div><div class="health-title">${e(health)}</div><p>${needs.length} sự cố cần xác nhận · ${s.refreshSeconds ? "Tự cập nhật mỗi " + s.refreshSeconds + " giây" : "Cập nhật thủ công"} · ${e(s.mode === "lab" ? "Môi trường Lab" : "Dữ liệu vận hành")}</p></div><a class="button small" href="#monitoring">Xem giám sát →</a></div>${statCards(true)}<div class="section-grid">${panel("Sự cố đang mở", `${needs.length} chưa tiếp nhận · ${open.length - needs.length} đã tiếp nhận`, priority ? `<div class="incident-list">${priority}</div>` : empty("Chưa có sự cố đang mở", "Các sự cố sẽ xuất hiện tại đây khi backend ghi nhận chuỗi phép đo thất bại."), "", '<span>Xác nhận không đồng nghĩa phục hồi</span><a class="link-button" href="#incidents">Mở hàng đợi →</a>')}${overviewLatencyPanel()}</div>${panel("Thiết bị &amp; dịch vụ", `${workspaceDevices().length} mục tiêu · ưu tiên phép đo không đạt`, deviceTable(prioritizedDevices, false), '<a class="link-button" href="#devices">Xem toàn bộ →</a>')}${panel("Phân bố trạng thái thiết bị", "Trạng thái gần nhất được lưu bởi hệ thống monitoring.", `<div class="metric-bars metric-bars-grid">${bars}</div>`)}${overviewServicesStrip()}`;
+  return categoryCards(s.devices, s.incidents) + `<div class="health-strip ${healthStyle}"><div><div class="health-title">${e(health)}</div><p>${needs.length} sự cố cần xác nhận · ${s.refreshSeconds ? "Tự cập nhật mỗi " + s.refreshSeconds + " giây" : "Cập nhật thủ công"} · ${e(s.mode === "lab" ? "Môi trường Lab" : "Dữ liệu vận hành")}</p>${freshnessDetails}</div><a class="button small" href="#monitoring">Xem giám sát →</a></div>${statCards(true)}<div class="section-grid">${panel("Sự cố đang mở", `${needs.length} chưa tiếp nhận · ${open.length - needs.length} đã tiếp nhận`, priority ? `<div class="incident-list">${priority}</div>` : empty("Chưa có sự cố đang mở", "Các sự cố sẽ xuất hiện tại đây khi backend ghi nhận chuỗi phép đo thất bại."), "", '<span>Xác nhận không đồng nghĩa phục hồi</span><a class="link-button" href="#incidents">Mở hàng đợi →</a>')}${overviewLatencyPanel()}</div>${panel("Thiết bị &amp; dịch vụ", `${workspaceDevices().length} mục tiêu · ưu tiên phép đo không đạt`, deviceTable(prioritizedDevices, false), '<a class="link-button" href="#devices">Xem toàn bộ →</a>')}${panel("Phân bố trạng thái thiết bị", "Trạng thái gần nhất được lưu bởi hệ thống monitoring.", `<div class="metric-bars metric-bars-grid">${bars}</div>`)}${overviewServicesStrip()}`;
 }
 
 function deviceTable(devices, full = true) {
@@ -232,12 +241,12 @@ export function historyView() {
 }
 
 export function reportsView() {
-  const open = workspaceIncidents().filter((i) => !i.recovered_at),
+  const open = workspaceIncidents().filter(incidentOpen),
     recovered = workspaceIncidents().filter((i) => i.recovered_at);
   const groups = workspaceDevices()
     .map((d) => {
       const rows = workspaceIncidents().filter((i) => i.device_id === d.id);
-      return `<tr><td><span class="device-name">${e(d.name)}</span></td><td>${badge(deviceState(d))}</td><td class="num">${rows.filter((i) => !i.recovered_at).length}</td><td class="num">${rows.filter((i) => i.recovered_at).length}</td><td class="num">${e(time(rows[0]?.opened_at))}</td></tr>`;
+      return `<tr><td><span class="device-name">${e(d.name)}</span></td><td>${badge(deviceState(d))}</td><td class="num">${rows.filter(incidentOpen).length}</td><td class="num">${rows.filter((i) => i.recovered_at).length}</td><td class="num">${e(time(rows[0]?.opened_at))}</td></tr>`;
     })
     .join("");
   return `<div class="notice info">Báo cáo tại ${e(time(s.updated))}. Phạm vi: phân hệ đang chọn, tối đa 500 sự cố và 500 thông báo gần nhất. Đây là ảnh chụp dữ liệu đã tải; không phải báo cáo SLA toàn kỳ.</div>${statCards(false)}${panel("Báo cáo vận hành", `${open.length} sự cố đang mở · ${recovered.length} đã phục hồi trong tập dữ liệu.`, groups ? table(["Thiết bị", "Trạng thái hiện tại", "Đang mở", "Đã phục hồi", "Sự cố gần nhất"], groups) : empty("Chưa có dữ liệu báo cáo", "Thêm thiết bị để bắt đầu ghi nhận kết quả đo."), '<button class="button primary" data-action="export" ' + (!workspaceDevices().length ? "disabled" : "") + ">↓ Xuất CSV</button>")}${panel("Kết quả gửi thông báo", "Tổng hợp trạng thái lưu bởi worker thông báo.", `<div class="panel-body info-grid">${["sent", "pending", "failed"].map((status) => `<div class="info-cell"><small>${badge(status)}</small><strong class="num">${s.notifications.filter((n) => n.status === status && (!s.targetCategory || n.target_category === s.targetCategory)).length}</strong></div>`).join("")}</div>`)}`;

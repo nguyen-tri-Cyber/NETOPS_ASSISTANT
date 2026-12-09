@@ -1,7 +1,9 @@
 import asyncio
 from datetime import timedelta
+from types import SimpleNamespace
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 
@@ -17,7 +19,52 @@ def setup_api(monkeypatch, tmp_path):
     return TestClient(create_app(engine)), engine, {'Authorization': 'Bearer ops-test'}
 
 
-def test_limit_shared_across_app_instances(monkeypatch, tmp_path):
+@pytest.fixture
+def fixed_rate_limit_window(monkeypatch):
+    monkeypatch.setattr('services.monitoring.rate_limit.time', SimpleNamespace(time=lambda: 1800000010))
+
+
+def test_measurement_freshness_respects_identity_schedule_and_scope(monkeypatch, tmp_path):
+    api, engine, _ = setup_api(monkeypatch, tmp_path)
+    monkeypatch.setenv('MONITOR_VIEWER_TOKEN', 'ops-viewer')
+    headers = {'Authorization': 'Bearer ops-viewer'}
+    now = utcnow()
+    with make_session_factory(engine)() as session:
+        def device(name, **fields):
+            defaults = {'host': '127.0.0.1', 'service_type': 'icmp', 'authorized': True,
+                        'created_at': now - timedelta(hours=1)}
+            return Device(name=name, **(defaults | fields))
+
+        current = device('recent failure')
+        older = device('old measure')
+        slow = device('long interval', interval_seconds=300)
+        pending = device('new identity', host='127.0.0.2',
+                         identity_revision=2, identity_changed_at=now - timedelta(seconds=30))
+        missing = device('no samples')
+        website = device('public service', service_type='https', target_category='services')
+        session.add_all([current, older, slow, pending, missing, website, device('disabled', enabled=False),
+                         device('unauthorized', authorized=False), device('blocked', identity_blocked=True)])
+        session.flush()
+        for row, age, revision in [(current, 20, 1), (older, 240, 1), (slow, 240, 1), (pending, 5, 1)]:
+            session.add(CheckResult(device_id=row.id, target_host=row.host, identity_revision=revision,
+                                    checked_at=now - timedelta(seconds=age), ok=False))
+        session.commit()
+
+    path = '/api/v2/operations/freshness'
+    assert api.get(path).status_code == 401
+    response = api.get(path + '?target_category=infrastructure', headers=headers)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert {key: result[key] for key in ('monitored', 'fresh', 'awaiting', 'overdue')} == {
+        'monitored': 5, 'fresh': 2, 'awaiting': 1, 'overdue': 2}
+    rows = {row['name']: row for row in result['overdue_targets']}
+    assert set(rows) == {'old measure', 'no samples'}
+    assert rows['old measure']['last_checked_at'] and rows['old measure']['overdue_after_seconds'] == 180
+    assert rows['no samples']['last_checked_at'] is None
+    assert api.get(path + '?target_category=services', headers=headers).json()['overdue'] == 1
+
+
+def test_limit_shared_across_app_instances(monkeypatch, tmp_path, fixed_rate_limit_window):
     first, engine, headers = setup_api(monkeypatch, tmp_path)
     second = TestClient(create_app(engine))
     monkeypatch.setenv('MONITOR_RATE_LIMIT_PER_MINUTE', '2')
@@ -28,7 +75,7 @@ def test_limit_shared_across_app_instances(monkeypatch, tmp_path):
     assert int(result.headers['retry-after']) > 0
 
 
-def test_login_limit_shared_across_app_instances(monkeypatch, tmp_path):
+def test_login_limit_shared_across_app_instances(monkeypatch, tmp_path, fixed_rate_limit_window):
     first, engine, _ = setup_api(monkeypatch, tmp_path)
     second = TestClient(create_app(engine))
     monkeypatch.setenv('NETOPS_ADMIN_USERNAME', 'opsadmin')
@@ -53,10 +100,7 @@ def test_history_cursor_reaches_records_beyond_500(monkeypatch, tmp_path):
     assert api.get('/api/v2/audit?before_id=-1', headers=headers).status_code == 422
 
 
-def test_unauthorized_requests_are_limited_across_apps(monkeypatch, tmp_path):
-    # All requests must belong to the same fixed minute window, even on slow CI.
-    from types import SimpleNamespace
-    monkeypatch.setattr('services.monitoring.rate_limit.time', SimpleNamespace(time=lambda:1800000010))
+def test_unauthorized_requests_are_limited_across_apps(monkeypatch, tmp_path, fixed_rate_limit_window):
     first, engine, _ = setup_api(monkeypatch, tmp_path)
     second = TestClient(create_app(engine))
     for i in range(30):

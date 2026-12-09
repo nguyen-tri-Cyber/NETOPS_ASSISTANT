@@ -68,6 +68,7 @@ async def run_discovery(sessions,claim):
                     k:getattr(profile,k) for k in ('secret_ref','version','port','context_name','timeout_seconds','deadline_seconds','max_rows')}),
                     'revision':profile.revision,'identity_revision':device.identity_revision,'kind':device.target_kind,'uplinks':settings.get('uplinks',{}).get(str(did),[])})
     try:
+        scan_started_at = utcnow()
         rows,tables,errors=await scan(cidr,settings,switches)
         with sessions() as db:
             lock_discovery(db)
@@ -86,10 +87,10 @@ async def run_discovery(sessions,claim):
             rows=[r for r in rows if r.get('observer_device_id') is None or r['observer_device_id'] in valid]
             now=utcnow()
             locations=location_index(tables)
-            written=save_observations(db,scope,rows,now,jid,locations)
+            written=save_observations(db,scope,rows,scan_started_at,jid,locations)
             # Refresh FDB location for retained imported bindings, without refreshing IP timestamps/liveness.
             for asset in db.scalars(select(InventoryAsset).where(InventoryAsset.scope_id==scope.id)):
-                if asset.mac:
+                if asset.mac and not asset.binding_ended_at:
                     location=locate(asset.mac,locations)
                     asset.latest={**asset.latest,'location':{**location,'observed_at':now.isoformat()}}
                     if location['candidates'] or location['excluded_uplinks']:

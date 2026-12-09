@@ -41,7 +41,9 @@ def save_check(session, device: Device, result, *, started_at=None, scheduled_at
     reason = identity_problem(session, current)
     if reason:
         block_identity(session, current, reason)
-    previous = session.scalar(select(CheckResult.checked_at).where(CheckResult.device_id == current.id)
+    previous = session.scalar(select(CheckResult.checked_at).where(
+        CheckResult.device_id == current.id, CheckResult.identity_revision == current.identity_revision,
+        CheckResult.target_host == current.host)
                               .order_by(CheckResult.checked_at.desc()).limit(1))
     if (current.identity_blocked or (started_at is not None and (not current.enabled or not current.authorized)) or
         (scheduled_at is not None and utc_timestamp(current.next_check_at) != utc_timestamp(lease_until)) or

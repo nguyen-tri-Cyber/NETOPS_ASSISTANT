@@ -60,6 +60,7 @@ def asset_views(session, assets):
             'last_probe_at':data.get('last_probe_at') or data.get('observed_at'),
             'discovery_response':data.get('responsive'), 'monitoring_device_id':asset.monitoring_device_id,
             'monitoring_name':device.name if device else None, 'monitoring_host':device.host if device else None,
+            'binding_ended_at':utc_iso(asset.binding_ended_at),
             'identity_revision':device.identity_revision if device else None,
             'identity_blocked':bool(device and device.identity_blocked), 'conflict':bool(data.get('conflict')),
             'error_code':check.error_code if check else None})
@@ -100,7 +101,7 @@ def switch_evidence(session, room):
 def suggestion_for(session, asset, rooms, membership=None):
     location = asset.latest.get('location',{})
     observed = location.get('observed_at') or asset.latest.get('observed_at')
-    if (not asset.mac or asset.latest.get('conflict') or not fresh(observed) or
+    if (not asset.mac or asset.binding_ended_at or asset.latest.get('conflict') or not fresh(observed) or
         location.get('status') != 'candidate' or len(location.get('candidates',[])) != 1):
         return None
     candidate = location['candidates'][0]

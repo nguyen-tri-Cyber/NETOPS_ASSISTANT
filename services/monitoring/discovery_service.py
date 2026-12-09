@@ -8,6 +8,16 @@ from services.monitoring.models import (InventoryAsset, DiscoveryObservation, Di
     Device, utcnow, utc_timestamp)
 from shared.timestamps import utc_iso
 
+BINDING_MAX_AGE = timedelta(minutes=15)
+
+
+def binding_observed_at(asset):
+    value = asset.latest.get('ip_observed_at')
+    try:
+        return utc_timestamp(datetime.fromisoformat(value))
+    except (TypeError, ValueError):
+        return None
+
 
 def lock_discovery(session):
     """Serialize discovery writes across workers/API processes, never across network I/O."""
@@ -99,7 +109,7 @@ def save_observations(session, scope, rows, measured_at, job_id=None, tables=Non
                 asset.identity_key,asset.mac = key,mac
                 by_key[key] = asset
         if not mac and not asset:
-            matches = [a for a in by_key.values() if a.latest.get('ip')==ip]
+            matches = [a for a in by_key.values() if not a.binding_ended_at and a.latest.get('ip') == ip]
             if len(matches)==1 and len(ip_macs[ip]) <= 1:
                 asset=matches[0]
         if asset is None:
@@ -111,6 +121,8 @@ def save_observations(session, scope, rows, measured_at, job_id=None, tables=Non
             session.add(asset);session.flush();by_key[key]=asset
         # An older imported lease must not replace newer observations.
         latest_at = utc_timestamp(asset.last_seen_at)
+        ended_at = utc_timestamp(asset.binding_ended_at)
+        current_observation = measured_at >= latest_at and (ended_at is None or (mac is not None and measured_at > ended_at))
         data = {'ip':ip, 'mac':asset.mac, 'sources':sorted({r['source'] for r in evidence}),
                 'evidence':evidence, 'observed_at':utc_iso(measured_at),
                 'conflict':len(ip_macs[ip])>1 or len(mac_ips[mac])>1,
@@ -123,12 +135,12 @@ def save_observations(session, scope, rows, measured_at, job_id=None, tables=Non
             data['ip_mac_binding_current']=False
         else:
             data['ip_mac_binding_current']=bool(mac)
-        if mac and ip:
+        if mac and ip and current_observation:
             for other in by_key.values():
-                if other.id==asset.id or other.mac in (None,mac) or other.latest.get('ip')!=ip:
+                if other.id==asset.id or other.binding_ended_at or other.mac in (None,mac) or other.latest.get('ip')!=ip:
                     continue
-                bound=other.latest.get('ip_observed_at')
-                if bound and utc_timestamp(datetime.fromisoformat(bound))>measured_at-timedelta(seconds=900):
+                bound = binding_observed_at(other)
+                if bound and bound > measured_at - BINDING_MAX_AGE:
                     data['conflict']=True
                     data['ip_reuse_detected']=True
                     other.latest={**other.latest,'conflict':True,'ip_reuse_detected':True}
@@ -141,12 +153,14 @@ def save_observations(session, scope, rows, measured_at, job_id=None, tables=Non
         if data['device_type']!='unknown':
             data['classification_source']='admin.monitored_inventory'
         # DNS-only rows never assert current reachability; every refresh replaces stale location/type.
-        if measured_at >= latest_at:
+        if current_observation:
             if not positive:
                 data={**asset.latest, 'responsive':False, 'error_code':data.get('error_code'),
                       'last_probe_at':utc_iso(measured_at)}
             else:
                 asset.last_seen_at=measured_at
+                if mac:
+                    asset.binding_ended_at = None
             asset.latest=data
         session.add(DiscoveryObservation(asset_id=asset.id,job_id=job_id,observed_at=measured_at,
                                         data={**data,'evidence':evidence}))
@@ -165,7 +179,11 @@ def asset_json(session, asset, *, scopes=None, devices=None, duplicates=None):
     if duplicates is None:
         duplicates={asset.mac:list(session.scalars(select(InventoryAsset.id).where(
             InventoryAsset.mac==asset.mac,InventoryAsset.id!=asset.id).limit(50)))} if asset.mac else {}
+    observed = binding_observed_at(asset)
     return {'id':asset.id,'scope_id':asset.scope_id,'mac':asset.mac,
+        'binding_ended_at':utc_iso(asset.binding_ended_at),
+        'can_retire_binding':bool(asset.mac and asset.latest.get('ip') and not asset.binding_ended_at
+                                  and observed and utcnow() - observed > BINDING_MAX_AGE),
         'possible_duplicate_asset_ids':[i for i in duplicates.get(asset.mac,[]) if i!=asset.id],
         'first_seen_at':utc_iso(asset.first_seen_at),'last_seen_at':utc_iso(asset.last_seen_at),
         'stale':stale,'latest':asset.latest,'monitoring_device_id':asset.monitoring_device_id,

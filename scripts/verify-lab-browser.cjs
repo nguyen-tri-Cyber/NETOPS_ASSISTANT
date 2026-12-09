@@ -38,6 +38,12 @@ async function main(){
   await wait("document.querySelectorAll('.lab-room-card').length===2",'room overview');
   console.log('Browser: logged in and loaded overview');
   report.push('admin cookie login + room overview');
+  await evaluate("location.hash='overview'");
+  await wait("document.querySelector('.health-title')?.textContent.includes('1 mục tiêu quá hạn phép đo')",
+    'overview flags an overdue measurement');
+  await evaluate("location.hash='labs'");
+  await wait("document.querySelectorAll('.lab-room-card').length===2", 'return to labs');
+  report.push('overview reports the overdue target even while the API responds');
   await click('[data-action="lab-open"][data-id="1"]');
   await wait("document.querySelectorAll('.lab-computer').length===6",'computer grid');
   for(const state of ['responsive','no_response','unknown','stale','unmonitored','identity_review']){
@@ -95,6 +101,14 @@ async function main(){
   await wait("!!document.getElementById('lab-assignment-form')",'assign from inventory');
   await fill('lab-assignment-form',{room_id:2,replace_existing:true,confirmed:true});await submit('lab-assignment-form');
   await wait("!document.getElementById('dialog').open",'inventory transfer');
+  const retireButton = '[data-action="discovery-retire-binding"][data-id="4"]';
+  await wait(`!!document.querySelector(${JSON.stringify(retireButton)})`, 'expired IP–MAC binding');
+  await click(retireButton);
+  await fill('binding-retirement-form',{confirmed:true,reason:'Đã đối chiếu DHCP trong bộ kiểm thử'});
+  await submit('binding-retirement-form');
+  await wait("!document.getElementById('dialog').open && document.body.textContent.includes('Đã kết thúc liên kết IP–MAC')",
+    'saved binding retirement');
+  report.push('admin retires an expired binding through Inventory and sees the retained record');
   await evaluate("location.hash='labs'");
   await wait("document.querySelectorAll('.lab-computer').length===5",'transferred room membership');
   report.push('direct Inventory selection + explicit bulk transfer to another room');

@@ -17,6 +17,17 @@ test('inventory renders escaped evidence, uncertainty and explicit registration 
   assert.ok(historyMarkup({...asset,observations:[{id:1,data:{evidence:[{hostname:'<script>x</script>'}]}}]}).includes('&lt;script&gt;'));
 });
 
+test('retiring an expired IP–MAC binding is admin-only and stays visible as history', async () => {
+  const {inventoryMarkup} = await import('../services/frontend/portal/discovery-view.mjs');
+  const asset = {id:7, can_retire_binding:true, mac:'00:11:22:33:44:55', latest:{ip:'192.0.2.1'}};
+  assert.match(inventoryMarkup({assets:[asset]},{admin:true}), /data-action="discovery-retire-binding"/);
+  assert.doesNotMatch(inventoryMarkup({assets:[asset]},{admin:false}), /data-action="discovery-retire-binding"/);
+  const retired = {...asset, can_retire_binding:false, binding_ended_at:'2026-12-09T09:20:00Z'};
+  const html = inventoryMarkup({assets:[retired], selected:new Set([7])},{admin:true});
+  assert.match(html, /Đã kết thúc liên kết IP–MAC/);
+  assert.match(html, /data-action="discovery-enroll"[^>]* disabled/);
+});
+
 test('discovery shows partial failures and no seeded devices or implicit scan permission',async()=>{
   const {discoveryMarkup}=await import('../services/frontend/portal/discovery-view.mjs');
   const html=discoveryMarkup({scopes:[],jobs:[{id:1,scope_id:2,status:'partial',summary:{errors:[{device_id:3,code:'SNMP_TIMEOUT'}]}}]});

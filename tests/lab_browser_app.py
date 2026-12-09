@@ -36,8 +36,9 @@ with make_session_factory(engine)() as db:
             device=Device(name='PC-test-'+str(i),host=ip,service_type='icmp',authorized=True,identity_blocked=state=='identity_review')
             db.add(device);db.flush()
         mac=f'00:11:22:33:44:{i:02x}'
+        observed_at = utcnow() - timedelta(hours=1) if state == 'stale' else utcnow()
         asset=InventoryAsset(scope_id=scope.id,identity_key='mac:'+mac,mac=mac,monitoring_device_id=device.id if device else None,
-            latest={'ip':ip,'hostname':'Máy kiểm thử '+str(i),'ip_observed_at':utcnow().isoformat(),'observed_at':utcnow().isoformat(),
+            latest={'ip':ip,'hostname':'Máy kiểm thử '+str(i),'ip_observed_at':observed_at.isoformat(),'observed_at':observed_at.isoformat(),
                 'ip_mac_binding_current':True,'location':{'status':'candidate','observed_at':utcnow().isoformat(),
                     'candidates':[{'switch_id':switch.id,'if_index':i}],'excluded_uplinks':[]}})
         db.add(asset);db.flush()

@@ -51,12 +51,13 @@ test("filters separate unmeasured, disabled, unauthorized and online devices", a
   });
 });
 
-test("incident filters distinguish open unacknowledged, acknowledged, recovered", async () => {
+test("incident filters distinguish active, recovered, and earlier identities", async () => {
   const { filterIncidents } = await load();
   const rows = [
     { id: 1, device_id: 1 },
     { id: 2, device_id: 1, acknowledged_at: "now" },
     { id: 3, device_id: 2, recovered_at: "now" },
+    { id: 4, device_id: 1, superseded_at: "now" },
   ];
   assert.deepEqual(
     filterIncidents(rows, "unacknowledged", "").map((x) => x.id),
@@ -70,6 +71,8 @@ test("incident filters distinguish open unacknowledged, acknowledged, recovered"
     filterIncidents(rows, "recovered", "").map((x) => x.id),
     [3],
   );
+  assert.deepEqual(filterIncidents(rows, "open").map((x) => x.id), [1, 2]);
+  assert.deepEqual(filterIncidents(rows, "superseded").map((x) => x.id), [4]);
 });
 
 test("SSE parser handles UTF-8 byte splits, CRLF splits and multiline data", async () => {

@@ -4,13 +4,15 @@ import os
 from datetime import datetime, timedelta
 from typing import Literal
 from fastapi import Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from services.monitoring.models import (DiscoveryScope,DiscoveryJob,InventoryAsset,DiscoveryObservation,
     Device,SnmpProfile,AuditLog,utcnow,utc_timestamp)
 from services.monitoring.discovery_collector import validate_network
-from services.monitoring.discovery_service import inventory_evidence,asset_json,save_observations,normalize_mac,lock_discovery
+from services.monitoring.discovery_service import (BINDING_MAX_AGE, asset_json, binding_observed_at,
+    inventory_evidence, lock_discovery, normalize_mac, save_observations)
+from services.monitoring.identity_guard import block_identity, monitoring_ip_in_use, other_mac_binding
 from services.monitoring.discovery_worker import enqueue
 from services.monitoring.schemas import DeviceInput
 from shared.timestamps import utc_iso
@@ -54,6 +56,21 @@ class ImportedRow(BaseModel):
             raise ValueError('Valid IPv4 and unicast MAC required')
         self.mac=normalize_mac(self.mac)
         return self
+
+
+class BindingRetirement(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    confirmed: Literal[True]
+    ip: str = Field(max_length=15)
+    observed_at: AwareDatetime
+    reason: str = Field(min_length=1, max_length=240)
+
+    @field_validator('reason')
+    @classmethod
+    def strip_reason(cls, value):
+        if not value.strip():
+            raise ValueError('Cần ghi lý do kết thúc liên kết')
+        return value.strip()
 
 
 class ImportInput(BaseModel):
@@ -177,6 +194,32 @@ def install_discovery_api(app,get_session,viewer,admin):
             'observed_at':utc_iso(r.observed_at),'data':r.data} for r in rows[:limit]],
             'next_before_id':rows[limit-1].id if len(rows)>limit else None}
 
+    @app.post('/api/v2/inventory/{asset_id}/identity/retire-binding')
+    def retire_binding(asset_id: int, data: BindingRetirement, session=Depends(get_session), actor=Depends(admin)):
+        lock_discovery(session)
+        asset = session.scalar(select(InventoryAsset).where(InventoryAsset.id == asset_id).with_for_update())
+        if asset is None:
+            raise HTTPException(404, 'Không tìm thấy thiết bị trong kiểm kê')
+        observed = binding_observed_at(asset)
+        if not asset.mac or data.ip != asset.latest.get('ip') or data.observed_at != observed:
+            raise HTTPException(409, 'Bằng chứng IP–MAC đã đổi. Tải lại kiểm kê trước khi xác nhận.')
+        if asset.binding_ended_at is None:
+            now = utcnow()
+            if now - observed <= BINDING_MAX_AGE:
+                raise HTTPException(409, 'Liên kết vẫn còn bằng chứng IP–MAC trong 15 phút gần nhất.')
+            asset.binding_ended_at = now
+            if asset.monitoring_device_id:
+                device = session.scalar(select(Device).where(
+                    Device.id == asset.monitoring_device_id).with_for_update())
+                if device:
+                    block_identity(session, device, 'BINDING_ENDED')
+            detail = {'ip': data.ip, 'mac': asset.mac, 'binding_observed_at': utc_iso(observed), 'reason': data.reason}
+            session.add(DiscoveryObservation(asset_id=asset.id, observed_at=now,
+                data={**detail, 'sources': ['admin.binding_retired'], 'binding_ended_at': utc_iso(now)}))
+            audit(session, actor, 'identity.binding_retired', 'inventory_asset', asset.id, detail)
+            session.commit()
+        return {'asset_id': asset.id, 'binding_ended_at': utc_iso(asset.binding_ended_at)}
+
     @app.post('/api/v2/discovery/scopes/{sid}/evidence')
     def import_evidence(sid:int,data:ImportInput,session=Depends(get_session),actor=Depends(admin)):
         lock_discovery(session);scope=scope_or_404(session,sid);network=permitted_network(scope.cidr)
@@ -203,6 +246,8 @@ def install_discovery_api(app,get_session,viewer,admin):
         for item in data.items:
             asset=session.scalar(select(InventoryAsset).where(InventoryAsset.id==item.asset_id).with_for_update())
             if not asset: raise HTTPException(404,'Inventory asset not found')
+            if asset.binding_ended_at:
+                raise HTTPException(409, 'Liên kết IP–MAC đã kết thúc. Cần có bằng chứng mới.')
             # Retry is idempotent for exactly the same registered host/name; never silently retarget.
             if asset.monitoring_device_id:
                 device=session.get(Device,asset.monitoring_device_id)
@@ -214,11 +259,16 @@ def install_discovery_api(app,get_session,viewer,admin):
             if item.ip!=asset.latest.get('ip') or ipaddress.ip_address(item.ip) not in network:
                 raise HTTPException(409,'IP changed; reload inventory before confirming')
             seen=datetime.fromisoformat(asset.latest['ip_observed_at'])
-            if asset.latest.get('conflict') or utcnow()-utc_timestamp(seen)>timedelta(seconds=900):
+            if (asset.latest.get('conflict') or utcnow()-utc_timestamp(seen)>BINDING_MAX_AGE
+                    or other_mac_binding(session, asset, item.ip)):
                 raise HTTPException(409,'Conflicting or stale IP evidence; refresh and resolve before enrollment')
             # Existing targets are preserved; enrollment never grants rights to an existing unauthorized target.
-            if session.scalar(select(Device.id).where(Device.target_scope=='network',Device.host==item.ip)):
+            if monitoring_ip_in_use(session, item.ip):
                 raise HTTPException(409,'IP already exists in Monitoring; review the existing target')
+            if (not asset.mac or not asset.latest.get('ip_mac_binding_current')) and session.scalar(
+                    select(InventoryAsset.id).where(InventoryAsset.binding_ended_at.is_not(None),
+                        InventoryAsset.latest['ip'].as_string() == item.ip).limit(1)):
+                raise HTTPException(409, 'IP đã được giải phóng. Cần quan sát IP–MAC mới để đăng ký lại.')
             target=DeviceInput(name=item.name,host=item.ip,service_type='icmp',target_category='infrastructure',
                 target_kind='network_device',authorized=True)
             device=Device(**target.model_dump());session.add(device)
