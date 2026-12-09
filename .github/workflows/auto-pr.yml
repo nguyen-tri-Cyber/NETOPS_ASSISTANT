@@ -1,0 +1,39 @@
+name: Auto PR
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: ['feature/**', 'fix/**', 'security/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-pr-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  merge:
+    name: Open and merge checked PR
+    if: >-
+      vars.NETOPS_AUTO_PR == 'true' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: automation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Open PR and wait for its checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.NETOPS_PR_TOKEN }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: bash scripts/auto_pr.sh

@@ -1,9 +1,11 @@
 name: CI
+run-name: >-
+  ${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || format('CI {0}', github.ref_name) }}
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ['feature/**', 'fix/**', 'security/**']
   workflow_call:
     inputs:
       release_image:
@@ -44,7 +46,9 @@ jobs:
         run: |
           python -m infra.security_check.scan_secrets
           python -m compileall -q services shared infra scripts
-          bash -n deploy/release.sh
+          for script in deploy/*.sh scripts/auto_pr.sh; do
+            bash -n "$script"
+          done
           git ls-files -z -- '*.js' '*.mjs' '*.cjs' | xargs -0 -r -n1 node --check
       - name: Run pytest
         run: python -m pytest -q --junitxml=test-results/pytest.xml

@@ -2,15 +2,37 @@
 
 | Workflow | Khi chạy | Kết quả |
 | --- | --- | --- |
-| [CI](../.github/workflows/ci.yml) | Pull request và push lên `main` | Kiểm tra dependency, secret, cú pháp và test Python/JavaScript. Build image Linux amd64, khởi động chín dịch vụ với PostgreSQL tạm, kiểm tra Alembic head và quyền truy cập API. |
-| [Release](../.github/workflows/release.yml) | Chạy trên `main` với phiên bản dạng `v1.2.3` | Chạy lại CI trên commit phát hành. Đưa chính image đã kiểm thử lên GHCR, ký provenance và đính kèm `release.json` chứa commit và digest vào GitHub Release. |
-| [Deploy](../.github/workflows/deploy.yml) | Chạy trên `main` với phiên bản đã phát hành và môi trường đích | Xác minh provenance của image, chờ quy tắc bảo vệ Environment rồi triển khai qua SSH. Staging và production dùng cùng digest. |
+| [CI](../.github/workflows/ci.yml) | Pull request và push nhánh `feature/*`, `fix/*` hoặc `security/*` | Kiểm tra dependency, secret, cú pháp và test Python/JavaScript. Build image Linux amd64, khởi động chín dịch vụ với PostgreSQL tạm, kiểm tra Alembic head và quyền truy cập API. |
+| [Auto PR](../.github/workflows/auto-pr.yml) | CI xanh trên nhánh do chủ repo push, khi đã bật tự động hóa | Mở PR vào `main` và gộp đúng commit khi CI của PR và SonarCloud đạt. PR có thay đổi workflow hoặc script triển khai được giữ để xem xét. |
+| [Release](../.github/workflows/release.yml) | Push vào `main` hoặc chạy thủ công với phiên bản `v1.2.3` | Kiểm tra lại commit trên `main`. Khi bật tự động hóa, publish image đã test và provenance cho bản `build-<commit>`. |
+| [VPS pull](../deploy/pull-release.sh) | Timer trên VPS | Kiểm tra release của commit hiện tại trên `main`, xác minh provenance trước khi kéo image theo digest và triển khai. |
+| [Deploy](../.github/workflows/deploy.yml) | Chạy thủ công từ `main` | Triển khai bản SemVer qua SSH vào staging hoặc production đã cấu hình. |
 
-## Thiết lập GitHub một lần
+## Bật luồng push tự động
 
-1. Dùng `main` làm nhánh mặc định. GitHub Actions chạy CI sau mỗi lần push lên `main` và cho mỗi pull request. Bật immutable releases trong Settings. [Tài liệu GitHub](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
-2. Tạo hai GitHub Environments **staging** và **production**, giới hạn deployment branch ở `main`. Trên production, đặt required reviewers, bật prevent self-review và tắt admin bypass nếu cấu hình cho phép.
-3. Điền các giá trị dưới đây cho từng Environment. Dùng máy, dữ liệu và khóa SSH riêng cho staging.
+1. Tạo GitHub Environment **automation**, giới hạn deployment branch ở `main`. Thêm secret `NETOPS_PR_TOKEN` là fine-grained PAT dành riêng cho repo này, với Contents và Pull requests quyền đọc/ghi, Actions và Checks quyền đọc. Token riêng cho phép PR và lần merge tự kích hoạt các workflow tiếp theo. [Sự kiện do token GitHub tạo](https://docs.github.com/en/actions/concepts/security/github_token)
+2. Đặt repo variable `NETOPS_AUTO_PR=true`. Chủ repo push vào nhánh như `feature/ten-tinh-nang`. Sau khi CI trên nhánh đạt, bot mở PR, đợi CI PR và SonarCloud, rồi squash merge vào `main` nếu các check đạt. Khi có lỗi, push bản sửa lên cùng nhánh.
+3. Đặt repo variable `NETOPS_AUTO_RELEASE=true`. Mỗi commit mới trên `main` chạy lại CI và xuất GitHub Release `build-<commit>` khi CI đạt.
+4. Cài timer VPS theo phần dưới. VPS kiểm tra bản phát hành khoảng hai phút một lần và dùng cấu hình Compose trên máy.
+
+## Cài VPS pull một lần
+
+Máy Linux cần `gh` hỗ trợ xác minh provenance, `jq`, Docker Compose, Python 3, `flock` và systemd. Máy cần kết nối ra GitHub và GHCR.
+
+Chép `deploy/install-pull-release.sh`, `deploy/release.sh`, `deploy/pull-release.sh` và `deploy/netops-release-pull.timer` vào cùng một thư mục trên VPS. Tạo token GitHub classic chỉ có scope `read:packages` để VPS đọc package GHCR. Chạy installer một lần bằng quyền quản trị và nhập token tại prompt.
+
+```bash
+sudo bash install-pull-release.sh nguyen-tri-Cyber/NETOPS_ASSISTANT
+sudo journalctl -u netops-release-pull.service -n 80
+```
+
+Installer lấy file Compose và overlay từ container `monitor-api` đang chạy, kiểm tra cấu hình, lưu token trong file giới hạn quyền và bật timer. Timer kiểm tra bản phát hành tự động mới nhất của commit hiện tại trên `main`.
+
+Khi một digest đã thử triển khai và gặp lỗi, timer giữ trạng thái để tránh lặp rollout và sao lưu. Người vận hành xem log rồi xóa file `auto-attempted` trong thư mục trạng thái khi muốn thử lại cùng bản.
+
+## Cấu hình Deploy thủ công qua SSH
+
+Tạo GitHub Environments **staging** và **production**, giới hạn deployment branch ở `main`. Điền cấu hình cho từng Environment. Dùng máy, dữ liệu và khóa SSH riêng cho staging.
 
 | Loại | Tên | Giá trị |
 | --- | --- | --- |
