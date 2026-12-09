@@ -8,7 +8,7 @@
 
 ## Thiết lập GitHub một lần
 
-1. Bảo vệ `main` qua pull request. Đặt **CI gate** là status check bắt buộc sau lần CI đầu tiên. Bật [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) trong Settings.
+1. Dùng `main` làm nhánh mặc định. GitHub Actions chạy CI sau mỗi lần push lên `main` và cho mỗi pull request. Bật immutable releases trong Settings. [Tài liệu GitHub](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
 2. Tạo hai GitHub Environments **staging** và **production**, giới hạn deployment branch ở `main`. Trên production, đặt required reviewers, bật prevent self-review và tắt admin bypass nếu cấu hình cho phép.
 3. Điền các giá trị dưới đây cho từng Environment. Dùng máy, dữ liệu và khóa SSH riêng cho staging.
 
@@ -54,7 +54,7 @@ restrict,command="/usr/bin/sudo -n /usr/local/sbin/netops-deploy-entry" ssh-ed25
 
 ## Phát hành và theo dõi
 
-1. Gộp thay đổi vào `main` khi CI xanh. Chạy **Release → Run workflow** trên `main`, nhập phiên bản mới.
+1. Push các commit cập nhật từ nhánh `main` bằng `git push origin main`. Sau khi CI xanh, chạy **Release → Run workflow** trên `main` và nhập phiên bản mới.
 2. Kiểm tra GitHub Release và `release.json`. Chạy **Deploy** vào `staging`. Xác minh portal HTTPS, đăng nhập, quyền truy cập và worker bằng dữ liệu staging.
 3. Chạy **Deploy** với cùng phiên bản vào `production`. Kiểm tra kết quả workflow, HTTPS `/health` qua Caddy và trạng thái worker sau rollout.
 
@@ -80,3 +80,10 @@ python scripts/ci_smoke.py netops-ci:candidate
 ```
 
 Smoke test tạo tên project, network, volume và thông tin xác thực riêng cho mỗi lần chạy. Test kiểm tra PostgreSQL và API nội bộ, sau đó dọn tài nguyên tạm. Các lượt kiểm tra AI provider, Telegram và tunnel thật thuộc môi trường staging.
+
+CI cài wheel theo phiên bản và SHA-256 trong `requirements-ci.lock`. Khi sửa `requirements.txt` hoặc `requirements-dev.txt`, tạo lại lock cho Python 3.13 Linux amd64 và commit cùng thay đổi.
+
+```bash
+docker run --rm --platform linux/amd64 --mount "type=bind,source=$PWD,target=/src" \
+  --workdir /src python:3.13-slim python scripts/lock_ci_dependencies.py
+```

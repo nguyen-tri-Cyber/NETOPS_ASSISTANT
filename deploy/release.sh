@@ -99,7 +99,7 @@ rollback_image="netops-product:${backup##*/}"
 rollback_image=${rollback_image,,}
 docker image tag "$previous_id" "$rollback_image"
 docker exec "$db" pg_dump -U netops -d netops -Fc > "$backup/netops.dump"
-test -s "$backup/netops.dump"
+[[ -s "$backup/netops.dump" ]]
 (cd "$backup" && sha256sum netops.dump > netops.dump.sha256)
 docker exec -i "$db" pg_restore --list < "$backup/netops.dump" > "$backup/restore.toc"
 printf 'NETOPS_IMAGE=%s\n' "$rollback_image" > "$backup/previous.env"
