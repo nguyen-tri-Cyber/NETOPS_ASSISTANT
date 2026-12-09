@@ -46,7 +46,7 @@ jobs:
         run: |
           python -m infra.security_check.scan_secrets
           python -m compileall -q services shared infra scripts
-          for script in deploy/*.sh scripts/auto_pr.sh; do
+          for script in deploy/*.sh; do
             bash -n "$script"
           done
           git ls-files -z -- '*.js' '*.mjs' '*.cjs' | xargs -0 -r -n1 node --check
