@@ -107,8 +107,10 @@ Các bộ test Python và JavaScript dùng database hoặc fixture tạm.
 node --test tests/*.cjs
 ```
 
-Xem [CI/CD](docs/CI_CD.md) để chạy kiểm tra PR, phát hành image lên GHCR
-và triển khai cùng một digest vào staging và production.
+Để cập nhật ứng dụng, commit và push lên nhánh `feature/*`, `fix/*` hoặc
+`security/*`. Khi luồng tự động đã được cấu hình, workflow mở PR, đợi CI
+và SonarCloud rồi gộp vào `main`. Bản phát hành đã kiểm thử được đưa lên GHCR
+để VPS lấy theo digest. [Hướng dẫn CI/CD](docs/CI_CD.md)
 
 Tài liệu demo và báo cáo kiểm thử cũ đã được lưu riêng trong `backups/`.
 Các lần kiểm thử mới dùng thư mục tạm của hệ điều hành; không tạo dữ liệu trong sản phẩm.
