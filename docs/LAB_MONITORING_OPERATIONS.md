@@ -94,6 +94,8 @@ Hệ thống dựa vào bằng chứng đã thu được. ICMP chỉ đo phản 
 
 ## Kịch bản nghiệm thu tại trường
 
+Xem [checklist nghiệm thu ba phòng máy](FIELD_TEST_CHECKLIST.md) để chuẩn bị cấu hình và ghi kết quả.
+
 | Thao tác có người phụ trách | Kết quả cần đối chiếu |
 |---|---|
 | Chọn vài máy đã biết MAC, IP và cổng | So sánh kiểm kê/lưới với nhãn máy và switch thật |

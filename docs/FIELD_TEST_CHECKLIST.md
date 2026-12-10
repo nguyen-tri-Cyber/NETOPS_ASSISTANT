@@ -1,12 +1,7 @@
 # Checklist kiểm thử thực địa NETOPS_ASSISTANT — ba phòng máy
 
-> **Cập nhật 05/12/2026, sau triển khai `4a5d753`:** image/schema đã đồng nhất ở `0010_lab_monitoring`; pilot thực địa hai IP `172.18.1.1` và `172.18.1.37` đã kiểm chứng discovery → inventory → enrollment → scheduler/API/history → UI desktop. [Biên bản và giới hạn](FIELD_TEST_RESULTS_2026-12-05.md). Scope/target thử đã tắt, allowlist hoàn trả. Các ô của kế hoạch ba phòng dưới đây chưa được đánh dấu thay cho nghiệm thu ba phòng; F03/F04, SNMP/port, sự cố và Telegram tại trường chưa được kiểm chứng đạt. Thêm kiểm tra mobile F09: ở Inventory 390px, yêu cầu scrollWidth không vượt clientWidth của trang.
-
-Ngày lập: **05/12/2026 (UTC+7)**. Dựa trên [SYSTEM_CAPABILITY_AUDIT.md](SYSTEM_CAPABILITY_AUDIT.md), commit `2a37ed64206d0bb64eb8b462b20642a1aaf78e4d`.
-
-**Trạng thái ban đầu: CHƯA GO cho bài thử đầy đủ ba phòng.** Runtime còn migration 0009, thiếu Lab/Identity Guard, chưa có LAN allowlist/SNMP/inventory thực địa. F03/F04 đã tái hiện và cần xử lý hoặc loại khỏi phạm vi nghiệm thu bằng quyết định rõ ràng. Tất cả ô bên dưới chưa được đánh dấu là hoàn thành tại trường.
-
-Checklist là kế hoạch thao tác sau kiểm toán, không phải lệnh đã chạy hoặc quyền thay đổi hạ tầng. Chỉ lưu dữ liệu của thiết bị thật đã được cấp phép; fixture tổng hợp dùng trong DB cách ly riêng.
+Dùng checklist này trước mỗi đợt nghiệm thu ba phòng máy. Ghi bản triển khai,
+phạm vi được phép và kết quả thực đo của từng ca. Dùng database cách ly cho fixture.
 
 ## 1. Phiếu phạm vi và người phụ trách
 
@@ -36,16 +31,16 @@ Checklist là kế hoạch thao tác sau kiểm toán, không phải lệnh đã
 
 ## 2. Các điều kiện chặn trước khi đưa hệ thống ra trường
 
-### Đồng nhất bản triển khai — F01
+### Đồng nhất bản triển khai
 
 - [ ] Backup PostgreSQL có checksum; chứng minh restore trên DB riêng, bảo toàn target/user/history hiện có.
 - [ ] Chốt artifact từ revision được chọn; API/worker/notify/agent/LLM/MCP cùng bản mong muốn. Không dùng tag `latest` làm bằng chứng duy nhất.
-- [ ] `alembic current` trong DB và `alembic heads` của image đều là `0010_lab_monitoring` hoặc revision đã được đánh giá thay thế; không chỉ đọc head repository.
+- [ ] `alembic current` của DB khớp `alembic heads` của image đã chốt.
 - [ ] Có `lab_rooms`, `lab_memberships`, các cột identity của devices và target_host/revision của checks.
 - [ ] Hash các module Lab/Identity Guard và frontend khớp revision; GET `/api/v2/lab/rooms` có auth trả 200.
 - [ ] Kiểm tra lại dữ liệu cũ sau cập nhật; không tạo phòng/PC demo trong DB vận hành để làm đẹp giao diện.
 
-### Định danh — F03/F04
+### Định danh
 
 - [ ] Regression: hai lỗi trước đổi IP + một lỗi sau đổi IP **không** được tạo chuỗi ba lỗi của identity hiện tại.
 - [ ] Sau confirm IP mới chưa có phép đo mới, evidence/AI không trình bày check IP cũ là hiện tại; lịch sử vẫn còn và được ghi rõ.
@@ -54,7 +49,7 @@ Checklist là kế hoạch thao tác sau kiểm toán, không phải lệnh đã
 - [ ] Không sửa DB thủ công/xóa history/nhập MAC giả để vượt guard trong buổi thử.
 - [ ] Nếu các điểm này chưa đạt, không nghiệm thu đổi IP/DHCP reuse; pilot chỉ được mở với danh sách IP ổn định đã xác nhận và giới hạn ghi rõ.
 
-## 3. Laptop, Docker và kết nối mạng — F02/F05/F08
+## 3. Laptop, Docker và kết nối mạng
 
 - [ ] Laptop dùng nguồn điện; kiểm tra chính sách sleep, VPN, Wi-Fi/Ethernet và tuyến default theo quy định của trường.
 - [ ] Subnet Docker không chồng CIDR/VLAN trường; xác minh đường đi từ chính container API/worker/tools, không chỉ ping từ Windows.
@@ -107,11 +102,11 @@ Mỗi ca ghi thời gian UTC+7, target/asset/room ID, phép đo, nguồn, kết 
 | FT12 | Thu hai snapshot switch thật, đọc trạng thái và traffic cổng | Admin/oper/speed/counter phù hợp CLI; bps hợp lý trong đúng khoảng đo | Không coi snapshot đầu null bps là lỗi; thiếu CPU/nhiệt/MIB phải để unknown |
 | FT13 | Đối chiếu MAC một PC với FDB và cáp/cổng đã cho phép xác minh | Candidate đúng; uplink bị loại; shared/ambiguous không được xác nhận tùy tiện | Ghi nguồn switch/ifIndex/VLAN/thời gian và xác minh vật lý riêng; không rút uplink |
 | FT14 | Đề xuất phân phòng rồi admin duyệt trên evidence mới | Chỉ candidate duy nhất, đúng tập cổng, không uplink mới được đề xuất | Evidence cũ/đổi cấu hình/digest sai phải bị từ chối; gán thủ công nếu không đủ nguồn |
-| FT15 | Sau khi F03/F04 đã qua regression, đổi IP một PC thử bằng phương án DHCP được quản trị mạng cho phép | Guard chặn địa chỉ cũ, loại in-flight result; confirm đúng MAC/IP mới đưa unknown chờ đo | History giữ nguyên và tách identity; không mở incident mới bằng lỗi identity cũ |
+| FT15 | Sau khi kiểm tra định danh ở mục 2 đạt, đổi IP một PC thử bằng phương án DHCP được quản trị mạng cho phép | Guard chặn địa chỉ cũ, loại in-flight result; confirm đúng MAC/IP mới đưa unknown chờ đo | History giữ nguyên và tách identity; không mở incident mới bằng lỗi identity cũ |
 | FT16 | Trong subnet thử cách ly được cấp phép, cho PC B dùng IP PC A đã rời mạng | Không tự nhận B là A; có luồng xác nhận/supersede binding thật đã kiểm chứng | Không kẹt binding stale vô thời hạn; không xóa/nhập dữ liệu giả để ép đạt |
 | FT17 | Thử câu hỏi inventory/metric/SNMP, rồi AI phân tích bằng chứng đã cho phép gửi | Số liệu/nguồn/timestamp khớp DB; dữ liệu cũ và missing được nói rõ | Không chấp nhận RCA tự khẳng định; thử lại sau đổi identity; không đòi AI tổng hợp phòng khi chưa có tool phòng |
 | FT18 | Đọc MCP theo đúng credential; nếu có phạm vi thử external tunnel thì kiểm tra client thực | Auth bị chặn khi thiếu/sai token; tool đọc không probe/ghi tùy ý | Đề xuất thay đổi chỉ pending; admin duyệt tại portal với mật khẩu/CSRF, không qua lời đồng ý trong chat |
-| FT19 | Thử viewer, light/dark, màn hình nhỏ và phiên đăng nhập khác | Không lộ controls sửa; không giữ response của phiên/room cũ; có thông báo stale/backend lỗi | Ghi browser/version, width; kiểm tra thao tác keyboard cơ bản, không tuyên bố WCAG toàn diện |
+| FT19 | Thử viewer, light/dark, màn hình nhỏ và phiên đăng nhập khác | Không lộ controls sửa; không giữ response của phiên/room cũ; có thông báo stale/backend lỗi | Ghi browser/version, width. Kiểm tra bàn phím và trang Kiểm kê ở 390 px, với `scrollWidth ≤ clientWidth` |
 | FT20 | Mở rộng từng phòng khi pilot đạt, quan sát đủ nhiều chu kỳ có PC không phản hồi | Worker không tụt lịch; UI/API usable; DB/history tăng phù hợp | Ghi số máy thực, T, concurrency, samples, CPU/RAM/disk; không dùng test loopback thay benchmark trường |
 
 ## 6. Đo tài nguyên và độ mới dữ liệu
@@ -158,7 +153,7 @@ Lấy mẫu trước thử, khi pilot nhỏ, khi mở từng phòng, khi có nhi
 | Quyết định cuối | Điều kiện |
 | --- | --- |
 | Cho phép pilot cơ bản | Image/schema đúng; CIDR/route/permission hợp lệ; nhóm IP ổn định, enrollment/membership được đối chiếu; sai lệch identity được xử lý hoặc giới hạn rõ; dữ liệu mới và tài nguyên ổn định |
-| Cho phép nghiệm thu đủ ba phòng | Pilot đạt; F03/F04 regression đạt; cả ba phòng có dữ liệu thật, nguồn định danh/cổng được đối chiếu; các ca nằm trong phạm vi đã thử; độ mới và tài nguyên có số đo |
+| Cho phép nghiệm thu đủ ba phòng | Pilot và kiểm tra định danh đạt; cả ba phòng có dữ liệu thật, nguồn định danh/cổng được đối chiếu; các ca nằm trong phạm vi đã thử; độ mới và tài nguyên có số đo |
 | Chỉ nghiệm thu không SNMP | Chỉ nhận ICMP/PTR/import/gán phòng thủ công và cảnh báo khả dụng; loại traffic/interface/FDB khỏi kết luận |
 | Chưa chấp nhận | Còn thiếu module/schema/permission; sai identity/history; dữ liệu không tiến triển; thiếu bằng chứng hoặc ảnh hưởng mạng học tập |
 

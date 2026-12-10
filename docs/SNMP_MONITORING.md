@@ -154,5 +154,3 @@ Thông tin license đối chiếu metadata các gói đã cài. Không sao chép
 [LibreNMS](https://github.com/librenms/librenms) hoặc
 [Netdisco](https://github.com/netdisco/netdisco). Giữ license notices của thư viện
 trong các bản phân phối phụ thuộc.
-
-Kết quả chạy và giới hạn nghiệm thu: [SNMP_VERIFICATION.md](SNMP_VERIFICATION.md).

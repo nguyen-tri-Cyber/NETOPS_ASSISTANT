@@ -31,15 +31,13 @@ Xem [hợp đồng, migration và kiểm chứng](docs/TARGET_MANAGEMENT.md).
 
 Router/Switch có nút **SNMP** trong Hạ tầng mạng để cấu hình v3 authPriv/v2c,
 xem interface, băng thông và MAC/VLAN từ phép đo thực. Cần chuẩn bị secret phía
-server và kết nối mạng quản trị; xem [hướng dẫn SNMP](docs/SNMP_MONITORING.md)
-và [kết quả kiểm chứng](docs/SNMP_VERIFICATION.md).
+server và kết nối mạng quản trị. Xem [hướng dẫn SNMP](docs/SNMP_MONITORING.md).
 
 **Network Discovery & Device Inventory** cho phép admin cấu hình dải IPv4 được phép,
 khám phá theo lịch bằng ICMP/PTR và bằng chứng SNMP ARP/MAC, giữ lịch sử IP/MAC,
 đọc dữ liệu qua AI/MCP và xác nhận hàng loạt trước khi cấp quyền Monitoring.
 Không tạo scope hoặc dữ liệu mẫu trong production. Xem
-[hướng dẫn discovery](docs/NETWORK_DISCOVERY.md) và
-[báo cáo kiểm thử / file thay đổi](docs/NETWORK_DISCOVERY_VERIFICATION.md).
+[hướng dẫn discovery](docs/NETWORK_DISCOVERY.md).
 
 ```powershell
 docker compose ps
@@ -71,7 +69,6 @@ Trước lần chạy đầu, thiết lập tunnel và các file key theo
 - [Quản trị website qua giao diện](docs/WEBSITE_MANAGEMENT.md)
 - [Giám sát phòng máy: sử dụng và kiểm thử tại trường](docs/LAB_MONITORING_OPERATIONS.md)
 - [Thiết lập Zoho QuickML và OAuth](docs/ZOHO_QUICKML.md)
-- [Dữ liệu và kết quả kiểm chứng vận hành](docs/READINESS.md)
 - [Hội thoại và model Zoho](docs/CHAT.md)
 - [Kết nối ChatGPT web qua MCP local](docs/CHATGPT_MCP.md)
 
@@ -112,7 +109,6 @@ node --test tests/*.cjs
 và SonarCloud rồi gộp vào `main`. Bản phát hành đã kiểm thử được đưa lên GHCR
 để VPS lấy theo digest. [Hướng dẫn CI/CD](docs/CI_CD.md)
 
-Tài liệu demo và báo cáo kiểm thử cũ đã được lưu riêng trong `backups/`.
 Các lần kiểm thử mới dùng thư mục tạm của hệ điều hành; không tạo dữ liệu trong sản phẩm.
 
 Biểu mẫu **Công cụ chẩn đoán** giữ bản nháp riêng cho từng thiết bị và công cụ.

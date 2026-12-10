@@ -50,4 +50,3 @@ DHCP Connector, topology vật lý, tự động phân phòng không duyệt, RC
 ## Bàn giao
 
 - [Hướng dẫn sử dụng và nghiệm thu tại trường](LAB_MONITORING_OPERATIONS.md).
-- [Kết quả kiểm thử và giới hạn đã xác minh](LAB_MONITORING_VALIDATION.md).
