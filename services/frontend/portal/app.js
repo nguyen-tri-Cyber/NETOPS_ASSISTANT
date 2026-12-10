@@ -97,6 +97,13 @@ const pages = {
     settingsView,
   ],
 };
+const navigationGroups = [
+  ["monitor", "Giám sát", ["overview", "infrastructure", "services", "monitoring"]],
+  ["inventory", "Thiết bị & phòng máy", ["discovery", "inventory", "labs"]],
+  ["response", "Xử lý sự cố", ["incidents", "notifications", "ai"]],
+  ["admin", "Quản trị", ["reports", "settings"]],
+];
+const targetPages = ["overview", "devices", "infrastructure", "services"];
 let pollTimer,
   toastTimer,
   sessionVersion = 0,
@@ -188,24 +195,23 @@ function render() {
   const openIncidents = s.loaded
     ? s.incidents.filter(incidentOpen).length
     : 0;
-  $("navigation").innerHTML = Object.entries(pages)
-    .filter(([key]) => !['devices','snmp'].includes(key))
-    .map(([key, [name]]) => {
-      const divider =
-        key === "reports"
-          ? '<p class="nav-label nav-label-sub">QUẢN TRỊ</p>'
-          : "";
-      const badgeCount =
-        key === "incidents" && openIncidents
+  $("navigation").innerHTML = navigationGroups
+    .map(([group, label, keys]) => {
+      const labelId = `nav-${group}-label`;
+      const links = keys.map((key) => {
+        const badgeCount = key === "incidents" && openIncidents
           ? `<span class="nav-count">${openIncidents}</span>`
           : "";
-      return `${divider}<a class="nav-item" href="#${key}" ${key === s.page ? 'aria-current="page"' : ""}>${icon(key === 'infrastructure' ? 'devices' : key === 'services' ? 'web' : key, "nav-icon")}${e(name)}${badgeCount}</a>`;
+        const iconName = key === "services" ? "web" : key;
+        return `<a class="nav-item" href="#${key}" ${key === s.page ? 'aria-current="page"' : ""}>${icon(iconName, "ic nav-icon")}${e(pages[key][0])}${badgeCount}</a>`;
+      }).join("");
+      return `<div class="nav-group" role="group" aria-labelledby="${labelId}"><p class="nav-label" id="${labelId}">${e(label)}</p>${links}</div>`;
     })
     .join("");
 
   $("refresh").disabled = !s.connected || s.busy;
   $("refresh").textContent = s.busy ? "Đang đồng bộ…" : "↻ Làm mới";
-  $("add-device").hidden = !canAdmin();
+  $("add-device").hidden = !canAdmin() || !targetPages.includes(s.page);
   $("add-device").textContent = "+ Thêm mục tiêu";
   $("role-chip").hidden = !s.role;
   const initial = (s.username || s.role || "U").slice(0, 1).toUpperCase();

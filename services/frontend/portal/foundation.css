@@ -262,16 +262,20 @@ svg {
   font-weight: 700;
   letter-spacing: 0.8px;
   color: var(--muted);
-  padding: 8px 10px 6px;
-}
-.nav-label.nav-label-sub {
-  margin-top: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+  padding: 4px 10px;
+  text-transform: uppercase;
 }
 #navigation {
   display: grid;
+  gap: 8px;
+}
+.nav-group {
+  display: grid;
   gap: 2px;
+}
+.nav-group + .nav-group {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
 }
 .nav-item {
   display: flex;

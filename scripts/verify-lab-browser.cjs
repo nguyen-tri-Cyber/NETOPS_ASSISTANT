@@ -43,12 +43,31 @@ async function main(){
   await wait("!!document.getElementById('login-form')?.onsubmit",'login module ready');
   await fill('login-form',{username:'lab-browser-admin',password:'Isolated-browser-only-2026'});await submit('login-form');
   await wait("document.querySelectorAll('.lab-room-card').length===2",'room overview');
+  const navigation = await evaluate(`Array.from(
+    document.querySelectorAll('#navigation .nav-group'),
+    group => Array.from(group.querySelectorAll('a'), link => link.hash)
+  )`);
+  const expectedNavigation = [
+    ['#overview', '#infrastructure', '#services', '#monitoring'],
+    ['#discovery', '#inventory', '#labs'],
+    ['#incidents', '#notifications', '#ai'],
+    ['#reports', '#settings'],
+  ];
+  if (JSON.stringify(navigation) !== JSON.stringify(expectedNavigation)) {
+    throw Error('Unexpected navigation groups or link order');
+  }
+  if (!await evaluate("document.getElementById('add-device').hidden && !!document.querySelector('[data-action=lab-create].primary')")) {
+    throw Error('The room overview does not show its contextual primary action');
+  }
   console.log('Browser: logged in and loaded overview');
-  report.push('admin cookie login + room overview');
-  await evaluate("location.hash='overview'");
+  report.push('admin cookie login, grouped navigation and room overview');
+  await click('#navigation a[href="#overview"]');
   await wait("document.querySelector('.health-title')?.textContent.includes('1 mục tiêu quá hạn phép đo')",
     'overview flags an overdue measurement');
-  await evaluate("location.hash='labs'");
+  if (!await evaluate("!document.getElementById('add-device').hidden && document.querySelector('#navigation [aria-current=page]').hash==='#overview'")) {
+    throw Error('Overview navigation or add-target action is incorrect');
+  }
+  await click('#navigation a[href="#labs"]');
   await wait("document.querySelectorAll('.lab-room-card').length===2", 'return to labs');
   report.push('overview reports the overdue target even while the API responds');
   await click('[data-action="lab-open"][data-id="1"]');
@@ -85,10 +104,10 @@ async function main(){
   await fill('lab-assignment-form',{confirmed:true});await submit('lab-assignment-form');
   await wait("!document.getElementById('dialog').open && document.querySelectorAll('.lab-computer').length===7",'bulk assign');
   report.push('bulk unassign + inventory picker + bulk assign');
-  await click('[data-action="lab-create"]');await fill('lab-room-form',{name:'Phòng tạo qua trình duyệt',location:'Kiểm thử cách ly',expected_count:24});await submit('lab-room-form');
-  await wait("!document.getElementById('dialog').open",'create room');
   await click('[data-action="lab-close"]');
-  await wait("document.querySelectorAll('.lab-room-card').length===3",'created room overview');
+  await wait("document.querySelectorAll('.lab-room-card').length===2",'return to room list');
+  await click('[data-action="lab-create"]');await fill('lab-room-form',{name:'Phòng tạo qua trình duyệt',location:'Kiểm thử cách ly',expected_count:24});await submit('lab-room-form');
+  await wait("!document.getElementById('dialog').open && document.querySelectorAll('.lab-room-card').length===3",'created room overview');
   await screenshot('overview-desktop');
   await click('[data-action="lab-open"][data-id="1"]');
   await wait("document.querySelectorAll('.lab-computer').length===7",'grid for layouts');
@@ -126,6 +145,13 @@ async function main(){
   await click('[data-action="lab-open"][data-id="1"]');await wait("document.querySelectorAll('.lab-computer').length===5",'viewer grid');
   if(await evaluate("!!document.querySelector('[data-action=\"lab-edit\"],[data-action=\"lab-unassign\"],[data-action=\"lab-assign\"]')"))throw Error('Viewer sees mutation controls');
   report.push('viewer reads grid without management controls');
+  await command('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: false});
+  await click('#menu-toggle');
+  await wait("!document.getElementById('sidebar').inert && document.getElementById('sidebar').getBoundingClientRect().left >= -1 && document.getElementById('menu-toggle').getAttribute('aria-expanded')==='true'", 'mobile menu open');
+  await screenshot('navigation-mobile');
+  await click('#navigation a[href="#overview"]');
+  await wait("document.querySelector('#navigation [aria-current=page]')?.hash==='#overview' && document.getElementById('sidebar').inert", 'mobile menu closes after navigation');
+  report.push('mobile navigation opens, follows the selected link and closes');
   if(errors.length)throw Error(errors.join('\n'));
   const result={passed:true,checks:report,browser_exceptions:errors,fixture:'isolated SQLite with synthetic evidence, real FastAPI and cookies',production_writes:false,screenshots};
   fs.writeFileSync(path.join(screenshots,'report.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));
