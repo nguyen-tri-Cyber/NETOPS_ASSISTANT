@@ -103,7 +103,9 @@ python scripts/ci_smoke.py netops-ci:candidate
 
 Smoke test tạo tên project, network, volume và thông tin xác thực riêng cho mỗi lần chạy. Test kiểm tra PostgreSQL và API nội bộ, sau đó dọn tài nguyên tạm. Các lượt kiểm tra AI provider, Telegram và tunnel thật thuộc môi trường staging.
 
-CI cài wheel theo phiên bản và SHA-256 trong `requirements-ci.lock`. Khi sửa `requirements.txt` hoặc `requirements-dev.txt`, tạo lại lock cho Python 3.13 Linux amd64 và commit cùng thay đổi.
+Docker cài wheel ứng dụng theo phiên bản và SHA-256 trong `requirements-runtime.lock`.
+CI dùng `requirements-ci.lock` để cài thêm các gói kiểm thử với cùng cơ chế.
+Khi sửa `requirements.txt` hoặc `requirements-dev.txt`, tạo lại lock cho Python 3.13 Linux amd64 và commit lock thay đổi.
 
 ```bash
 docker run --rm --platform linux/amd64 --mount "type=bind,source=$PWD,target=/src" \
