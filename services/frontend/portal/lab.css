@@ -1,7 +1,7 @@
 .lab-toolbar { margin-bottom: 1rem; flex-wrap: wrap; }
 .lab-rooms { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,260px),1fr)); gap: 1rem; margin: 1rem 0; }
 .lab-room-card { display: flex; flex-direction: column; gap: .5rem; text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; min-width: 0; overflow-wrap: anywhere; }
-.lab-room-card:hover,.lab-room-card.is-active { border-color: var(--accent); }
+.lab-room-card:hover { border-color: var(--accent); }
 .lab-room-name { font-weight: 700; font-size: 1.125rem; }
 .lab-room-card>strong { font-size: 1.5rem; }
 .lab-room-counts { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }

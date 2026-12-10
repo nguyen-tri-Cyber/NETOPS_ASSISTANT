@@ -1,6 +1,21 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 
+test('lab actions follow the room list and room detail workflows', async () => {
+  const {labMarkup} = await import('../services/frontend/portal/lab-view.mjs');
+  const room = {id: 1, name: 'Phòng A', expected_count: 24, assets: []};
+  const list = labMarkup({rooms: [room]}, {admin: true});
+  const listActions = list.match(/<div class="row-actions lab-toolbar"[^>]*>([\s\S]*?)<\/div>/)[1];
+  assert.match(listActions, /class="button(?: small)? primary"[^>]+data-action="lab-create"/);
+  assert.match(listActions, /lab-create[\s\S]*#inventory[\s\S]*lab-suggestions[\s\S]*lab-archived/);
+  assert.doesNotMatch(listActions, /lab-refresh/);
+
+  const detail = labMarkup({rooms: [room], room}, {admin: true});
+  const detailActions = detail.match(/<div class="row-actions lab-toolbar"[^>]*>([\s\S]*?)<\/div>/)[1];
+  assert.match(detailActions, /lab-close[\s\S]*lab-assign[\s\S]*lab-edit[\s\S]*lab-suggestions/);
+  assert.doesNotMatch(detail, /data-action="lab-(create|archived|unassign)"/);
+});
+
 test('lab grid escapes evidence, distinguishes six states and has no power/Internet inference',async()=>{
   const {labMarkup}=await import('../services/frontend/portal/lab-view.mjs');
   const states=['responsive','no_response','unknown','stale','unmonitored','identity_review'];
