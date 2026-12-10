@@ -99,4 +99,4 @@ Chat trong portal nhận các câu như “discovery”, “kiểm kê”, “in
 
 ## Kiểm chứng
 
-Xem [NETWORK_DISCOVERY_VERIFICATION.md](NETWORK_DISCOVERY_VERIFICATION.md). Các script kiểm chứng chỉ dùng môi trường cô lập: `verify-discovery-postgres.py` restore vào UUID database riêng; `verify-discovery-linux.py` gắn tests read-only và dùng SQLite/loopback trong container tạm tự xóa.
+Các script kiểm chứng chỉ dùng môi trường cô lập. `verify-discovery-postgres.py` restore vào database riêng có tên UUID. `verify-discovery-linux.py` gắn tests chỉ đọc và dùng SQLite/loopback trong container tạm tự xóa.

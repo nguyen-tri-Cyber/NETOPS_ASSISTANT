@@ -99,6 +99,10 @@ def validate_address_scope(
 ) -> None:
     """Fail closed if even one answer is outside the explicitly allowed scope."""
     for ip_obj in addresses:
+        # Cloud metadata and other link-local endpoints must stay outside probe scope.
+        scope_ip = getattr(ip_obj, "ipv4_mapped", None) or ip_obj
+        if scope_ip.is_link_local:
+            raise ValueError(f"Link-local address {ip_obj} is not allowed for probes.")
         if not any(ip_obj in net for net in allowed_networks):
             raise ValueError(
                 f"Địa chỉ {ip_obj} nằm ngoài dải mạng được phép."

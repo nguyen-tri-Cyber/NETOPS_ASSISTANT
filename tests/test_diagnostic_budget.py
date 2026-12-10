@@ -73,7 +73,7 @@ def test_agent_requests_its_actual_two_call_budget(monkeypatch):
     asyncio.run(run())
 
 
-def test_gateway_obeys_agent_budget_even_if_provider_returns_three(monkeypatch):
+def test_gateway_obeys_agent_budget_even_if_provider_returns_three(monkeypatch, gateway_client):
     from contextlib import asynccontextmanager
     from services.llm_gateway import main as gateway
     monkeypatch.setenv('LLM_MODE', 'gemini')
@@ -87,7 +87,7 @@ def test_gateway_obeys_agent_budget_even_if_provider_returns_three(monkeypatch):
             for _ in range(3)
         ]}}]})
     monkeypatch.setattr(gateway, 'provider_response', provider)
-    result = TestClient(gateway.app).post('/v1/plan', json={
+    result = gateway_client.post('/v1/plan', json={
         'question':'DNS device-17', 'allowed_tools':['dns_lookup'], 'max_calls':2})
     assert result.status_code == 200
     assert len(result.json()['calls']) == 2

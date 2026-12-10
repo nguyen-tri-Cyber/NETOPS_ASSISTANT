@@ -61,23 +61,6 @@ ngữ cảnh thiết bị/sự cố cũ, ngăn lịch sử từ phạm vi khác 
 Truy vấn AI nhận hai bộ lọc mới và nhóm inventory theo category/kind. Câu đếm
 Máy chủ lọc kind=server; không đếm Router hoặc Website thành Máy chủ.
 
-## Đối chiếu Case Study Chương 7
-
-Nguồn: [phần A của tài liệu Chương 7](CHUONG_7_LAP_TRINH_MANG.md).
-
-| Yêu cầu Case Study | Tác động và minh chứng của thay đổi |
-| --- | --- |
-| Client → backend → LLM; backend → MCP | Giữ cấu trúc và xác thực hiện có. Phân hệ hạ tầng phục vụ mạng nội bộ; dịch vụ công khai là phạm vi quản trị bổ sung. |
-| Ping, DNS, kiểm tra cổng, đọc log; allowlist mạng | Giữ MCP Tools và kiểm tra quyền hiện có; phân loại nghiệp vụ không mở rộng dải kết nối hoặc cho AI chạy lệnh tùy ý. |
-| Không thay đổi cấu hình thiếu xác nhận con người | AI vẫn chỉ đọc/chẩn đoán. CRUD do Admin thao tác qua form; Operator/Viewer giữ quyền cũ. |
-| SSE, backoff, giới hạn token, usage/chi phí, bí mật backend | Giữ gateway/provider hiện có; không đưa khóa vào frontend hoặc gửi toàn bộ DB tới model. Zoho trả hoàn chỉnh trước khi backend phát SSE; chưa phải token streaming trực tiếp từ Zoho. |
-| Docker và TLS client–backend | Giữ Docker Compose và cấu hình TLS hiện có. Cổng local đang chạy HTTP loopback; cần bật HTTPS với chứng chỉ hợp lệ để nghiệm thu yêu cầu TLS của Case Study. |
-| MCP Inspector, OWASP và >=5 kịch bản prompt injection | Regression bảo mật hiện có vẫn chạy. Chưa bổ sung ảnh MCP Inspector, bảng OWASP đầy đủ hoặc bộ minh chứng tấn công với provider thật trong đợt tái cấu trúc này. |
-
-Đây là tái cấu trúc nghiệp vụ quản trị mục tiêu, không phải tuyên bố hoàn tất toàn
-bộ hồ sơ nộp Case Study. Chưa có collector SNMP/CPU/RAM, truy vấn SQL hoặc đăng
-nhập SSH để khẳng định sức khỏe bên trong thiết bị/dịch vụ.
-
 ## Kết quả kiểm chứng vận hành
 
 - Bản cuối đạt 319 kiểm thử Python và 28 kiểm thử JavaScript; quét bí mật/TLS

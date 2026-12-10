@@ -14,8 +14,13 @@ async def execute_real_mcp_tool(client, call_id, tool_call):
     from mcp.client.streamable_http import streamable_http_client
 
     try:
+        token = os.getenv("NETOPS_TOOLS_TOKEN", "")
+        if not token:
+            raise MCPExecutionError("MCP_NOT_CONFIGURED", "NETOPS_TOOLS_TOKEN is required.")
         async with asyncio.timeout(TOOL_TIMEOUT):
-            async with httpx2.AsyncClient(timeout=TOOL_TIMEOUT, trust_env=False) as transport:
+            async with httpx2.AsyncClient(
+                headers={"Authorization": f"Bearer {token}"}, timeout=TOOL_TIMEOUT, trust_env=False
+            ) as transport:
                 async with streamable_http_client(
                     os.getenv("MCP_SERVER_URL", f"{TOOLS_BASE_URL}/mcp"), http_client=transport
                 ) as streams:

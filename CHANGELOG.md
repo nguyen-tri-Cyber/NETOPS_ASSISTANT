@@ -31,4 +31,4 @@
 - Kept only three public website targets; removed internal monitoring targets from the product inventory.
 - Archived retired demo documentation, completed task notes and historical test reports under backups.
 
-See [README](README.md), [deployment](docs/DEPLOYMENT.md) and [operational verification](docs/READINESS.md).
+See [README](README.md) and [deployment](docs/DEPLOYMENT.md).

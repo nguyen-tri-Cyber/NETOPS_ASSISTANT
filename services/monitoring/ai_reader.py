@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from shared.contracts import sse
 from shared.data_access import DataPlan, DataPlanRequest, DataQuery
+from shared.gateway_auth import gateway_headers
 from shared.target_classification import category_for_kind
 from services.monitoring.ai_data import execute_query, render_query, resources_for
 from services.monitoring.models import AuditLog
@@ -163,7 +164,8 @@ async def request_data_plan(data, role):
     plan = quick_plan(data.question, [m.model_dump() for m in data.messages])
     if plan is not None or not should_plan(data.question):
         return plan
-    if not os.getenv('NETOPS_INTERNAL_TOKEN', ''):
+    headers = gateway_headers()
+    if not headers:
         raise ValueError('Internal AI services are not configured')
     payload = DataPlanRequest(question=data.question, device_id=data.device_id,
         target_category=data.target_category,
@@ -171,7 +173,7 @@ async def request_data_plan(data, role):
         observed_at=datetime.now(timezone.utc), resources=resources_for(role))
     base = os.getenv('LLM_BASE_URL', 'http://127.0.0.1:8001').rstrip('/')
     async with httpx.AsyncClient(timeout=httpx.Timeout(40, connect=2), trust_env=False) as client:
-        response = await client.post(base + '/v1/data-plan', json=payload.model_dump(mode='json'))
+        response = await client.post(base + '/v1/data-plan', headers=headers, json=payload.model_dump(mode='json'))
         response.raise_for_status()
         return DataPlan.model_validate(response.json())
 

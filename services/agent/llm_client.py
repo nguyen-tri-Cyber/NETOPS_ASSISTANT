@@ -5,6 +5,7 @@ from typing import AsyncGenerator, Dict, Any, List
 import httpx
 from fastapi import Request
 from shared.contracts import PlanRequest, PlanResponse, AnswerRequest, ToolResult, MAX_LIVE_DIAGNOSTICS
+from shared.gateway_auth import gateway_headers
 
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
 LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT_SECONDS", "60.0"))
@@ -26,6 +27,7 @@ async def request_plan(
     try:
         response = await client.post(
             f"{LLM_BASE_URL}/v1/plan",
+            headers=gateway_headers(),
             json=payload,
             timeout=httpx.Timeout(LLM_TIMEOUT, connect=3.0),
         )
@@ -51,6 +53,7 @@ async def stream_answer(
         async with client.stream(
             "POST",
             f"{LLM_BASE_URL}/v1/answer",
+            headers=gateway_headers(),
             json=payload,
             timeout=httpx.Timeout(LLM_TIMEOUT, connect=3.0),
         ) as response:

@@ -4,7 +4,6 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from services.llm_gateway import main as gateway
 from shared import config
@@ -48,7 +47,7 @@ def test_gateway_settings_prefer_process_env_over_local_env(monkeypatch):
             gateway.provider_config()
 
 
-def test_plan_accepts_tool_calls_with_stop_finish_reason(monkeypatch):
+def test_plan_accepts_tool_calls_with_stop_finish_reason(monkeypatch, gateway_client):
     monkeypatch.setenv("LLM_MODE", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "test-placeholder")
     monkeypatch.setenv("GEMINI_MODEL", "test-model")
@@ -60,7 +59,7 @@ def test_plan_accepts_tool_calls_with_stop_finish_reason(monkeypatch):
         }}]})
 
     with patch.object(gateway, "provider_response", provider):
-        res = TestClient(gateway.app).post("/v1/plan", json={
+        res = gateway_client.post("/v1/plan", json={
             "question": "DNS localhost", "allowed_tools": ["dns_lookup"]
         })
     assert res.status_code == 200

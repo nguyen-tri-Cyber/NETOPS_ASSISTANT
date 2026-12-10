@@ -39,9 +39,13 @@ def test_resolve_and_validate_host_blocks_external_and_metadata_ips() -> None:
     assert resolve_and_validate_host("127.0.0.1", nets) == "127.0.0.1"
     assert resolve_and_validate_host("192.168.1.5", nets) == "192.168.1.5"
 
-    for blocked in ("8.8.8.8", "1.1.1.1", "169.254.169.254"):
+    for blocked in ("8.8.8.8", "1.1.1.1"):
         with pytest.raises(ValueError, match="ngoài dải mạng được phép"):
             resolve_and_validate_host(blocked, nets)
+
+    metadata_network = parse_allowed_networks("169.254.169.254/32")
+    with pytest.raises(ValueError, match="Link-local address"):
+        resolve_and_validate_host("169.254.169.254", metadata_network)
 
 
 @pytest.mark.parametrize("bad_port", [0, -1, 65536, 99999, True, "80"])
